@@ -1,0 +1,12 @@
+# Webs
+
+Independent static website previews in a single repository. Each site lives in its own root-level folder and has its own `index.html`.
+
+- `teratech/`: Teratech preview placeholder (not the finished website).
+- `website-b/`: reusable starter preview.
+
+## Publish
+In repository Settings → Pages, choose Deploy from a branch, select `main` and `/(root)`, then Save. The expected project URL is `https://hisashi1992-lgtm.github.io/Webs/`.
+
+## Add a website
+Create a lowercase folder such as `my-site/` with `index.html`, local CSS/JS/assets as needed, and add a link to the root `index.html`. Use relative asset paths. Each site can be visited directly at `/Webs/my-site/` after deployment. Keep secrets and private data out of this public repository.
