@@ -6,6 +6,8 @@ Independent static website previews in a single repository. Each site lives in i
 - `website-b/`: WAGO SUPPLY interactive e-commerce demo.
 - `component/`: independent UI component and interaction playground.
 
+- `view-port/`: mobile 3D touch rig playground with local GLB import, two-finger camera pan and pinch zoom. Uses Three.js via CDN; experimental two-joint CCD posing without anatomical constraints.
+
 ## Publish
 In repository Settings → Pages, choose Deploy from a branch, select `main` and `/(root)`, then Save. The expected project URL is `https://hisashi1992-lgtm.github.io/Webs/`.
 
