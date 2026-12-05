@@ -3,7 +3,8 @@
 Independent static website previews in a single repository. Each site lives in its own root-level folder and has its own `index.html`.
 
 - `teratech/`: Teratech preview placeholder (not the finished website).
-- `website-b/`: reusable starter preview.
+- `website-b/`: WAGO SUPPLY interactive e-commerce demo.
+- `component/`: independent UI component and interaction playground.
 
 ## Publish
 In repository Settings → Pages, choose Deploy from a branch, select `main` and `/(root)`, then Save. The expected project URL is `https://hisashi1992-lgtm.github.io/Webs/`.
