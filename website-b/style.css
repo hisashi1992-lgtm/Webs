@@ -151,14 +151,32 @@
   outline: 2px solid var(--blue);
   outline-offset: 3px;
 }
-@supports (background: conic-gradient(from 0deg, #005ea6, #ffffff)) {
+/* V2: an independent 3px light ring with a long, high-contrast cyan tail.
+   Overlay keeps the original button dimensions and click targets unchanged. */
+@supports (background: conic-gradient(from 0deg, #005ea6, #ffffff)) and (mask-composite: exclude) {
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     :is(button, a.btn).primary:not(:disabled):not([aria-disabled="true"]) {
-      border-color: transparent;
-      background:
-        linear-gradient(var(--wago-primary-fill), var(--wago-primary-fill)) padding-box,
-        conic-gradient(from var(--wago-beam-angle), #005ea6 0deg 285deg, #168cd6 310deg, #80d9ff 337deg, #ffffff 348deg, #80d9ff 355deg, #005ea6 360deg) border-box;
-      animation: wago-orbit-beam 4s linear infinite;
+      position: relative;
+      isolation: isolate;
+    }
+    :is(button, a.btn).primary:not(:disabled):not([aria-disabled="true"])::before {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      border-radius: inherit;
+      padding: 3px;
+      pointer-events: none;
+      background: conic-gradient(from var(--wago-beam-angle),
+        transparent 0deg 235deg,
+        #00bfff 265deg,
+        #00eaff 305deg,
+        #b8faff 325deg,
+        #ffffff 335deg 350deg,
+        #00eaff 355deg,
+        transparent 360deg);
+      mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      mask-composite: exclude;
+      animation: wago-orbit-beam 3s linear infinite;
     }
   }
 }
