@@ -1,0 +1,50 @@
+/* Standalone version of the WAGO SUPPLY Orbit Beam V2. */
+@property --orbit-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes orbit-beam { to { --orbit-angle: 360deg; } }
+.orbit-beam {
+  --orbit-fill: #005ea6;
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  min-height: 52px;
+  padding: 14px 28px;
+  border: 1px solid #005ea6;
+  border-radius: 8px;
+  background: var(--orbit-fill);
+  color: #fff;
+  font: 700 16px/1.4 system-ui, sans-serif;
+  cursor: pointer;
+}
+.orbit-beam:not(:disabled):hover { --orbit-fill: #004d88; }
+.orbit-beam:not(:disabled):active { --orbit-fill: #003f70; transform: translateY(1px); }
+.orbit-beam:focus-visible { outline: 2px solid #a5f6ff; outline-offset: 5px; }
+.orbit-beam:disabled { opacity: .5; cursor: not-allowed; }
+@supports (background: conic-gradient(from 0deg, #005ea6, #fff)) and (mask-composite: exclude) {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    .orbit-beam:not(:disabled):not([aria-disabled="true"])::before {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      border-radius: inherit;
+      padding: 3px;
+      pointer-events: none;
+      background: conic-gradient(from var(--orbit-angle),
+        transparent 0deg 235deg, #00bfff 265deg, #00eaff 305deg,
+        #b8faff 325deg, #ffffff 335deg 350deg, #00eaff 355deg, transparent 360deg);
+      mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      mask-composite: exclude;
+      animation: orbit-beam 3s linear infinite;
+    }
+    .orbit-beam.is-paused::before { animation-play-state: paused; }
+  }
+}
+@media (forced-colors: active) {
+  .orbit-beam:focus-visible { outline-color: Highlight; }
+}
