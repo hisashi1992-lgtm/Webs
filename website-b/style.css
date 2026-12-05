@@ -124,3 +124,46 @@
 @media(max-width:1000px){.login{gap:24px}.login .editorial{height:620px;padding:28px}.login .auth-card{padding:24px}}
 @media(max-width:800px){.login{grid-template-columns:minmax(0,1fr);gap:20px;max-width:600px;padding-block:24px}.login .auth-column{grid-row:1}.login .editorial{grid-row:2;height:300px;padding:24px}.editorial-copy h2{font-size:34px}.editorial-copy p{font-size:15px;line-height:22px}.login .auth-card{padding:24px}}
 @media(max-width:380px){.login .auth-card{padding:18px}.login .auth-heading h1{font-size:26px}.login .editorial{height:280px;padding:20px}}
+
+/* Primary CTA / Orbit Beam: brand-blue fill with a narrow travelling edge light.
+   No markup changes, layout shifts or extra animation dependencies. */
+@property --wago-beam-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes wago-orbit-beam {
+  to { --wago-beam-angle: 360deg; }
+}
+:is(button, a.btn).primary:not(:disabled):not([aria-disabled="true"]) {
+  --wago-primary-fill: var(--blue);
+  background: var(--wago-primary-fill);
+  border-color: var(--blue);
+  color: white;
+}
+:is(button, a.btn).primary:not(:disabled):not([aria-disabled="true"]):hover {
+  --wago-primary-fill: #004d88;
+}
+:is(button, a.btn).primary:not(:disabled):not([aria-disabled="true"]):active {
+  --wago-primary-fill: #003f70;
+}
+:is(button, a.btn).primary:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+@supports (background: conic-gradient(from 0deg, #005ea6, #ffffff)) {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    :is(button, a.btn).primary:not(:disabled):not([aria-disabled="true"]) {
+      border-color: transparent;
+      background:
+        linear-gradient(var(--wago-primary-fill), var(--wago-primary-fill)) padding-box,
+        conic-gradient(from var(--wago-beam-angle), #005ea6 0deg 285deg, #168cd6 310deg, #80d9ff 337deg, #ffffff 348deg, #80d9ff 355deg, #005ea6 360deg) border-box;
+      animation: wago-orbit-beam 4s linear infinite;
+    }
+  }
+}
+@media (forced-colors: active) {
+  :is(button, a.btn).primary:focus-visible {
+    outline-color: Highlight;
+  }
+}
