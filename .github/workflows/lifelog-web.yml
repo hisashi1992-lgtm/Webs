@@ -5,7 +5,8 @@ on:
     branches: [main]
     paths: ['lifelog/flutter/**', '.github/workflows/lifelog-web.yml']
 permissions:
-  contents: read
+  contents: write
+  pages: write
 concurrency:
   group: lifelog-web
   cancel-in-progress: true
@@ -23,6 +24,32 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter build web --release --base-href /Webs/lifelog/preview/
+      - name: Publish LifeLog preview only
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "Source revision no longer on main"; exit 1
+          fi
+          git switch -C publish-lifelog origin/main
+          if ! git diff --quiet "$GITHUB_SHA" HEAD -- lifelog/flutter; then
+            echo "Newer source exists; skipping outdated preview"; exit 0
+          fi
+          mkdir -p lifelog/preview
+          rsync -a --delete lifelog/flutter/build/web/ lifelog/preview/
+          git add -A lifelog/preview
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Deploy LifeLog Flutter Web preview"
+          git push origin HEAD:main
+      - name: Request Pages refresh
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST repos/${{ github.repository }}/pages/builds
       - uses: actions/upload-artifact@v4
         with:
           name: lifelog-flutter-web
