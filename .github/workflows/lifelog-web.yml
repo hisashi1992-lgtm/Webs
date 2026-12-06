@@ -1,0 +1,30 @@
+name: LifeLog Flutter Web
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['lifelog/flutter/**', '.github/workflows/lifelog-web.yml']
+permissions:
+  contents: read
+concurrency:
+  group: lifelog-web
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lifelog/flutter
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter build web --release --base-href /Webs/lifelog/preview/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lifelog-flutter-web
+          path: lifelog/flutter/build/web
+          retention-days: 3
