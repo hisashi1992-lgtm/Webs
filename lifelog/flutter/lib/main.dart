@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 void main() => runApp(const LifeLog());
@@ -54,35 +55,107 @@ Widget timeline()=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
 Widget playback(Clip c)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[TextButton(onPressed:closeClip,child:const Text('‹ Timeline')),heading('Playback','${clipRange(c)} · ${c.vault?'Private':'Gallery'}'),Container(height:260,width:double.infinity,alignment:Alignment.center,decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xff343640),Color(0xff191a21)]),borderRadius:BorderRadius.circular(24),border:Border.all(color:Colors.white10)),child:const Text('Video preview · simulated',style:TextStyle(color:muted))),Slider(value:pos,max:c.seconds.toDouble(),onChanged:seek),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text(mmss(pos.toInt())),Text(mmss(c.seconds))]),Row(mainAxisAlignment:MainAxisAlignment.center,children:[IconButton(onPressed:()=>seek(pos-10),icon:const Icon(Icons.replay_10)),IconButton(iconSize:48,onPressed:play,icon:Icon(playing?Icons.pause_circle:Icons.play_circle)),IconButton(onPressed:()=>seek(pos+10),icon:const Icon(Icons.forward_10))]),card([row('Video','$quality · $codec'),row('Export to Gallery','MP4 copy',()=>toast('Simulated export only. No file created.'))]),Center(child:TextButton(onPressed:()async{final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Delete recording?'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));if(yes==true&&mounted){closeClip();setState(()=>clips.remove(c));}},child:const Text('Delete recording',style:TextStyle(color:red))))]);
 Widget settings()=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading('Settings','Make recording work your way.'),label('RECORDING'),card([row('Camera',camera,()=>choose('Camera',['Rear','Front'],camera,(v)=>camera=v)),row('Quality',quality,()=>choose('Quality',['720p · 15 fps','1080p · 30 fps','4K · 30 fps'],quality,(v)=>quality=v)),row('Format',codec,()=>choose('Codec',['H.265','H.264'],codec,(v)=>codec=v)),toggle('Microphone',mic,(v)=>setState(()=>mic=v)),row('Clip length',length,()=>choose('Clip length',['1 min','5 min','10 min','15 min'],length,(v)=>length=v))]),label('STORAGE & PRIVACY'),card([row('Storage Mode',vault?'Private Vault':'Gallery',()=>setState(()=>privacy=true)),row('Export Location',folder,()=>choose('Export location',['Movies/LifeLog','DCIM/LifeLog','Custom (demo)'],folder,(v)=>folder=v)),row('Available Storage','96 GB (demo)'),row('Storage limit',limit,()=>choose('Storage limit',['5 GB','10 GB','20 GB'],limit,(v)=>limit=v)),toggle('Loop recording',loop,(v)=>setState(()=>loop=v)),toggle('Screen-off recording',off,(v)=>setState(()=>off=v))]),const SizedBox(height:12),const Text('Camera use is always indicated by Android. Web preview does not access camera or microphone.',style:TextStyle(color:muted,fontSize:12))]);
 Widget privacyPage()=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[TextButton(onPressed:()=>setState(()=>privacy=false),child:const Text('‹ Settings')),heading('Privacy & Storage','Private by default.'),label('STORAGE MODE'),card([RadioListTile<bool>(title:const Text('Private Vault'),subtitle:const Text('Encrypted .llv · native planned'),value:true,groupValue:vault,onChanged:recording?null:(v)=>setState(()=>vault=v!)),RadioListTile<bool>(title:const Text('Gallery Storage'),subtitle:const Text('MP4 · opt-in'),value:false,groupValue:vault,onChanged:recording?null:(v)=>setState(()=>vault=v!))]),label('SECURITY'),card([row('Encryption','AES-256-GCM (planned)'),toggle('Biometric Lock (demo)',bio,(v)=>setState(()=>bio=v)),row('Encrypted Backup','Set up',()=>toast('Native feature planned')),row('Restore Backup','Select file',()=>toast('Native feature planned'))]),label('EXPORT'),card([row('Export Location',folder,()=>choose('Export location',['Movies/LifeLog','DCIM/LifeLog','Custom (demo)'],folder,(v)=>folder=v)),row('Export Format','MP4')]),const SizedBox(height:16),const Text('Export keeps the original. Uninstall may erase the native vault and keys. Encryption and biometric controls are mock only.',style:TextStyle(color:muted,fontSize:13))]);
-Widget nav()=>Padding(
- padding:const EdgeInsets.only(top:8,bottom:22),
- child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:302),child:Container(
- height:62,
- margin:const EdgeInsets.symmetric(horizontal:0),
- decoration:BoxDecoration(
- borderRadius:BorderRadius.circular(32),
- gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xffababac),Color(0xff98999b)]),
- border:Border.all(color:const Color(0xffd5d5d6),width:0.85),
- boxShadow:const [BoxShadow(color:Color(0x55000000),blurRadius:20,offset:Offset(0,6)),BoxShadow(color:Color(0x22ffffff),blurRadius:1,offset:Offset(0,-1))]),
- padding:const EdgeInsets.all(3),
- child:LayoutBuilder(builder:(context, constraints){
- final w=constraints.maxWidth/3;
- return Stack(children:[
- AnimatedPositioned(duration:const Duration(milliseconds:300),curve:Curves.easeOutCubic,left:tab*w,top:0,bottom:0,width:w,child:DecoratedBox(decoration:BoxDecoration(color:const Color(0xff8b8c8e),borderRadius:BorderRadius.circular(30)))),
- Row(children:List.generate(3,(i){
- final selected=i==tab;
- return Expanded(child:Semantics(button:true,selected:selected,label:['Record','Timeline','Settings'][i],child:GestureDetector(behavior:HitTestBehavior.opaque,onTap:(){
- if(i==tab&&clip==null&&!privacy)return;
- player?.cancel();setState((){tab=i;clip=null;playing=false;privacy=false;});
- },child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
- Icon([CupertinoIcons.camera,CupertinoIcons.clock,CupertinoIcons.gear][i],size:27,color:selected?blue:Colors.black),
- const SizedBox(height:2),
- Text(['Record','Timeline','Settings'][i],style:TextStyle(color:selected?blue:Colors.black,fontSize:11,fontWeight:FontWeight.w600,height:1.15)),
- ]))));
- }))
- ]);
- })
- ))));
+// LifeLog Repo: dark glass capsule, 302 x 62, with a sliding selection lens.
+Widget nav() {
+  const activeInk = Color(0xff64aeff);
+  const inactiveInk = Color(0xffdbdee6);
+  const labels = ['Record', 'Timeline', 'Settings'];
+  const icons = [CupertinoIcons.camera, CupertinoIcons.clock, CupertinoIcons.gear];
+  final radius = BorderRadius.circular(31);
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 25),
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 302),
+        child: SizedBox(
+          width: double.infinity,
+          height: 62,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              boxShadow: const [
+                BoxShadow(color: Color(0x66000000), blurRadius: 22, offset: Offset(0, 8)),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: radius,
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    borderRadius: radius,
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xc92b2f39), Color(0xbd1f222a), Color(0xd01c1e26)],
+                    ),
+                    border: Border.all(color: const Color(0x3bcdDdf6), width: 1),
+                  ),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final width = constraints.maxWidth / 3;
+                      return Stack(
+                        children: [
+                          AnimatedPositioned(
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeOutCubic,
+                            left: tab * width, top: 0, bottom: 0, width: width,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(27),
+                                gradient: const LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [Color(0x33d1e2fa), Color(0x18becdeb)],
+                                ),
+                                border: Border.all(color: const Color(0x24d1e2fa)),
+                              ),
+                            ),
+                          ),
+                          Row(
+                            children: List.generate(3, (i) {
+                              final selected = i == tab;
+                              final ink = selected ? activeInk : inactiveInk;
+                              return Expanded(
+                                child: Semantics(
+                                  button: true, selected: selected, label: labels[i],
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () {
+                                      if (i == tab && clip == null && !privacy) return;
+                                      player?.cancel();
+                                      setState(() { tab = i; clip = null; playing = false; privacy = false; });
+                                    },
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(icons[i], size: 26, color: ink),
+                                        const SizedBox(height: 2),
+                                        Text(labels[i], style: TextStyle(
+                                          color: ink, fontSize: 11,
+                                          fontWeight: FontWeight.w600, height: 1.15,
+                                        )),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
 @override Widget build(BuildContext c){if(dark)return Scaffold(backgroundColor:Colors.black,body:SafeArea(child:Semantics(button:true,label:'Return to recording preview',child:GestureDetector(behavior:HitTestBehavior.opaque,onTap:()=>setState(()=>dark=false),child:const SizedBox.expand()))));return Scaffold(body:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:430),child:Column(children:[Expanded(child:tab==0?LayoutBuilder(builder:(context,box)=>FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.topCenter,child:SizedBox(width:box.maxWidth,height:box.maxHeight<640?640:box.maxHeight,child:Padding(padding:const EdgeInsets.fromLTRB(18,18,18,8),child:home())))):SingleChildScrollView(key:ValueKey('$tab-$privacy-${clip!=null}'),padding:const EdgeInsets.fromLTRB(18,18,18,20),child:tab==1?(clip==null?timeline():playback(clip!)):(privacy?privacyPage():settings()))),if(!privacy)nav()])))));}
 
 
