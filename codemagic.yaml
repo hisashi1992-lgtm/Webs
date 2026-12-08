@@ -1,49 +1,36 @@
-# Manual Android UI-preview build; does not deploy the web site.
+# Manual native Android build; no automatic triggers.
 workflows:
-  lifelog-android-preview:
-    name: LifeLog Android Preview APK
+  lifelog-android:
+    name: LifeLog Android APK
     instance_type: mac_mini_m2
     max_build_duration: 30
     working_directory: lifelog/flutter
     environment:
       flutter: stable
       java: 17
+    cache:
+      cache_paths:
+        - $HOME/.gradle/caches
+        - $HOME/.pub-cache
     scripts:
-      - name: Prepare Android runner and original Figma icon
+      - name: Prepare native Android runner
         script: |
           set -eu
-          if [ ! -d android ]; then
-            RUNNER_DIR="$(mktemp -d)"
-            flutter create --platforms=android --org com.lifelog --project-name lifelog_preview --no-pub "$RUNNER_DIR/lifelog_preview"
-            cp -R "$RUNNER_DIR/lifelog_preview/android" ./android
-            rm -rf "$RUNNER_DIR"
-          fi
-          python3 - <<'PY'
-          from pathlib import Path
-          import shutil
-          import xml.etree.ElementTree as ET
-          root = Path("android/app/src/main")
-          manifest = root / "AndroidManifest.xml"
-          res = root / "res" / "drawable-nodpi"
-          res.mkdir(parents=True, exist_ok=True)
-          shutil.copyfile("web/icons/Icon-512.png", res / "lifelog_icon.png")
-          ns = "http://schemas.android.com/apk/res/android"
-          ET.register_namespace("android", ns)
-          tree = ET.parse(manifest)
-          app = tree.getroot().find("application")
-          app.set("{" + ns + "}label", "LifeLog")
-          app.set("{" + ns + "}icon", "@drawable/lifelog_icon")
-          tree.write(manifest, encoding="utf-8", xml_declaration=True)
-          PY
-      - name: Fetch Flutter packages
-        script: flutter pub get
-      - name: Analyze Dart source
-        script: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - name: Build installable debug APK
+          RUNNER_DIR="$(mktemp -d)"
+          flutter create --platforms=android --org com.lifelog --project-name lifelog_preview --no-pub "$RUNNER_DIR/lifelog_preview"
+          rm -rf android
+          cp -R "$RUNNER_DIR/lifelog_preview/android" ./android
+          rm -rf "$RUNNER_DIR"
+          python3 native/prepare.py
+      - name: Resolve packages and analyze
+        script: |
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Build LifeLog APK
         script: |
           set -eu
-          flutter build apk --debug
+          flutter build apk --debug -t lib/android_main.dart
           mkdir -p "$CM_BUILD_DIR/lifelog-artifacts"
-          cp build/app/outputs/flutter-apk/app-debug.apk "$CM_BUILD_DIR/lifelog-artifacts/LifeLog-preview.apk"
+          cp build/app/outputs/flutter-apk/app-debug.apk "$CM_BUILD_DIR/lifelog-artifacts/LifeLog.apk"
     artifacts:
-      - $CM_BUILD_DIR/lifelog-artifacts/LifeLog-preview.apk
+      - $CM_BUILD_DIR/lifelog-artifacts/LifeLog.apk
