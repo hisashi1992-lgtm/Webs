@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 void main() => runApp(const LifeLog());
 const bg=Color(0xff0d0e13), panel=Color(0xff1d1e25), muted=Color(0xffa1a1ad), blue=Color(0xff0a84ff), red=Color(0xffff453a), green=Color(0xff30d158);
 String time(int n)=>'${(n~/3600).toString().padLeft(2,'0')}:${(n~/60%60).toString().padLeft(2,'0')}:${(n%60).toString().padLeft(2,'0')}';
@@ -53,7 +54,35 @@ Widget timeline()=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
 Widget playback(Clip c)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[TextButton(onPressed:closeClip,child:const Text('‹ Timeline')),heading('Playback','${clipRange(c)} · ${c.vault?'Private':'Gallery'}'),Container(height:260,width:double.infinity,alignment:Alignment.center,decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xff343640),Color(0xff191a21)]),borderRadius:BorderRadius.circular(24),border:Border.all(color:Colors.white10)),child:const Text('Video preview · simulated',style:TextStyle(color:muted))),Slider(value:pos,max:c.seconds.toDouble(),onChanged:seek),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text(mmss(pos.toInt())),Text(mmss(c.seconds))]),Row(mainAxisAlignment:MainAxisAlignment.center,children:[IconButton(onPressed:()=>seek(pos-10),icon:const Icon(Icons.replay_10)),IconButton(iconSize:48,onPressed:play,icon:Icon(playing?Icons.pause_circle:Icons.play_circle)),IconButton(onPressed:()=>seek(pos+10),icon:const Icon(Icons.forward_10))]),card([row('Video','$quality · $codec'),row('Export to Gallery','MP4 copy',()=>toast('Simulated export only. No file created.'))]),Center(child:TextButton(onPressed:()async{final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Delete recording?'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));if(yes==true&&mounted){closeClip();setState(()=>clips.remove(c));}},child:const Text('Delete recording',style:TextStyle(color:red))))]);
 Widget settings()=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading('Settings','Make recording work your way.'),label('RECORDING'),card([row('Camera',camera,()=>choose('Camera',['Rear','Front'],camera,(v)=>camera=v)),row('Quality',quality,()=>choose('Quality',['720p · 15 fps','1080p · 30 fps','4K · 30 fps'],quality,(v)=>quality=v)),row('Format',codec,()=>choose('Codec',['H.265','H.264'],codec,(v)=>codec=v)),toggle('Microphone',mic,(v)=>setState(()=>mic=v)),row('Clip length',length,()=>choose('Clip length',['1 min','5 min','10 min','15 min'],length,(v)=>length=v))]),label('STORAGE & PRIVACY'),card([row('Storage Mode',vault?'Private Vault':'Gallery',()=>setState(()=>privacy=true)),row('Export Location',folder,()=>choose('Export location',['Movies/LifeLog','DCIM/LifeLog','Custom (demo)'],folder,(v)=>folder=v)),row('Available Storage','96 GB (demo)'),row('Storage limit',limit,()=>choose('Storage limit',['5 GB','10 GB','20 GB'],limit,(v)=>limit=v)),toggle('Loop recording',loop,(v)=>setState(()=>loop=v)),toggle('Screen-off recording',off,(v)=>setState(()=>off=v))]),const SizedBox(height:12),const Text('Camera use is always indicated by Android. Web preview does not access camera or microphone.',style:TextStyle(color:muted,fontSize:12))]);
 Widget privacyPage()=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[TextButton(onPressed:()=>setState(()=>privacy=false),child:const Text('‹ Settings')),heading('Privacy & Storage','Private by default.'),label('STORAGE MODE'),card([RadioListTile<bool>(title:const Text('Private Vault'),subtitle:const Text('Encrypted .llv · native planned'),value:true,groupValue:vault,onChanged:recording?null:(v)=>setState(()=>vault=v!)),RadioListTile<bool>(title:const Text('Gallery Storage'),subtitle:const Text('MP4 · opt-in'),value:false,groupValue:vault,onChanged:recording?null:(v)=>setState(()=>vault=v!))]),label('SECURITY'),card([row('Encryption','AES-256-GCM (planned)'),toggle('Biometric Lock (demo)',bio,(v)=>setState(()=>bio=v)),row('Encrypted Backup','Set up',()=>toast('Native feature planned')),row('Restore Backup','Select file',()=>toast('Native feature planned'))]),label('EXPORT'),card([row('Export Location',folder,()=>choose('Export location',['Movies/LifeLog','DCIM/LifeLog','Custom (demo)'],folder,(v)=>folder=v)),row('Export Format','MP4')]),const SizedBox(height:16),const Text('Export keeps the original. Uninstall may erase the native vault and keys. Encryption and biometric controls are mock only.',style:TextStyle(color:muted,fontSize:13))]);
-Widget nav()=>Container(margin:const EdgeInsets.fromLTRB(28,8,28,12),padding:const EdgeInsets.all(5),decoration:BoxDecoration(color:const Color(0xffa6a7ac),borderRadius:BorderRadius.circular(42),border:Border.all(color:Colors.white38)),child:Row(children:List.generate(3,(i)=>Expanded(child:InkWell(borderRadius:BorderRadius.circular(36),onTap:(){player?.cancel();setState((){tab=i;clip=null;playing=false;privacy=false;});},child:AnimatedContainer(duration:const Duration(milliseconds:180),padding:const EdgeInsets.symmetric(vertical:8),decoration:BoxDecoration(color:i==tab?const Color(0xff85868d):Colors.transparent,borderRadius:BorderRadius.circular(36)),child:Column(mainAxisSize:MainAxisSize.min,children:[Icon([Icons.videocam_outlined,Icons.history,Icons.settings_outlined][i],size:25,color:i==tab?blue:Colors.black87),Text(['Record','Timeline','Settings'][i],style:TextStyle(color:i==tab?blue:Colors.black87,fontWeight:FontWeight.w600,fontSize:11))])))))));
+Widget nav()=>Padding(
+ padding:const EdgeInsets.only(top:8,bottom:22),
+ child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:302),child:Container(
+ height:62,
+ margin:const EdgeInsets.symmetric(horizontal:0),
+ decoration:BoxDecoration(
+ borderRadius:BorderRadius.circular(32),
+ gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xffababac),Color(0xff98999b)]),
+ border:Border.all(color:const Color(0xffd5d5d6),width:0.85),
+ boxShadow:const [BoxShadow(color:Color(0x55000000),blurRadius:20,offset:Offset(0,6)),BoxShadow(color:Color(0x22ffffff),blurRadius:1,offset:Offset(0,-1))]),
+ padding:const EdgeInsets.all(3),
+ child:LayoutBuilder(builder:(context, constraints){
+ final w=constraints.maxWidth/3;
+ return Stack(children:[
+ AnimatedPositioned(duration:const Duration(milliseconds:300),curve:Curves.easeOutCubic,left:tab*w,top:0,bottom:0,width:w,child:DecoratedBox(decoration:BoxDecoration(color:const Color(0xff8b8c8e),borderRadius:BorderRadius.circular(30)))),
+ Row(children:List.generate(3,(i){
+ final selected=i==tab;
+ return Expanded(child:Semantics(button:true,selected:selected,label:['Record','Timeline','Settings'][i],child:GestureDetector(behavior:HitTestBehavior.opaque,onTap:(){
+ if(i==tab&&clip==null&&!privacy)return;
+ player?.cancel();setState((){tab=i;clip=null;playing=false;privacy=false;});
+ },child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+ Icon([CupertinoIcons.camera,CupertinoIcons.clock,CupertinoIcons.gear][i],size:27,color:selected?blue:Colors.black),
+ const SizedBox(height:2),
+ Text(['Record','Timeline','Settings'][i],style:TextStyle(color:selected?blue:Colors.black,fontSize:11,fontWeight:FontWeight.w600,height:1.15)),
+ ]))));
+ }))
+ ]);
+ })
+ ))));
 @override Widget build(BuildContext c){if(dark)return Scaffold(backgroundColor:Colors.black,body:SafeArea(child:Semantics(button:true,label:'Return to recording preview',child:GestureDetector(behavior:HitTestBehavior.opaque,onTap:()=>setState(()=>dark=false),child:const SizedBox.expand()))));return Scaffold(body:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:430),child:Column(children:[Expanded(child:tab==0?LayoutBuilder(builder:(context,box)=>FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.topCenter,child:SizedBox(width:box.maxWidth,height:box.maxHeight<640?640:box.maxHeight,child:Padding(padding:const EdgeInsets.fromLTRB(18,18,18,8),child:home())))):SingleChildScrollView(key:ValueKey('$tab-$privacy-${clip!=null}'),padding:const EdgeInsets.fromLTRB(18,18,18,20),child:tab==1?(clip==null?timeline():playback(clip!)):(privacy?privacyPage():settings()))),if(!privacy)nav()])))));}
 
 
