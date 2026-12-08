@@ -136,9 +136,9 @@ class MainActivity:FlutterActivity(){
         if(resultCode!=RESULT_OK||uri==null){p?.fill('\u0000');r.success(false);return}
         when(requestCode){
             FOLDER->{try{
-                val flags=data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                val flags=(data?.flags ?: 0) and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                 contentResolver.takePersistableUriPermission(uri,flags)
-                require(flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION!=0){"Folder is not writable"}
+                require((flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION)!=0){"Folder is not writable"}
                 Store.prefs(this).edit().putString("folderUri",uri.toString()).apply()
                 r.success(true)
             }catch(e:Exception){r.error("FOLDER",e.message,null)}}

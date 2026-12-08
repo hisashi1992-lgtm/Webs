@@ -52,7 +52,7 @@ class RecorderService:Service(){
             val stop=PendingIntent.getService(this,1,Intent(this,RecorderService::class.java).setAction(STOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val open=PendingIntent.getActivity(this,2,Intent(this,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val n=Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_menu_camera).setContentTitle("LifeLog recording").setContentText("Camera is in use. Tap Stop to finish.").setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open).addAction(Notification.Action.Builder(android.R.drawable.ic_media_pause,"Stop",stop).build()).build()
-            val types=ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or if(cfg.optBoolean("mic"))ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
+            val types=ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or (if(cfg.optBoolean("mic"))ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
             if(Build.VERSION.SDK_INT>=30)startForeground(41,n,types) else startForeground(41,n)
             if(Build.VERSION.SDK_INT>=33)registerReceiver(screen,IntentFilter(Intent.ACTION_SCREEN_OFF),Context.RECEIVER_NOT_EXPORTED) else { @Suppress("DEPRECATION") registerReceiver(screen,IntentFilter(Intent.ACTION_SCREEN_OFF)) }
             registered=true
@@ -81,7 +81,7 @@ class RecorderService:Service(){
             bitrate=when(width){3840->24_000_000;1920->10_000_000;else->4_000_000}
             segmentMs=(cfg.optString("length","5 min").substringBefore(" ").toLongOrNull()?:5L)*60000L
             val reserve=(bitrate.toLong()+if(cfg.optBoolean("mic"))128000 else 0)*segmentMs/8000
-            Store.enforce(this,cfg,reserve*2)
+            Store.enforce(this,cfg,reserve)
             file=File.createTempFile("recording-",".mp4",Store.active(this))
             val r=if(Build.VERSION.SDK_INT>=31)MediaRecorder(this) else MediaRecorder()
             recorder=r

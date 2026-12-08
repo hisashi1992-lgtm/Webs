@@ -35,7 +35,7 @@ object Store {
     fun clearPlayback(c:Context){playbackDir(c).listFiles()?.forEach{it.delete()}}
     fun fmt(n:Long)=if(n>=1_000_000_000) "%.2f GB".format(java.util.Locale.US,n/1e9) else "%.1f MB".format(java.util.Locale.US,n/1e6)
     fun available(c:Context)=StatFs(c.filesDir.absolutePath).availableBytes
-    private fun key():javax.crypto.SecretKey {
+    @Synchronized private fun key():javax.crypto.SecretKey {
         val ks=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
         val old=ks.getKey("lifelog_vault_v1",null) as? javax.crypto.SecretKey
         if(old!=null)return old
@@ -74,18 +74,18 @@ object Store {
         var total=bytes(c)
         if(j.optBoolean("loop",true)){
             for(old in list(c).asReversed()){
-                if(total+reserve<=max&&available(c)>reserve+100_000_000L)break
+                if(total+reserve<=max&&available(c)>reserve*2+100_000_000L)break
                 // Never delete externally exported gallery copies automatically.
                 val f=media(c,old); val size=f.length()
                 if(f.delete()){File(directory(c),old.getString("id")+".json").delete();total-=size}
             }
         }
         require(total+reserve<=max){"Storage limit reached. Delete clips or enable loop recording."}
-        require(available(c)>reserve+100_000_000L){"Not enough free storage."}
+        require(available(c)>reserve*2+100_000_000L){"Not enough free storage."}
     }
-    @Synchronized fun finish(c:Context,src:File,j:JSONObject,date:Long,seconds:Int):String?{
+    @Synchronized fun finish(c:Context,src:File,j:JSONObject,date:Long,seconds:Int,restoredId:String?=null):String?{
         if(!src.isFile||src.length()==0L){src.delete();return null}
-        val id=UUID.randomUUID().toString()
+        val id=restoredId?.let{valid(it)}?:UUID.randomUUID().toString()
         val info=JSONObject().put("id",id).put("date",date).put("seconds",seconds.coerceAtLeast(1))
             .put("vault",j.optBoolean("vault",true)).put("quality",j.optString("quality","720p · 15 fps")).put("codec",j.optString("codec","H.264"))
         val dst=media(c,info)
@@ -197,7 +197,7 @@ object Store {
                 val restoreConfig=JSONObject().put("vault",true).put("quality",j.optString("quality")).put("codec",j.optString("codec"))
                 // Never overwrite or loop-delete existing clips during a restore.
                 require(available(c)>src.length()+100_000_000L){"Not enough space to restore"}
-                finish(c,src,restoreConfig,j.getLong("date"),j.getInt("seconds"));count++
+                finish(c,src,restoreConfig,j.getLong("date"),j.getInt("seconds"),id);count++
             }
             return count
         }finally{archive.delete();staging.deleteRecursively()}
