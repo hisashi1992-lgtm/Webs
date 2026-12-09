@@ -25,7 +25,7 @@ object SharedFolder {
     }
     private fun tree(c:Context):Uri {
         require(configured(c)){"Choose the LifeLog recording folder first."}
-        return Uri.parse(Store.prefs(c).getString(PREF,null))
+        return Uri.parse(requireNotNull(Store.prefs(c).getString(PREF,null)))
     }
     private fun checked(uri:Uri) {
         require(uri.authority==AUTHORITY){"Choose a folder in Internal storage, not a cloud provider."}
@@ -105,8 +105,9 @@ object SharedFolder {
             resolver.openOutputStream(pending,"wt")?.use{out->src.inputStream().use{it.copyTo(out,262144)}}?:error("Cannot write recording.")
             val actual=resolver.query(pending,arrayOf(Document.COLUMN_SIZE),null,null,null)?.use{if(it.moveToFirst())it.getLong(0) else -1L}?:-1L
             require(actual==src.length()){"Recording copy was incomplete."}
-            completed=DocumentsContract.renameDocument(resolver,pending,finalName)?:error("Could not finalize MP4.")
-            require(name(c,completed)==finalName){"Unexpected filename from storage provider."}
+            val renamed=DocumentsContract.renameDocument(resolver,pending,finalName)?:error("Could not finalize MP4.")
+            completed=renamed
+            require(name(c,renamed)==finalName){"Unexpected filename from storage provider."}
             ensureMarker(c,t)
             invalidate()
         }catch(e:Exception){
