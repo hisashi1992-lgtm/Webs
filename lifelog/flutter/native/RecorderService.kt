@@ -81,6 +81,7 @@ class RecorderService:Service(){
             bitrate=when(width){3840->24_000_000;1920->10_000_000;else->4_000_000}
             segmentMs=(cfg.optString("length","5 min").substringBefore(" ").toLongOrNull()?:5L)*60000L
             val reserve=(bitrate.toLong()+if(cfg.optBoolean("mic"))128000 else 0)*segmentMs/8000
+            SharedFolder.requireReady(this)
             Store.enforce(this,cfg,reserve)
             file=File.createTempFile("recording-",".mp4",Store.active(this))
             val r=if(Build.VERSION.SDK_INT>=31)MediaRecorder(this) else MediaRecorder()

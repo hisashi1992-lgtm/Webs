@@ -37,18 +37,18 @@ class MainActivity:FlutterActivity(){
         MethodChannel(engine.dartExecutor.binaryMessenger,"lifelog/native").setMethodCallHandler{call,r->
             try{
                 when(call.method){
-                    "settings"->r.success(map(Store.config(this)))
+                    "settings"->r.success(map(Store.config(this).put("folderReady",SharedFolder.configured(this))))
                     "saveSettings"->{val config=JSONObject(call.arguments as Map<*,*>);Store.save(this,config);r.success(true)}
                     "status"->ioCall(r){
                         val active=RecorderService.active
                         val started=RecorderService.started
                         mapOf("recording" to active,"elapsed" to if(active&&started>0)(SystemClock.elapsedRealtime()-started)/1000 else 0L,
                             "error" to RecorderService.error,"used" to Store.fmt(Store.bytes(this)),"available" to Store.fmt(Store.available(this)),
-                            "clips" to Store.list(this).map{map(it)})
+                            "clips" to Store.list(this).map{map(it)},"folderReady" to SharedFolder.configured(this))
                     }
                     "start"->requestStart(JSONObject(call.arguments as Map<*,*>),r)
                     "stop"->{if(RecorderService.active)startService(Intent(this,RecorderService::class.java).setAction(RecorderService.STOP));r.success(true)}
-                    "playback"->ioCall(r){Store.playback(this,call.arguments as String).absolutePath}
+                    "playback"->ioCall(r){Store.playback(this,call.arguments as String)}
                     "clearPlayback"->ioCall(r){Store.clearPlayback(this);true}
                     "delete"->ioCall(r){Store.delete(this,call.arguments as String);"Recording deleted. Previously exported copies are kept."}
                     "export"->ioCall(r){Store.export(this,call.arguments as String)}
@@ -88,6 +88,7 @@ class MainActivity:FlutterActivity(){
             require(manager.areNotificationsEnabled()){"Enable LifeLog notifications before recording."}
             val channel=manager.getNotificationChannel(RecorderService.CHANNEL)
             require(channel==null||channel.importance!=android.app.NotificationManager.IMPORTANCE_NONE){"Enable the LifeLog recording notification channel."}
+            require(SharedFolder.configured(this)){"Choose the LifeLog recording folder first."}
             Store.save(this,cfg)
             startForegroundService(Intent(this,RecorderService::class.java).putExtra("config",cfg.toString()))
             r.success("Starting camera…")
@@ -139,14 +140,13 @@ class MainActivity:FlutterActivity(){
                 val flags=(data?.flags ?: 0) and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                 contentResolver.takePersistableUriPermission(uri,flags)
                 require((flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION)!=0){"Folder is not writable"}
-                Store.prefs(this).edit().putString("folderUri",uri.toString()).apply()
-                r.success(true)
+                ioCall(r){SharedFolder.select(this,uri);true}
             }catch(e:Exception){r.error("FOLDER",e.message,null)}}
             BACKUP,RESTORE->ioCall(r){
                 require(p!=null){"Missing password"}
                 try{
                     if(requestCode==BACKUP){Store.backup(this,uri,p);"Encrypted backup saved."}
-                    else {"Restored "+Store.restore(this,uri,p)+" recordings to the private vault."}
+                    else {SharedFolder.requireReady(this); "Restored "+Store.restore(this,uri,p)+" recordings to the LifeLog folder."}
                 }finally{p.fill('\u0000')}
             }
         }

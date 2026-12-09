@@ -61,23 +61,28 @@ object Store {
             try{FileOutputStream(dst).buffered().use{transform(input,it,cipher)}}catch(e:Exception){dst.delete();throw e}
         }
     }
-    fun list(c:Context):List<JSONObject> = directory(c).listFiles()?.filter{it.extension=="json"}?.mapNotNull{
+    private fun legacyList(c:Context):List<JSONObject> = directory(c).listFiles()?.filter{it.extension=="json"}?.mapNotNull{
         try{val j=JSONObject(it.readText());if(media(c,j).isFile)j else null}catch(_:Exception){null}
     }?.sortedByDescending{it.optLong("date")} ?: emptyList()
+    fun list(c:Context):List<JSONObject> = (legacyList(c)+SharedFolder.list(c)).distinctBy{it.getString("id")}.sortedByDescending{it.optLong("date")}
     private fun valid(id:String):String{require(Regex("[a-f0-9-]{36}").matches(id)){"Invalid recording ID"};return id}
-    private fun meta(c:Context,id:String)=JSONObject(File(directory(c),valid(id)+".json").readText())
+    private fun meta(c:Context,id:String):JSONObject {
+        val local=File(directory(c),valid(id)+".json")
+        if(local.isFile)return JSONObject(local.readText())
+        return SharedFolder.list(c).firstOrNull{it.getString("id")==id}?:error("Recording not found. Reconnect the LifeLog folder.")
+    }
     private fun media(c:Context,j:JSONObject)=File(directory(c),valid(j.getString("id"))+if(j.optBoolean("vault"))".llv" else ".mp4")
-    fun bytes(c:Context)=list(c).sumOf{media(c,it).length()}+(active(c).listFiles()?.sumOf{it.length()}?:0L)
+    fun bytes(c:Context)=list(c).sumOf{if(it.optBoolean("shared"))it.optLong("bytes") else media(c,it).length()}+(active(c).listFiles()?.sumOf{it.length()}?:0L)
     fun limit(j:JSONObject)=(j.optString("limit","10 GB").substringBefore(" ").toLongOrNull()?:10L)*1_000_000_000L
     fun enforce(c:Context,j:JSONObject,reserve:Long){
         val max=limit(j)
         var total=bytes(c)
         if(j.optBoolean("loop",true)){
-            for(old in list(c).asReversed()){
+            for(old in list(c).filter{it.optBoolean("shared")}.asReversed()){
                 if(total+reserve<=max&&available(c)>reserve*2+100_000_000L)break
                 // Never delete externally exported gallery copies automatically.
-                val f=media(c,old); val size=f.length()
-                if(f.delete()){File(directory(c),old.getString("id")+".json").delete();total-=size}
+                val size=old.optLong("bytes")
+                SharedFolder.delete(c,old);total-=size
             }
         }
         require(total+reserve<=max){"Storage limit reached. Delete clips or enable loop recording."}
@@ -86,61 +91,61 @@ object Store {
     @Synchronized fun finish(c:Context,src:File,j:JSONObject,date:Long,seconds:Int,restoredId:String?=null):String?{
         if(!src.isFile||src.length()==0L){src.delete();return null}
         val id=restoredId?.let{valid(it)}?:UUID.randomUUID().toString()
+        try{
+            SharedFolder.write(c,src,id,date,seconds,j.optString("quality","720p · 15 fps"),j.optString("codec","H.264"))
+            src.delete()
+            return null
+        }catch(e:Exception){
+            // Preserve the completed original internally if the folder was revoked,
+            // removed, or the copy failed. Never fall back to the public gallery.
+            return saveRecovery(c,src,j,date,seconds,id,"Folder save failed. MP4 retained inside LifeLog; reconnect the folder and use Save to folder. "+(e.message?:""))
+        }
+    }
+    private fun saveRecovery(c:Context,src:File,j:JSONObject,date:Long,seconds:Int,id:String,warning:String):String {
         val info=JSONObject().put("id",id).put("date",date).put("seconds",seconds.coerceAtLeast(1))
-            .put("vault",j.optBoolean("vault",true)).put("quality",j.optString("quality","720p · 15 fps")).put("codec",j.optString("codec","H.264"))
+            .put("vault",false).put("quality",j.optString("quality","720p · 15 fps")).put("codec",j.optString("codec","H.264"))
         val dst=media(c,info)
         try{
-            if(info.getBoolean("vault"))encrypt(src,dst) else src.copyTo(dst)
+            src.copyTo(dst)
             info.put("bytes",dst.length())
             val tmp=File(directory(c),id+".pending")
             tmp.writeText(info.toString())
             check(tmp.renameTo(File(directory(c),id+".json"))){"Could not save clip metadata"}
         }catch(e:Exception){dst.delete();throw e}
         src.delete()
-        // Keep an internal original in gallery mode, so timeline playback stays reliable.
-        if(!info.getBoolean("vault")){
-            try{export(c,id,j)}catch(e:Exception){return "Recording saved internally, but gallery export failed: "+(e.message?:"unknown error")}
-        }
-        return null
+        return warning
     }
-    fun playback(c:Context,id:String):File {
+    fun playback(c:Context,id:String):String {
         val j=meta(c,id)
+        if(j.optBoolean("shared"))return j.getString("uri")
         val f=media(c,j)
-        if(!j.getBoolean("vault"))return f
+        if(!j.getBoolean("vault"))return f.absolutePath
         clearPlayback(c)
-        return File(playbackDir(c),valid(id)+".mp4").also{decrypt(f,it)}
+        return File(playbackDir(c),valid(id)+".mp4").also{decrypt(f,it)}.absolutePath
     }
     fun delete(c:Context,id:String){
         val j=meta(c,id)
+        if(j.optBoolean("shared")){SharedFolder.delete(c,j);return}
         check(media(c,j).delete()){"Could not delete recording"}
         File(directory(c),valid(id)+".json").delete()
         File(playbackDir(c),valid(id)+".mp4").delete()
     }
     private fun plain(c:Context,j:JSONObject):Pair<File,Boolean>{
+        if(j.optBoolean("shared")){
+            val tmp=File.createTempFile("export-",".mp4",c.cacheDir)
+            try{c.contentResolver.openInputStream(Uri.parse(j.getString("uri")))?.use{input->tmp.outputStream().use{input.copyTo(it)}}?:error("Cannot read recording");return tmp to true}catch(e:Exception){tmp.delete();throw e}
+        }
         if(!j.getBoolean("vault"))return media(c,j) to false
         val tmp=File.createTempFile("export-",".mp4",c.cacheDir)
         try{decrypt(media(c,j),tmp);return tmp to true}catch(e:Exception){tmp.delete();throw e}
     }
-    fun export(c:Context,id:String,settings:JSONObject=config(c)):String{
-        val j=meta(c,id); val (f,temporary)=plain(c,j)
-        val name="LifeLog_"+j.getLong("date")+"_"+id.take(8)+".mp4"
-        val resolver=c.contentResolver
-        val folder=settings.optString("folder","Movies/LifeLog")
+    fun export(c:Context,id:String):String {
+        val j=meta(c,id)
+        if(j.optBoolean("shared"))return "Already saved in the LifeLog folder."
+        val (f,temporary)=plain(c,j)
         try{
-            if(folder=="Custom folder"){
-                val tree=Uri.parse(prefs(c).getString("folderUri",null)?:error("Select a custom folder first"))
-                val parent=DocumentsContract.buildDocumentUriUsingTree(tree,DocumentsContract.getTreeDocumentId(tree))
-                val uri=DocumentsContract.createDocument(resolver,parent,"video/mp4",name)?:error("Cannot create file")
-                try{resolver.openOutputStream(uri)?.use{out->f.inputStream().use{it.copyTo(out)}}?:error("Cannot open file")}catch(e:Exception){DocumentsContract.deleteDocument(resolver,uri);throw e}
-            }else{
-                val uri=resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI,ContentValues().apply{
-                    put(MediaStore.Video.Media.DISPLAY_NAME,name);put(MediaStore.Video.Media.MIME_TYPE,"video/mp4");put(MediaStore.Video.Media.RELATIVE_PATH,if(folder=="DCIM/LifeLog")folder else "Movies/LifeLog");put(MediaStore.Video.Media.IS_PENDING,1)
-                })?:error("Cannot create gallery file")
-                try{resolver.openOutputStream(uri)?.use{out->f.inputStream().use{it.copyTo(out)}}?:error("Cannot open gallery file")
-                    resolver.update(uri,ContentValues().apply{put(MediaStore.Video.Media.IS_PENDING,0)},null,null)
-                }catch(e:Exception){resolver.delete(uri,null,null);throw e}
-            }
-            return "MP4 exported. Original kept."
+            SharedFolder.write(c,f,UUID.randomUUID().toString(),j.getLong("date"),j.getInt("seconds"),j.optString("quality"),j.optString("codec"))
+            return "MP4 copy saved in the LifeLog folder. Original kept."
         }finally{if(temporary)f.delete()}
     }
     private fun backupKey(password:CharArray,salt:ByteArray):SecretKeySpec{
@@ -193,11 +198,12 @@ object Store {
             for(f in staging.listFiles()?.filter{it.extension=="json"}?:emptyList()){
                 val j=JSONObject(f.readText());val id=valid(j.getString("id"));require(f.name==id+".json"){"Invalid metadata"}
                 val src=File(staging,id+".mp4");require(src.isFile){"Missing video"}
-                if(File(directory(c),id+".json").exists())continue
+                if(list(c).any{it.optString("id")==id})continue
                 val restoreConfig=JSONObject().put("vault",true).put("quality",j.optString("quality")).put("codec",j.optString("codec"))
                 // Never overwrite or loop-delete existing clips during a restore.
                 require(available(c)>src.length()+100_000_000L){"Not enough space to restore"}
-                finish(c,src,restoreConfig,j.getLong("date"),j.getInt("seconds"),id);count++
+                val warning=finish(c,src,restoreConfig,j.getLong("date"),j.getInt("seconds"),id)
+                require(warning==null){warning?:"Restore interrupted"};count++
             }
             return count
         }finally{archive.delete();staging.deleteRecursively()}
