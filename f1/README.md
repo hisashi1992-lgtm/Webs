@@ -1,5 +1,7 @@
 # F1 Web Game
 
-Dedicated directory for the Three.js browser-based F1 racing game.
+Three.js browser racing starter. Open index.html through a static web server or GitHub Pages. Requires WebGL 2 and internet access to load Three.js from the pinned CDN.
 
-The existing Godot game remains separate. No game implementation has been added yet.
+Controls: touch or arrows/WASD, space for DRS. Three laps, five AI opponents, simplified collisions and adaptive render scale.
+
+This is not a port of the existing Godot game: cars and track are generated placeholders. Device FPS and deployment have not been verified.
