@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"><title>AKINA / 86 Downhill</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#232b32;color:#fff;font-family:system-ui,-apple-system,sans-serif;overscroll-behavior:none;touch-action:none}#world,canvas{display:block}#world{position:absolute;inset:0}#hud{position:absolute;inset:0;pointer-events:none;padding:18px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.panel{background:#11191ed9;border:1px solid #ffffff26;border-radius:15px;padding:12px 16px;box-shadow:0 4px 20px #0003}.tag{font-size:10px;letter-spacing:.21em;color:#b6c5ca}.speed{font-size:52px;font-weight:800;letter-spacing:-.08em;line-height:1.1;font-variant-numeric:tabular-nums}.unit{font-size:11px;letter-spacing:.1em}.meter{height:4px;background:#fff2;border-radius:4px;margin:9px 0;overflow:hidden}.meter i{display:block;height:100%;background:#ed6c43;width:0%}.stat{font-size:12px;line-height:1.65;font-variant-numeric:tabular-nums}.accent{color:#ffb24b}.right{text-align:right}.topButtons{display:flex;gap:6px;pointer-events:auto;margin-top:7px;justify-content:flex-end}button{font:600 12px system-ui;color:#fff;border:1px solid #ffffff30;background:#182127d9;border-radius:12px;padding:10px 13px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}button:active,button.held{background:#e7e9e5;color:#152029}.touch{position:absolute;bottom:max(22px,env(safe-area-inset-bottom));left:18px;right:18px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}.cluster{display:flex;align-items:flex-end;gap:9px;pointer-events:auto}.drive{width:76px;height:73px;font-size:23px;box-shadow:0 5px 15px #0005}.pedal{width:72px;height:85px;font-size:13px}.gas{background:#285443d9}.brake{background:#693c3bd9}.hb{height:54px;font-size:10px}.center{position:absolute;bottom:108px;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none;text-shadow:0 2px 5px #000;font-size:12px;white-space:nowrap}#drift{font-size:25px;font-weight:800;color:#ffd46c;min-height:32px;letter-spacing:.04em}#map{width:100px;height:100px;margin:5px 0 0 auto}#finish{display:none;position:absolute;inset:0;background:#0d171cc9;align-items:center;justify-content:center;text-align:center}#finish .panel{max-width:90%;padding:28px}#finish h1{margin:0 0 8px;font-size:38px}#error{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);text-align:center;max-width:80%;color:#fff}#error:empty{display:none} @media(max-width:650px){#hud{padding:9px}.panel{padding:8px 11px}.speed{font-size:37px}.tag{font-size:9px}.stat{font-size:11px}.drive{width:61px;height:61px}.pedal{width:57px;height:69px}.hb{height:45px}.touch{left:9px;right:9px;bottom:12px}.cluster{gap:5px}.center{bottom:88px;font-size:10px}#map{width:76px;height:76px}.topButtons button{padding:7px 8px;font-size:10px}}
-</style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"}}</script></head><body><div id="world"></div><div id="error">Loading mountain pass…</div><div id="hud"><div class="panel"><div class="tag">秋名 / DOWNHILL</div><div class="speed"><span id="speed">0</span> <span class="unit">KM/H</span></div><div class="meter"><i id="rpm"></i></div><div class="stat"><span id="gear">1</span> GEAR &nbsp; <span id="rpmText">900</span> RPM</div><div class="stat accent" id="score">DRIFT 0</div></div><div class="right"><div class="panel"><div class="tag">86 / TOUGE RUN · V1.3</div><div class="stat" id="time">00:00.00</div><div class="stat" id="distance">3.0 km remaining</div><canvas id="map" width="140" height="140"></canvas><div class="tag" id="perf">STREAMING</div></div><div class="topButtons"><button id="audio">Sound off</button><button id="restart">Restart</button></div></div></div><div class="center"><div id="drift"></div><div id="hint">A / ← LEFT · D / → RIGHT · SPACE HANDBRAKE</div></div><div class="touch"><div class="cluster"><button class="drive" data-key="left">◀</button><button class="drive" data-key="right">▶</button></div><div class="cluster"><button class="hb" data-key="hand">HANDBRAKE</button><button class="pedal brake" data-key="brake">BRAKE</button><button class="pedal gas" data-key="gas">GAS</button></div></div><div id="finish"><div class="panel"><div class="tag">TOUGE / COMPLETE</div><h1>FINISH</h1><p id="result"></p><button id="again">Race again</button></div></div><script type="module">
+</style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"}}</script></head><body><div id="world"></div><div id="error">Loading mountain pass…</div><div id="hud"><div class="panel"><div class="tag">秋名 / DOWNHILL</div><div class="speed"><span id="speed">0</span> <span class="unit">KM/H</span></div><div class="meter"><i id="rpm"></i></div><div class="stat"><span id="gear">1</span> GEAR &nbsp; <span id="rpmText">900</span> RPM</div><div class="stat accent" id="score">DRIFT 0</div></div><div class="right"><div class="panel"><div class="tag">86 / TOUGE RUN · V1.4</div><div class="stat" id="time">00:00.00</div><div class="stat" id="distance">3.0 km remaining</div><canvas id="map" width="140" height="140"></canvas><div class="tag" id="perf">STREAMING</div></div><div class="topButtons"><button id="audio">Sound off</button><button id="restart">Restart</button></div></div></div><div class="center"><div id="drift"></div><div id="hint">BRAKE + TURN TO DRIFT · GAS TO HOLD · COUNTERSTEER</div></div><div class="touch"><div class="cluster"><button class="drive" data-key="left">◀</button><button class="drive" data-key="right">▶</button></div><div class="cluster"><button class="hb" data-key="hand">HANDBRAKE</button><button class="pedal brake" data-key="brake">BRAKE</button><button class="pedal gas" data-key="gas">GAS</button></div></div><div id="finish"><div class="panel"><div class="tag">TOUGE / COMPLETE</div><h1>FINISH</h1><p id="result"></p><button id="again">Race again</button></div></div><script type="module">
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 // Metres; +Z faces forward. Model is independent of the viewer.
@@ -186,37 +186,59 @@ function updateKeys(){for(const k of Object.keys(keys))keys[k]=[...down].some(c=
 addEventListener('keydown',e=>{if(codeMap[e.code]){e.preventDefault();down.add(e.code);updateKeys();}});addEventListener('keyup',e=>{if(codeMap[e.code]){e.preventDefault();down.delete(e.code);updateKeys();}});addEventListener('blur',()=>{down.clear();touchKeys.clear();updateKeys();});for(const el of document.querySelectorAll('[data-key]')){el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);touchKeys.set(e.pointerId,el.dataset.key);updateKeys();});const stop=e=>{touchKeys.delete(e.pointerId);updateKeys();};el.addEventListener('pointerup',stop);el.addEventListener('pointercancel',stop);el.addEventListener('lostpointercapture',stop);}
 let progress=8,offset=0,yaw=at(8).h,v=0,lat=0,steer=0,yawRate=0,score=0,chain=0,elapsed=0,started=false,finished=false,slip=0,wheelSpin=0,gear=1,rpm=900,hit=0;
 let frame=0,camInit=false,chaseHeading=0;
+let travelYaw=yaw,driftAmount=0,driftDir=0,driftAngle=0;
 function step(dt){
- if(finished)return;const p=at(progress),gas=keys.gas?1:0,brake=keys.brake?1:0,hand=keys.hand?1:0;
+ if(finished)return;
+ const p=at(progress),gas=keys.gas?1:0,brake=keys.brake?1:0,hand=keys.hand?1:0;
  if(gas||v>1)started=true;if(started)elapsed+=dt;
- // Car forward is +Z; chase camera faces +Z, so world +X is SCREEN LEFT.
+ // +X is screen left with this rear camera. Keep the verified control convention.
  const inputLeft=Number(keys.left)-Number(keys.right);
- const target=inputLeft*(.52/(1+v*.047));steer=mix(steer,target,1-Math.exp(-dt*9));
+ const wantsDrift=(brake||hand)&&Math.abs(inputLeft)>.1&&v>8;
+ if(wantsDrift&&driftAmount<.16)driftDir=Math.sign(inputLeft);
+ const sustain=driftAmount>.16&&v>7&&(gas||brake||hand);
+ const counter=inputLeft*driftDir<0;
+ const drifting=wantsDrift||sustain;
+ const blendTarget=drifting?(counter?.62:1):0;
+ driftAmount=mix(driftAmount,blendTarget,1-Math.exp(-dt*(drifting?5.6:3.0)));
+ if(driftAmount<.025){driftAmount=0;driftDir=0;}
+ const target=inputLeft*(.52/(1+v*.047));
+ steer=mix(steer,target,1-Math.exp(-dt*10));
  const power=gas*(5.4*(1-v/69)+.65),drag=.20+.0022*v*v,grade=clamp((p.y-at(progress+2).y)/2,0,.13)*9.81;
- v=clamp(v+(power+grade-drag-brake*8.5-hand*4.1)*dt,0,58);
+ // Brake plus steering unloads the rear axle, conserving much more speed than straight-line braking.
+ const braking=brake*mix(8.5,2.4,Math.max(driftAmount,wantsDrift?.78:0));
+ v=clamp(v+(power+grade-drag-braking-hand*mix(4.1,2.8,driftAmount)-driftAmount*.52)*dt,0,58);
  if(!gas&&v<.7)v=0;
- const slide=hand>.5||(gas&&v>14&&Math.abs(steer)>.12);
- const desired=clamp(v*Math.tan(steer)/2.4,-.87,.87)*(slide?1.10:.82);
- yawRate=mix(yawRate,desired,1-Math.exp(-dt*(slide?3.6:8)));
- yaw=wrap(yaw+yawRate*dt);
- // In the rotating car frame the lateral component carries momentum through a drift.
- const grip=hand?1.15:slide?2.0:5.9;
- lat=clamp(lat+(-yawRate*v-grip*lat)*dt,-v*.78,v*.78);
- const e=wrap(yaw-p.h),along=v*Math.cos(e)-lat*Math.sin(e),cross=v*Math.sin(e)+lat*Math.cos(e);
+ const normalTurn=clamp(v*Math.tan(steer)/2.4,-.87,.87)*.82;
+ // Velocity heading and body heading are separate: the rear slides outward as the nose rotates in.
+ // Countersteering controls slip without immediately reversing the direction of the slide.
+ const driftTurn=driftDir*mix(.25,.48,Math.min(1,v/23))*(counter?.36:1);
+ const commanded=mix(normalTurn,Math.abs(inputLeft)>.1?driftTurn:driftDir*.12,driftAmount);
+ yawRate=mix(yawRate,commanded,1-Math.exp(-dt*8));
+ travelYaw=wrap(travelYaw+yawRate*dt);
+ const maxAngle=mix(.32,.72,clamp((v-8)/16,0,1));
+ const targetAngle=driftDir*maxAngle*driftAmount*(counter?.68:1);
+ driftAngle=mix(driftAngle,targetAngle,1-Math.exp(-dt*(drifting?7:4.2)));
+ yaw=wrap(travelYaw+driftAngle);
+ lat=-Math.sin(driftAngle)*v;slip=driftAngle;
+ const e=wrap(travelYaw-p.h),along=v*Math.cos(e),cross=v*Math.sin(e);
  progress=clamp(progress+along*dt/clamp(1-p.k*offset,.55,1.45),0,LENGTH);
  offset+=cross*dt;
- if(Math.abs(offset)>HALF-.91){offset=Math.sign(offset)*(HALF-.91);v*=Math.exp(-dt*2.6);lat*=.60;const h=at(progress).h;yaw=wrap(h+wrap(yaw-h)*Math.exp(-dt*4.5));yawRate*=.55;hit=.35;chain=0;}
- hit=Math.max(0,hit-dt);slip=Math.atan2(-lat,Math.max(v,1));
- if(v>9&&Math.abs(slip)>.13&&Math.abs(offset)<HALF-1.15){const add=dt*v*Math.abs(slip)*8;score+=add;chain+=add;}else chain=Math.max(0,chain-dt*55);
- wheelSpin+=v*dt/.302;gear=clamp(Math.floor(v/11.5)+1,1,5);rpm=clamp(1100+((v%11.5)/11.5)*5600+gas*350,900,7600);
+ if(Math.abs(offset)>HALF-.91){
+ offset=Math.sign(offset)*(HALF-.91);v*=Math.exp(-dt*2.6);const h=at(progress).h;
+ travelYaw=wrap(h+wrap(travelYaw-h)*Math.exp(-dt*5.2));
+ driftAmount*=Math.exp(-dt*4);driftAngle*=Math.exp(-dt*4);yaw=wrap(travelYaw+driftAngle);slip=driftAngle;yawRate*=.55;hit=.35;chain=0;
+ }
+ hit=Math.max(0,hit-dt);
+ if(v>7&&Math.abs(slip)>.17&&Math.abs(offset)<HALF-1.15){const add=dt*v*Math.abs(slip)*12;score+=add;chain+=add;}else chain=Math.max(0,chain-dt*55);
+ wheelSpin+=v*dt/.302;gear=clamp(Math.floor(v/11.5)+1,1,5);rpm=clamp(1100+((v%11.5)/11.5)*5600+gas*350+driftAmount*650,900,7600);
  if(progress>=LENGTH-6){finished=true;document.querySelector('#result').textContent=formatTime(elapsed)+'  ·  Drift '+Math.floor(score);document.querySelector('#finish').style.display='flex';}
 }
-function reset(){progress=8;offset=0;yaw=at(8).h;v=lat=steer=yawRate=score=chain=elapsed=slip=wheelSpin=hit=0;gear=1;rpm=900;started=finished=false;camInit=false;document.querySelector('#finish').style.display='none';const p=at(progress);stream(p.x,p.z,progress,true);}
+function reset(){clearSmoke();progress=8;offset=0;yaw=travelYaw=at(8).h;driftAmount=driftDir=driftAngle=0;v=lat=steer=yawRate=score=chain=elapsed=slip=wheelSpin=hit=0;gear=1;rpm=900;started=finished=false;camInit=false;document.querySelector('#finish').style.display='none';const p=at(progress);stream(p.x,p.z,progress,true);}
 document.querySelector('#restart').onclick=reset;document.querySelector('#again').onclick=reset;
 const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=64;const sc=shadowCanvas.getContext('2d'),grad=sc.createRadialGradient(32,32,5,32,32,31);grad.addColorStop(0,'rgba(0,0,0,.65)');grad.addColorStop(1,'rgba(0,0,0,0)');sc.fillStyle=grad;sc.fillRect(0,0,64,64);
 const shadow=new THREE.Mesh(new THREE.PlaneGeometry(2.8,5.4),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(shadowCanvas),transparent:true,depthWrite:false}));scene.add(shadow);
 const camPos=new THREE.Vector3(),camLook=new THREE.Vector3(),targetPos=new THREE.Vector3(),targetLook=new THREE.Vector3();
-function updateCar(dt){const p=at(progress),q=roadPoint(p,offset);car.position.set(...q);car.rotation.set(0,yaw,0,'YXZ');const slope=Math.atan2(p.y-at(progress+2).y,2);car.rotateX(slope);car.rotateZ(clamp(-yawRate*v*.0017,-.045,.045));for(const w of wheels){w.rotation.order='YXZ';w.rotation.y=w.name.includes('Front')?steer:0;w.rotation.x=wheelSpin;}
+function updateCar(dt){const p=at(progress),q=roadPoint(p,offset);car.position.set(...q);car.rotation.set(0,yaw,0,'YXZ');const slope=Math.atan2(p.y-at(progress+2).y,2);car.rotateX(slope);car.rotateZ(clamp(-yawRate*v*.0025,-.065,.065));for(const w of wheels){w.rotation.order='YXZ';w.rotation.y=w.name.includes('Front')?steer-driftAngle*.70:0;w.rotation.x=wheelSpin;}
 shadow.position.set(q[0],q[1]+.035,q[2]);shadow.rotation.set(-Math.PI/2,0,-yaw);
 // Fixed chase framing: 40% optical zoom, no speed-dependent pullback.
  // Follow the car position exactly; damp only road heading so steering remains screen-relative.
@@ -232,13 +254,37 @@ const mapCanvas=document.querySelector('#map'),mc=mapCanvas.getContext('2d'),bas
 function formatTime(t){const m=Math.floor(t/60),s=Math.floor(t%60),cs=Math.floor((t%1)*100);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(cs).padStart(2,'0');}
 const $=id=>document.getElementById(id);
 let fps=60,frames=0,fpsTime=performance.now(),uiTimer=0;
-function ui(now){$('speed').textContent=Math.round(v*3.6);$('gear').textContent=gear;$('rpmText').textContent=Math.round(rpm);$('rpm').style.width=(rpm/7600*100)+'%';$('score').textContent='DRIFT '+Math.floor(score);$('time').textContent=formatTime(elapsed);$('distance').textContent=((LENGTH-progress)/1000).toFixed(2)+' km left';$('drift').textContent=hit?'GUARDRAIL':chain>3?'DRIFT +'+Math.floor(chain):'';$('perf').textContent=Math.round(fps)+' FPS · '+roads.size+' ROAD / '+tiles.size+' TILES';mc.clearRect(0,0,140,140);mc.drawImage(base,0,0);const p=at(progress);mc.fillStyle='#ffb24b';mc.beginPath();mc.arc(mx(p.x),mz(p.z),4,0,TAU);mc.fill();}
+function ui(now){$('speed').textContent=Math.round(v*3.6);$('gear').textContent=gear;$('rpmText').textContent=Math.round(rpm);$('rpm').style.width=(rpm/7600*100)+'%';$('score').textContent='DRIFT '+Math.floor(score);$('time').textContent=formatTime(elapsed);$('distance').textContent=((LENGTH-progress)/1000).toFixed(2)+' km left';$('drift').textContent=hit?'GUARDRAIL':chain>3?'DRIFT +'+Math.floor(chain)+'  /  '+Math.round(Math.abs(slip)*180/Math.PI)+'°':'';$('perf').textContent=Math.round(fps)+' FPS · '+roads.size+' ROAD / '+tiles.size+' TILES';mc.clearRect(0,0,140,140);mc.drawImage(base,0,0);const p=at(progress);mc.fillStyle='#ffb24b';mc.beginPath();mc.arc(mx(p.x),mz(p.z),4,0,TAU);mc.fill();}
 let audioCtx,osc,osc2,engineGain,filter,tireGain,noiseSource,audioOn=false;
 $('audio').onclick=async()=>{try{if(!audioCtx){audioCtx=new (window.AudioContext||window.webkitAudioContext)();osc=audioCtx.createOscillator();osc2=audioCtx.createOscillator();engineGain=audioCtx.createGain();filter=audioCtx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=450;osc.type='sawtooth';osc2.type='triangle';osc.connect(filter);osc2.connect(filter);filter.connect(engineGain);engineGain.connect(audioCtx.destination);engineGain.gain.value=0;osc.start();osc2.start();const b=audioCtx.createBuffer(1,audioCtx.sampleRate*2,audioCtx.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;noiseSource=audioCtx.createBufferSource();noiseSource.buffer=b;noiseSource.loop=true;const bp=audioCtx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1400;bp.Q.value=.7;tireGain=audioCtx.createGain();tireGain.gain.value=0;noiseSource.connect(bp);bp.connect(tireGain);tireGain.connect(audioCtx.destination);noiseSource.start();}await audioCtx.resume();audioOn=!audioOn;$('audio').textContent=audioOn?'Sound on':'Sound off';}catch(e){$('audio').textContent='No audio';}};
-function audioUpdate(){if(!audioCtx)return;const t=audioCtx.currentTime;osc.frequency.setTargetAtTime(rpm/30,t,.09);osc2.frequency.setTargetAtTime(rpm/15,t,.08);filter.frequency.setTargetAtTime(180+rpm*.11,t,.1);engineGain.gain.setTargetAtTime(audioOn&&!finished?(keys.gas?.035:.014):0,t,.09);tireGain.gain.setTargetAtTime(audioOn&&!finished?Math.min(.07,Math.abs(slip)*v*.004):0,t,.08);}
+function audioUpdate(){if(!audioCtx)return;const t=audioCtx.currentTime;osc.frequency.setTargetAtTime(rpm/30,t,.09);osc2.frequency.setTargetAtTime(rpm/15,t,.08);filter.frequency.setTargetAtTime(180+rpm*.11,t,.1);engineGain.gain.setTargetAtTime(audioOn&&!finished?(keys.gas?.035:.014):0,t,.09);tireGain.gain.setTargetAtTime(audioOn&&!finished?Math.min(.11,Math.abs(slip)*v*.006):0,t,.08);}
 addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
+
+ // Recycled low-cost tire smoke: one Points draw call, no dynamic geometry allocations.
+ const smokeTexCanvas=document.createElement('canvas');smokeTexCanvas.width=smokeTexCanvas.height=64;
+ const smokeCtx=smokeTexCanvas.getContext('2d'),smokeGrad=smokeCtx.createRadialGradient(32,32,1,32,32,32);
+ smokeGrad.addColorStop(0,'rgba(220,225,229,.85)');smokeGrad.addColorStop(.38,'rgba(220,225,229,.55)');smokeGrad.addColorStop(1,'rgba(220,225,229,0)');
+ smokeCtx.fillStyle=smokeGrad;smokeCtx.fillRect(0,0,64,64);
+ const smokeCount=80,smokePos=new Float32Array(smokeCount*3),smokeAlpha=new Float32Array(smokeCount),smokeSize=new Float32Array(smokeCount);
+ const smokeLife=new Float32Array(smokeCount),smokeVel=new Float32Array(smokeCount*3);let smokeHead=0,smokeTimer=0;
+ const smokeGeo=new THREE.BufferGeometry();smokeGeo.setAttribute('position',new THREE.BufferAttribute(smokePos,3).setUsage(THREE.DynamicDrawUsage));smokeGeo.setAttribute('aAlpha',new THREE.BufferAttribute(smokeAlpha,1).setUsage(THREE.DynamicDrawUsage));smokeGeo.setAttribute('aSize',new THREE.BufferAttribute(smokeSize,1).setUsage(THREE.DynamicDrawUsage));
+ const smokeMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{tex:{value:new THREE.CanvasTexture(smokeTexCanvas)},pointScale:{value:260}},vertexShader:'attribute float aAlpha; attribute float aSize; varying float vAlpha; uniform float pointScale; void main(){vAlpha=aAlpha;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(aSize*pointScale/max(1.0,-mv.z),1.0,90.0);}',fragmentShader:'uniform sampler2D tex; varying float vAlpha; void main(){gl_FragColor=texture2D(tex,gl_PointCoord)*vec4(1.0,1.0,1.0,vAlpha);}'});
+ const smokePoints=new THREE.Points(smokeGeo,smokeMat);smokePoints.frustumCulled=false;scene.add(smokePoints);
+ function clearSmoke(){smokeLife.fill(0);smokeAlpha.fill(0);smokeTimer=0;}
+ function tireSmoke(dt){
+ smokeMat.uniforms.pointScale.value=renderer.domElement.height*.55;
+ smokeTimer+=dt;
+ if(!finished&&v>8&&Math.abs(slip)>.18&&smokeTimer>.042){smokeTimer=0;for(const side of [-1,1]){
+ const i=smokeHead++%smokeCount,j=i*3,x=Math.cos(yaw)*side*.70-Math.sin(yaw)*1.22,z=-Math.sin(yaw)*side*.70-Math.cos(yaw)*1.22;
+ smokePos[j]=car.position.x+x;smokePos[j+1]=car.position.y+.22;smokePos[j+2]=car.position.z+z;smokeLife[i]=1.10;
+ smokeVel[j]=(Math.random()-.5)*.8;smokeVel[j+1]=.8+Math.random()*.35;smokeVel[j+2]=(Math.random()-.5)*.8;
+ }}
+ for(let i=0;i<smokeCount;i++){const j=i*3;if(smokeLife[i]>0){smokeLife[i]=Math.max(0,smokeLife[i]-dt);smokePos[j]+=smokeVel[j]*dt;smokePos[j+1]+=smokeVel[j+1]*dt;smokePos[j+2]+=smokeVel[j+2]*dt;smokeAlpha[i]=smokeLife[i]/1.1*.72;smokeSize[i]=.75+(1.1-smokeLife[i])*1.6;}else smokeAlpha[i]=0;}
+ smokeGeo.attributes.position.needsUpdate=true;smokeGeo.attributes.aAlpha.needsUpdate=true;smokeGeo.attributes.aSize.needsUpdate=true;
+ }
+
 reset();updateCar(.016);$('error').textContent='';
 let last=performance.now(),acc=0;
-function loop(now){requestAnimationFrame(loop);const dt=Math.min(.08,(now-last)/1000);last=now;acc+=dt;while(acc>=1/90){step(1/90);acc-=1/90;}const q=updateCar(dt);if(now-streamTick>450){streamTick=now;stream(q[0],q[2],progress);}if(frame++%3===0)loadPending();renderer.render(scene,camera);frames++;if(now-fpsTime>1400){fps=frames*1000/(now-fpsTime);frames=0;fpsTime=now;if(fps<37&&pixel>.78){pixel=Math.max(.78,pixel-.12);renderer.setPixelRatio(pixel);renderer.setSize(innerWidth,innerHeight);}}if(now-uiTimer>100){uiTimer=now;ui(now);audioUpdate();}}
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.08,(now-last)/1000);last=now;acc+=dt;while(acc>=1/90){step(1/90);acc-=1/90;}const q=updateCar(dt);tireSmoke(dt);if(now-streamTick>450){streamTick=now;stream(q[0],q[2],progress);}if(frame++%3===0)loadPending();renderer.render(scene,camera);frames++;if(now-fpsTime>1400){fps=frames*1000/(now-fpsTime);frames=0;fpsTime=now;if(fps<37&&pixel>.78){pixel=Math.max(.78,pixel-.12);renderer.setPixelRatio(pixel);renderer.setSize(innerWidth,innerHeight);}}if(now-uiTimer>100){uiTimer=now;ui(now);audioUpdate();}}
 requestAnimationFrame(loop);
 </script></body></html>
