@@ -18,7 +18,18 @@ function line(a,b,r,m,p=car){const d=new THREE.Vector3().subVectors(new THREE.Ve
 const sections=[[-1.92,.765,.87],[-1.74,.805,.925],[-1.20,.825,.94],[-.65,.83,.945],[.55,.83,.94],[1.13,.81,.91],[1.77,.79,.825],[2.04,.73,.765]];
 function ring(z,w,t){return [[-w+.09,.57,z],[-w,.65,z],[-w,t-.08,z],[-w+.09,t,z],[w-.09,t,z],[w,t-.08,z],[w,.65,z],[w-.09,.57,z]];}
 let rings=sections.map(s=>ring(...s));
-for(let i=0;i<rings.length-1;i++){let a=rings[i],b=rings[i+1];for(let j=0;j<8;j++){let k=(j+1)%8;face([a[j],a[k],b[k],b[j]],j===0||j===6||j===7?black:white,car,'Body shell');}}
+// Real headlight openings in the hood surface, rather than overlapping meshes.
+const headlightBack=1.30,headlightFront=1.755,headlightX=.49,headlightHalf=.202;
+const hoodY=z=>.91-(z-1.13)*(.085/.64);
+for(let i=0;i<rings.length-1;i++){let a=rings[i],b=rings[i+1];for(let j=0;j<8;j++){let k=(j+1)%8;
+if(j===3&&sections[i][0]===1.13){
+  const za=1.13,zb=1.77, edge=z=>.72-(z-za)*(.02/.64);
+  const panel=(z0,z1,l,r)=>{const L=z=>l===null?-edge(z):l,R=z=>r===null?edge(z):r;face([[L(z0),hoodY(z0),z0],[R(z0),hoodY(z0),z0],[R(z1),hoodY(z1),z1],[L(z1),hoodY(z1),z1]],white,car,'Hood panel');};
+  panel(za,headlightBack,null,null);panel(headlightFront,zb,null,null);
+  panel(headlightBack,headlightFront,null,-headlightX-headlightHalf);
+  panel(headlightBack,headlightFront,-headlightX+headlightHalf,headlightX-headlightHalf);
+  panel(headlightBack,headlightFront,headlightX+headlightHalf,null);
+}else face([a[j],a[k],b[k],b[j]],j===0||j===6||j===7?black:white,car,'Body shell');}}
 face(rings[0],white);face(rings.at(-1),white);
 // Lower side skirts with real wheel arch cutouts rather than solid boxes.
 function sidePanel(sign){const zmin=-1.90,zmax=2.0, yc=.305, R=.345;let pts=[[zmin,.31],[-1.545,.31]];for(const wz of [-1.20,1.20]){if(wz>0)pts.push([wz-R,.31]);for(let j=0;j<=18;j++){let t=Math.PI-j*Math.PI/18;pts.push([wz+Math.cos(t)*R,yc+Math.sin(t)*R]);}}pts.push([zmax,.31],[zmax,.66],[zmin,.66]);const s=new THREE.Shape();s.moveTo(...pts[0]);for(const v of pts.slice(1))s.lineTo(...v);s.closePath();const g=new THREE.ExtrudeGeometry(s,{depth:.045,bevelEnabled:false,curveSegments:1});g.rotateY(-Math.PI/2);g.translate(sign*.81+(sign>0?.045:0),0,0); // local shape x becomes +Z, extrusion goes -X
@@ -50,26 +61,35 @@ for(const s of [-1,1]){line([s*.745,Y,F],[s*.59,YT,FT],.018,trim);line([s*.59,YT
 line([-.745,Y,F],[.745,Y,F],.018,trim);line([-.59,YT,FT],[.59,YT,FT],.016,trim);line([-.72,.939,R],[.72,.939,R],.019,trim);
 // Windscreen wipers and subtle hatch spoiler.
 line([-.53,.96,.76],[.13,.96,.74],.012,black);line([.12,.96,.76],[.55,.96,.74],.012,black);box(1.37,.033,.12,white,0,.935,-1.79);
-// Hood seams, motorized pop-up headlamps.
-const popups=[];
-const hoodY=z=>z<=1.13?.91:.91-(z-1.13)*(.085/.64);
-const lensFrame=mat(0x191b1c,.55), lensGlass=mat(0xe8eef0,.24,.08,{emissive:0xffeed0,emissiveIntensity:0});
+// Actual rectangular pop-up headlight assemblies. +Z is the front.
+// The open position has a vertical, forward-facing lens; closed position has a flush painted lid.
+const popups=[], OPEN=.52, lidSlope=.085/.64;
+const lensFrame=mat(0x202124,.52),lensGlass=mat(0xf5f3e8,.25,.05,{emissive:0xffe9b5,emissiveIntensity:0});
+const lensRib=mat(0xbcc2c3,.42);
 for(const side of [-1,1]){
-  const x=side*.515, back=1.35, front=1.755, half=.195;
-  // Flush rectangular recess matches the actual sloping hood, no raised black platform.
-  face([[x-half,hoodY(back)+.001,back],[x+half,hoodY(back)+.001,back],[x+half,hoodY(front)+.001,front],[x-half,hoodY(front)+.001,front]],trim,car,'Headlight aperture');
-  const pivot=new THREE.Group();pivot.name='PopUpHeadlight_'+side;pivot.position.set(x,hoodY(back)+.003,back);car.add(pivot);
-  const lid=box(.372,.019,.394,white,0,-.014,.200,pivot,'Flush painted headlight lid');lid.rotation.x=.132;
-  // Wedge-shaped housing follows the back-hinged rectangular lamp.
-  const h=.178, d=.386, bottom=.12, slope=.051;
-  for(const k of [-1,1])face([[k*h,-.013,.015],[k*h,-slope,d+.006],[k*h,-bottom,d-.065],[k*h,-.10,.10]],lensFrame,pivot,'Headlight side housing');
-  face([[-h,-.10,.10],[h,-.10,.10],[h,-bottom,d-.065],[-h,-bottom,d-.065]],lensFrame,pivot,'Headlight housing floor');
-  const bezel=box(.355,.144,.024,lensFrame,0,-.072,.365,pivot,'Rectangular headlight bezel');bezel.rotation.x=.63;
-  const lens=box(.325,.116,.012,lensGlass,0,-.065,.381,pivot,'Sealed beam headlight');lens.rotation.x=.63;
-  for(let j=-5;j<=5;j++){const fl=box(.003,.103,.003,clear,j*.027,-.063,.389,pivot);fl.rotation.x=.63;}
-  popups.push(pivot);
+ const x=side*headlightX, z0=headlightBack, z1=headlightFront, top=hoodY(z0);
+ const left=x-headlightHalf,right=x+headlightHalf, floor=top-.235;
+ box(.400,.012,z1-z0,lensFrame,x,floor,(z0+z1)/2,car,'Recess floor');
+ // Recess walls remain stationary; the lid and lens form one rigid rotating assembly.
+ for(const edge of [left,right])face([[edge,hoodY(z0),z0],[edge,hoodY(z1),z1],[edge,floor,z1],[edge,floor,z0]],lensFrame,car,'Recess wall');
+ for(const z of [z0,z1])face([[left,hoodY(z),z],[right,hoodY(z),z],[right,floor,z],[left,floor,z]],lensFrame,car,'Recess end');
+ const pivot=new THREE.Group();pivot.name='PopUpHeadlight_'+side;pivot.position.set(x,top,z0);car.add(pivot);
+ const w=.193,front=.445,back=.006, y=z=>-lidSlope*z-.002;
+ // Painted cover matches the slope of the surrounding hood exactly.
+ face([[-w,y(back),back],[w,y(back),back],[w,y(front),front],[-w,y(front),front]],white,pivot,'Painted flush headlight cover');
+ const T=[0,y(front),front], B=[0,T[1]-.185*Math.cos(OPEN),T[2]-.185*Math.sin(OPEN)];
+ // In the raised position these two edges share the same forward coordinate.
+ for(const k of [-1,1])face([[k*w,y(back),back],[k*w,T[1],T[2]],[k*w,B[1],B[2]],[k*w,-.035,back]],lensFrame,pivot,'Retractable lamp side');
+ face([[-w,-.035,back],[w,-.035,back],[w,B[1],B[2]],[-w,B[1],B[2]]],lensFrame,pivot,'Lamp underside');
+ const midY=(T[1]+B[1])/2,midZ=(T[2]+B[2])/2;
+ const bezel=box(.385,.185,.012,lensFrame,0,midY,midZ,pivot,'Black rectangular lamp bezel');bezel.rotation.x=OPEN;
+ const frontNormal=[-Math.sin(OPEN),Math.cos(OPEN)];
+ const lensGroup=new THREE.Group();lensGroup.position.set(0,midY+frontNormal[0]*.008,midZ+frontNormal[1]*.008);lensGroup.rotation.x=OPEN;pivot.add(lensGroup);
+ box(.350,.152,.010,lensGlass,0,0,0,lensGroup,'Wide sealed-beam lens');
+ for(let j=-5;j<=5;j++)box(.002,.140,.0015,lensRib,j*.027,0,.0058,lensGroup,'Lens fluting');
+ for(let j=-1;j<=1;j++)box(.335,.002,.0015,lensRib,0,j*.038,.0059,lensGroup,'Lens fluting');
+ popups.push(pivot);
 }
-for(const side of [-1,1])line([side*.315,hoodY(1.15)+.002,1.15],[side*.315,hoodY(1.76)+.002,1.76],.002,trim);
 // Watanabe-style 8-spoke wheels. Shared geometry, four instances of the assembly.
 const tireG=new THREE.CylinderGeometry(.302,.302,.205,32,1,false);tireG.rotateZ(Math.PI/2);const rimG=new THREE.CylinderGeometry(.221,.221,.214,32);rimG.rotateZ(Math.PI/2);
 const torusG=new THREE.TorusGeometry(.211,.013,7,32);torusG.rotateY(Math.PI/2);
@@ -90,11 +110,11 @@ const rearM=graphic(512,128,(c,w,h)=>{c.fillStyle='#c2c4bf';c.font='bold 48px Ar
 car.scale.x=.96;car.userData={description:'Procedural AE86-inspired three-door hatchback, panda livery; 2.40 m wheelbase, revised liftback and pop-up lamps',units:'metres'};
 
 // Viewer
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x1d2025);scene.add(car);const camera=new THREE.PerspectiveCamera(39,innerWidth/innerHeight,.05,100);camera.position.set(6.0,2.35,5.6);const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;document.querySelector('#view').appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x1d2025);scene.add(car);const camera=new THREE.PerspectiveCamera(39,innerWidth/innerHeight,.05,100);camera.position.set(4.7,2.15,6.4);const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;document.querySelector('#view').appendChild(renderer.domElement);
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,.66,0);controls.enableDamping=true;controls.minDistance=3;controls.maxDistance=13;controls.maxPolarAngle=Math.PI*.49;controls.autoRotateSpeed=1.5;controls.update();
 scene.add(new THREE.HemisphereLight(0xf0f4ff,0x77716b,2.2));let key=new THREE.DirectionalLight(0xfff6e6,3);key.position.set(4,7,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-4;key.shadow.camera.right=4;key.shadow.camera.top=4;key.shadow.camera.bottom=-4;key.shadow.bias=-.0005;scene.add(key);let fill=new THREE.DirectionalLight(0x99c9ff,1.6);fill.position.set(-4,3,-5);scene.add(fill);let ground=new THREE.Mesh(new THREE.PlaneGeometry(100,100),mat(0x32363d,.95));ground.rotation.x=-Math.PI/2;ground.position.y=-.005;ground.receiveShadow=true;scene.add(ground);
-const status=document.querySelector('#status');status.textContent='';let raised=false,angle=0;const lights=document.querySelector('#lights');lights.onclick=()=>{raised=!raised;lights.classList.toggle('active',raised);};document.querySelector('#spin').onclick=e=>{controls.autoRotate=!controls.autoRotate;e.target.classList.toggle('active',controls.autoRotate);};document.querySelector('#reset').onclick=()=>{controls.autoRotate=false;document.querySelector('#spin').classList.remove('active');camera.position.set(6,2.35,5.6);controls.target.set(0,.66,0);controls.update();};
+const status=document.querySelector('#status');status.textContent='';let raised=true,angle=-OPEN;for(const p of popups)p.rotation.x=angle;const lights=document.querySelector('#lights');lights.classList.add('active');lights.onclick=()=>{raised=!raised;lights.classList.toggle('active',raised);};document.querySelector('#spin').onclick=e=>{controls.autoRotate=!controls.autoRotate;e.target.classList.toggle('active',controls.autoRotate);};document.querySelector('#reset').onclick=()=>{controls.autoRotate=false;document.querySelector('#spin').classList.remove('active');camera.position.set(4.7,2.15,6.4);controls.target.set(0,.66,0);controls.update();};
 let exportButton=document.querySelector('#export');exportButton.onclick=()=>{exportButton.disabled=true;status.textContent='Exporting model…';new GLTFExporter().parse(car,g=>{const blob=new Blob([g],{type:'model/gltf-binary'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='AE86-Trueno.glb';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);status.textContent='GLB exported';exportButton.disabled=false;},err=>{status.textContent='Export error: '+err.message;exportButton.disabled=false;},{binary:true,onlyVisible:true});};
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
-let last=performance.now();function animate(t){requestAnimationFrame(animate);let dt=Math.min((t-last)/1000,.05);last=t;angle=THREE.MathUtils.damp(angle,raised?-.63:0,9,dt);for(const p of popups)p.rotation.x=angle;lensGlass.emissiveIntensity=raised?1.1:0;controls.update();renderer.render(scene,camera);}requestAnimationFrame(animate);
+let last=performance.now();function animate(t){requestAnimationFrame(animate);let dt=Math.min((t-last)/1000,.05);last=t;angle=THREE.MathUtils.damp(angle,raised?-OPEN:0,9,dt);for(const p of popups)p.rotation.x=angle;lensGlass.emissiveIntensity=.48*Math.min(1,Math.abs(angle)/OPEN);controls.update();renderer.render(scene,camera);}requestAnimationFrame(animate);
 </script></body></html>
