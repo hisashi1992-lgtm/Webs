@@ -1,0 +1,244 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"><title>AKINA / 86 Downhill</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#232b32;color:#fff;font-family:system-ui,-apple-system,sans-serif;overscroll-behavior:none;touch-action:none}#world,canvas{display:block}#world{position:absolute;inset:0}#hud{position:absolute;inset:0;pointer-events:none;padding:18px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.panel{background:#11191ed9;border:1px solid #ffffff26;border-radius:15px;padding:12px 16px;box-shadow:0 4px 20px #0003}.tag{font-size:10px;letter-spacing:.21em;color:#b6c5ca}.speed{font-size:52px;font-weight:800;letter-spacing:-.08em;line-height:1.1;font-variant-numeric:tabular-nums}.unit{font-size:11px;letter-spacing:.1em}.meter{height:4px;background:#fff2;border-radius:4px;margin:9px 0;overflow:hidden}.meter i{display:block;height:100%;background:#ed6c43;width:0%}.stat{font-size:12px;line-height:1.65;font-variant-numeric:tabular-nums}.accent{color:#ffb24b}.right{text-align:right}.topButtons{display:flex;gap:6px;pointer-events:auto;margin-top:7px;justify-content:flex-end}button{font:600 12px system-ui;color:#fff;border:1px solid #ffffff30;background:#182127d9;border-radius:12px;padding:10px 13px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}button:active,button.held{background:#e7e9e5;color:#152029}.touch{position:absolute;bottom:max(22px,env(safe-area-inset-bottom));left:18px;right:18px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}.cluster{display:flex;align-items:flex-end;gap:9px;pointer-events:auto}.drive{width:76px;height:73px;font-size:23px;box-shadow:0 5px 15px #0005}.pedal{width:72px;height:85px;font-size:13px}.gas{background:#285443d9}.brake{background:#693c3bd9}.hb{height:54px;font-size:10px}.center{position:absolute;bottom:108px;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none;text-shadow:0 2px 5px #000;font-size:12px;white-space:nowrap}#drift{font-size:25px;font-weight:800;color:#ffd46c;min-height:32px;letter-spacing:.04em}#map{width:100px;height:100px;margin:5px 0 0 auto}#finish{display:none;position:absolute;inset:0;background:#0d171cc9;align-items:center;justify-content:center;text-align:center}#finish .panel{max-width:90%;padding:28px}#finish h1{margin:0 0 8px;font-size:38px}#error{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);text-align:center;max-width:80%;color:#fff}#error:empty{display:none} @media(max-width:650px){#hud{padding:9px}.panel{padding:8px 11px}.speed{font-size:37px}.tag{font-size:9px}.stat{font-size:11px}.drive{width:61px;height:61px}.pedal{width:57px;height:69px}.hb{height:45px}.touch{left:9px;right:9px;bottom:12px}.cluster{gap:5px}.center{bottom:88px;font-size:10px}#map{width:76px;height:76px}.topButtons button{padding:7px 8px;font-size:10px}}
+</style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"}}</script></head><body><div id="world"></div><div id="error">Loading mountain pass…</div><div id="hud"><div class="panel"><div class="tag">秋名 / DOWNHILL</div><div class="speed"><span id="speed">0</span> <span class="unit">KM/H</span></div><div class="meter"><i id="rpm"></i></div><div class="stat"><span id="gear">1</span> GEAR &nbsp; <span id="rpmText">900</span> RPM</div><div class="stat accent" id="score">DRIFT 0</div></div><div class="right"><div class="panel"><div class="tag">86 / TOUGE RUN · V1.3</div><div class="stat" id="time">00:00.00</div><div class="stat" id="distance">3.0 km remaining</div><canvas id="map" width="140" height="140"></canvas><div class="tag" id="perf">STREAMING</div></div><div class="topButtons"><button id="audio">Sound off</button><button id="restart">Restart</button></div></div></div><div class="center"><div id="drift"></div><div id="hint">A / ← LEFT · D / → RIGHT · SPACE HANDBRAKE</div></div><div class="touch"><div class="cluster"><button class="drive" data-key="left">◀</button><button class="drive" data-key="right">▶</button></div><div class="cluster"><button class="hb" data-key="hand">HANDBRAKE</button><button class="pedal brake" data-key="brake">BRAKE</button><button class="pedal gas" data-key="gas">GAS</button></div></div><div id="finish"><div class="panel"><div class="tag">TOUGE / COMPLETE</div><h1>FINISH</h1><p id="result"></p><button id="again">Race again</button></div></div><script type="module">
+import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+// Metres; +Z faces forward. Model is independent of the viewer.
+const car=new THREE.Group(); car.name='AE86_Trueno_Fujiwara';
+const mat=(color,roughness=.55,metalness=0,opts={})=>new THREE.MeshStandardMaterial({color,roughness,metalness,...opts});
+const white=mat(0xf1f0e8,.29,.08), black=mat(0x141619,.49,.05), trim=mat(0x090a0b,.5), glass=mat(0x26343a,.15,.28), rubber=mat(0x111113,.95), rim=mat(0x85847e,.32,.7), spoke=mat(0x323638,.38,.65), red=mat(0xb51b24,.35,.1), amber=mat(0xdf7a19,.35), clear=mat(0xcbd8dd,.22,.1), lamp=mat(0xfff3cd,.23,.1,{emissive:0xffe4a4,emissiveIntensity:0}), plate=mat(0xf4f4e9,.6);
+function mesh(g,m,p=car,name=''){const o=new THREE.Mesh(g,m);o.name=name;o.castShadow=true;o.receiveShadow=true;p.add(o);return o;}
+function box(w,h,d,m,x,y,z,p=car,name=''){let o=mesh(new THREE.BoxGeometry(w,h,d),m,p,name);o.position.set(x,y,z);return o;}
+function face(vertices,m,p=car,name=''){const g=new THREE.BufferGeometry();let a=[];for(let i=1;i<vertices.length-1;i++)a.push(...vertices[0],...vertices[i],...vertices[i+1]);g.setAttribute('position',new THREE.Float32BufferAttribute(a,3));g.computeVertexNormals();let mm=m.clone();mm.side=THREE.DoubleSide;return mesh(g,mm,p,name);}
+function tube(points,r,m,p=car){let curve=new THREE.CatmullRomCurve3(points.map(x=>new THREE.Vector3(...x)),false,'centripetal');return mesh(new THREE.TubeGeometry(curve,Math.max(2,points.length*3),r,5,false),m,p);}
+function line(a,b,r,m,p=car){const d=new THREE.Vector3().subVectors(new THREE.Vector3(...b),new THREE.Vector3(...a));let o=mesh(new THREE.CylinderGeometry(r,r,d.length(),5),m,p);o.position.copy(new THREE.Vector3(...a).add(new THREE.Vector3(...b)).multiplyScalar(.5));o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return o;}
+// Angular steel body: transverse sections follow the low hood and hatchback beltline.
+const sections=[[-1.92,.765,.87],[-1.74,.805,.925],[-1.20,.825,.94],[-.65,.83,.945],[.55,.83,.94],[1.13,.81,.91],[1.77,.79,.825],[2.04,.73,.765]];
+function ring(z,w,t){return [[-w+.09,.57,z],[-w,.65,z],[-w,t-.08,z],[-w+.09,t,z],[w-.09,t,z],[w,t-.08,z],[w,.65,z],[w-.09,.57,z]];}
+let rings=sections.map(s=>ring(...s));
+// Real headlight openings in the hood surface, rather than overlapping meshes.
+const headlightBack=1.405,headlightFront=1.755,headlightX=.55,headlightHalf=.137;
+const hoodY=z=>.91-(z-1.13)*(.085/.64);
+for(let i=0;i<rings.length-1;i++){let a=rings[i],b=rings[i+1];for(let j=0;j<8;j++){let k=(j+1)%8;
+if(j===3&&sections[i][0]===1.13){
+  const za=1.13,zb=1.77, edge=z=>.72-(z-za)*(.02/.64);
+  const panel=(z0,z1,l,r)=>{const L=z=>l===null?-edge(z):l,R=z=>r===null?edge(z):r;face([[L(z0),hoodY(z0),z0],[R(z0),hoodY(z0),z0],[R(z1),hoodY(z1),z1],[L(z1),hoodY(z1),z1]],white,car,'Hood panel');};
+  panel(za,headlightBack,null,null);panel(headlightFront,zb,null,null);
+  panel(headlightBack,headlightFront,null,-headlightX-headlightHalf);
+  panel(headlightBack,headlightFront,-headlightX+headlightHalf,headlightX-headlightHalf);
+  panel(headlightBack,headlightFront,headlightX+headlightHalf,null);
+}else face([a[j],a[k],b[k],b[j]],j===0||j===6||j===7?black:white,car,'Body shell');}}
+face(rings[0],white);face(rings.at(-1),white);
+// Lower side skirts with real wheel arch cutouts rather than solid boxes.
+function sidePanel(sign){const zmin=-1.90,zmax=2.0, yc=.305, R=.345;let pts=[[zmin,.31],[-1.545,.31]];for(const wz of [-1.20,1.20]){if(wz>0)pts.push([wz-R,.31]);for(let j=0;j<=18;j++){let t=Math.PI-j*Math.PI/18;pts.push([wz+Math.cos(t)*R,yc+Math.sin(t)*R]);}}pts.push([zmax,.31],[zmax,.66],[zmin,.66]);const s=new THREE.Shape();s.moveTo(...pts[0]);for(const v of pts.slice(1))s.lineTo(...v);s.closePath();const g=new THREE.ExtrudeGeometry(s,{depth:.045,bevelEnabled:false,curveSegments:1});g.rotateY(-Math.PI/2);g.translate(sign*.81+(sign>0?.045:0),0,0); // local shape x becomes +Z, extrusion goes -X
+mesh(g,black,car,'Panda lower sill');}
+sidePanel(1);sidePanel(-1);
+box(1.37,.16,3.14,black,0,.29,.06,car,'Underbody');
+// Bumpers, front grille, and hatch lamps.
+box(1.60,.20,.19,black,0,.45,2.025);box(1.56,.13,.16,black,0,.62,2.04);box(1.59,.21,.19,black,0,.45,-1.94);
+box(1.15,.103,.028,trim,0,.70,2.055);for(let i=0;i<3;i++)box(1.08,.012,.013,spoke,0,.664+i*.029,2.075);
+for(const s of [-1,1]){box(.235,.091,.029,amber,s*.606,.495,2.134);box(.12,.075,.028,clear,s*.4,.495,2.134);box(.34,.15,.035,trim,s*.57,.742,-1.934);box(.18,.105,.024,red,s*.626,.753,-1.960);box(.093,.105,.024,amber,s*.485,.753,-1.960);box(.07,.105,.024,clear,s*.39,.753,-1.960);box(.047,.08,.13,amber,s*.822,.76,1.76);}
+box(.42,.1,.035,trim,0,.73,-1.938);box(.31,.035,.13,black,0,.34,2.15);
+// Cabin: low, boxy 3-door liftback with separate windscreen, quarter glass and pillars.
+const F=.79, FT=.30, RT=-.86, R=-1.74, Y=.943, YT=1.335, W=.745, WT=.59;
+face([[-W,Y,F],[W,Y,F],[WT,YT,FT],[-WT,YT,FT]],glass,car,'Windscreen');
+face([[-WT,YT,FT],[WT,YT,FT],[WT,YT,RT],[-WT,YT,RT]],white,car,'Roof');
+face([[-WT,YT,RT],[WT,YT,RT],[.72,.938,R],[-.72,.938,R]],glass,car,'Rear hatch glass');
+for(const s of [-1,1]){
+const P=(z,y,x)=>[s*x,y,z];
+face([P(F,Y,W),P(FT,YT,WT),P(RT,YT,WT),P(R,.938,.72)],trim,car,'Cabin side');
+face([P(.66,.977,.735),P(.235,1.290,.608),P(-.30,1.290,.608),P(-.30,.977,.735)],glass,car,'Door glass');
+face([P(-.38,.977,.735),P(-.38,1.290,.608),P(-.832,1.290,.608),P(-1.55,.977,.721)],glass,car,'Quarter glass');
+// Pillar trims and door seams.
+line(P(F,Y,W),P(FT,YT,WT),.026,white);line(P(RT,YT,WT),P(R,.938,.72),.035,white);
+line(P(FT,YT,WT),P(RT,YT,WT),.022,white);line(P(F,Y,W),P(R,.938,.72),.018,black);
+line([s*.831,.65,-.39],[s*.831,.925,-.39],.005,trim);line([s*.832,.65,.82],[s*.824,.915,.82],.005,trim);box(.025,.032,.135,black,s*.839,.871,-.22);
+const stem=box(.12,.045,.06,black,s*.825,.995,.58);let mir=box(.18,.105,.18,black,s*.93,1.015,.59,car,'Door mirror');mir.rotation.y=s*.12;box(.13,.073,.008,rim,s*.95,1.014,.495);
+}
+for(const s of [-1,1]){line([s*.745,Y,F],[s*.59,YT,FT],.018,trim);line([s*.59,YT,RT],[s*.72,.938,R],.019,trim);}
+line([-.745,Y,F],[.745,Y,F],.018,trim);line([-.59,YT,FT],[.59,YT,FT],.016,trim);line([-.72,.939,R],[.72,.939,R],.019,trim);
+// Windscreen wipers and subtle hatch spoiler.
+line([-.53,.96,.76],[.13,.96,.74],.012,black);line([.12,.96,.76],[.55,.96,.74],.012,black);box(1.37,.033,.12,white,0,.935,-1.79);
+// Actual rectangular pop-up headlight assemblies. +Z is the front.
+// The open position has a vertical, forward-facing lens; closed position has a flush painted lid.
+const popups=[], OPEN=.55, lidSlope=.085/.64, housingH=.165;
+const lensFrame=mat(0x202124,.52),lensGlass=mat(0xf5f3e8,.25,.05,{emissive:0xffe9b5,emissiveIntensity:0});
+const lensRib=mat(0xbcc2c3,.42);
+for(const side of [-1,1]){
+ const x=side*headlightX, z0=headlightBack, z1=headlightFront, top=hoodY(z0);
+ const left=x-headlightHalf,right=x+headlightHalf, floor=top-.225;
+ box(.270,.012,z1-z0,lensFrame,x,floor,(z0+z1)/2,car,'Recess floor');
+ // Recess walls remain stationary; the lid and lens form one rigid rotating assembly.
+ for(const edge of [left,right])face([[edge,hoodY(z0),z0],[edge,hoodY(z1),z1],[edge,floor,z1],[edge,floor,z0]],lensFrame,car,'Recess wall');
+ for(const z of [z0,z1])face([[left,hoodY(z),z],[right,hoodY(z),z],[right,floor,z],[left,floor,z]],lensFrame,car,'Recess end');
+ const pivot=new THREE.Group();pivot.name='PopUpHeadlight_'+side;pivot.position.set(x,top,z0);car.add(pivot);
+ const w=.130,front=z1-z0-.006,back=.006, y=z=>-lidSlope*z-.002;
+ // Painted cover matches the slope of the surrounding hood exactly.
+ face([[-w,y(back),back],[w,y(back),back],[w,y(front),front],[-w,y(front),front]],white,pivot,'Painted flush headlight cover');
+ const T=[0,y(front),front], B=[0,T[1]-housingH*Math.cos(OPEN),T[2]-housingH*Math.sin(OPEN)];
+ // In the raised position these two edges share the same forward coordinate.
+ for(const k of [-1,1])face([[k*w,y(back),back],[k*w,T[1],T[2]],[k*w,B[1],B[2]],[k*w,-.035,back]],lensFrame,pivot,'Retractable lamp side');
+ face([[-w,-.035,back],[w,-.035,back],[w,B[1],B[2]],[-w,B[1],B[2]]],lensFrame,pivot,'Lamp underside');
+ const midY=(T[1]+B[1])/2,midZ=(T[2]+B[2])/2;
+ const bezel=box(.260,housingH,.009,lensFrame,0,midY,midZ,pivot,'Black rectangular lamp bezel');bezel.rotation.x=OPEN;
+ const frontNormal=[-Math.sin(OPEN),Math.cos(OPEN)];
+ const lensGroup=new THREE.Group();lensGroup.position.set(0,midY+frontNormal[0]*.008,midZ+frontNormal[1]*.008);lensGroup.rotation.x=OPEN;pivot.add(lensGroup);
+ box(.208,.142,.008,lensGlass,0,0,0,lensGroup,'Compact 200 mm class sealed-beam lens');
+ for(let j=-5;j<=5;j++)box(.0014,.128,.001,lensRib,j*.016,0,.0046,lensGroup,'Lens fluting');
+ for(let j=-1;j<=1;j++)box(.198,.0014,.001,lensRib,0,j*.033,.0047,lensGroup,'Lens fluting');
+ popups.push(pivot);
+}
+// Watanabe-style 8-spoke wheels. Shared geometry, four instances of the assembly.
+const tireG=new THREE.CylinderGeometry(.302,.302,.205,32,1,false);tireG.rotateZ(Math.PI/2);const rimG=new THREE.CylinderGeometry(.221,.221,.214,32);rimG.rotateZ(Math.PI/2);
+const torusG=new THREE.TorusGeometry(.211,.013,7,32);torusG.rotateY(Math.PI/2);
+const wheels=[];for(const z of [-1.20,1.20])for(const s of [-1,1]){let w=new THREE.Group();w.name=`Wheel_${z>0?'Front':'Rear'}_${s>0?'R':'L'}`;w.position.set(s*.764,.306,z);car.add(w);wheels.push(w);mesh(tireG,rubber,w);mesh(rimG,spoke,w);let ring=mesh(torusG,rim,w);ring.position.x=s*.109;let hub=new THREE.CylinderGeometry(.068,.068,.024,16);hub.rotateZ(Math.PI/2);let h=mesh(hub,rim,w);h.position.x=s*.115;for(let i=0;i<8;i++){const a=i*Math.PI/4;let b=box(.018,.047,.151,spoke,s*.119,Math.sin(a)*.127,Math.cos(a)*.127,w);b.rotation.x=-a;}for(let i=0;i<4;i++){const a=i*Math.PI/2;let l=mesh(new THREE.SphereGeometry(.011,7,5),rim,w);l.position.set(s*.132,Math.sin(a)*.046,Math.cos(a)*.046);} }
+// Exhaust tip.
+const ex=new THREE.CylinderGeometry(.045,.045,.23,16,1,true);ex.rotateX(Math.PI/2);mesh(ex,rim).position.set(.54,.30,-1.99);
+// Canvas graphics are embedded by GLTFExporter, including Japanese lettering.
+function graphic(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d');draw(ctx,w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return new THREE.MeshStandardMaterial({map:t,transparent:true,roughness:.5,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});}
+const tofu=graphic(1024,144,(c,w,h)=>{c.fillStyle='#101010';c.font='bold 92px "Noto Sans CJK JP","Hiragino Kaku Gothic ProN",Meiryo,sans-serif';c.textBaseline='middle';c.fillText('藤原とうふ店',12,64);c.font='bold 39px sans-serif';c.fillText('（自家用）',600,67);});
+let decal=mesh(new THREE.PlaneGeometry(1.14,.16),tofu,car,'Fujiwara Tofu Shop decal');decal.rotation.y=-Math.PI/2;decal.position.set(-.835,.781,.218); // Japanese driver-side door is on right-hand drive side; mirrored physical side below is omitted by design.
+// Place graphic on the Japanese right-hand side (vehicle +X when facing +Z is left visually in front view).
+car.remove(decal);decal.rotation.y=Math.PI/2;decal.position.set(.837,.789,.20);car.add(decal);
+const plateM=graphic(512,256,(c,w,h)=>{c.fillStyle='#e6e7d7';c.fillRect(0,0,w,h);c.fillStyle='#204934';c.textAlign='center';c.font='bold 53px sans-serif';c.fillText('群馬 55',256,70);c.font='bold 95px sans-serif';c.fillText('13-954',280,188);c.font='bold 36px sans-serif';c.fillText('お',42,153);});
+let fplate=mesh(new THREE.PlaneGeometry(.31,.155),plateM);fplate.position.set(0,.47,2.145);let rplate=mesh(new THREE.PlaneGeometry(.31,.155),plateM);rplate.position.set(0,.655,-1.971);rplate.rotation.y=Math.PI;
+const badgeM=graphic(512,96,(c,w,h)=>{c.fillStyle='#dadad5';c.font='bold 65px Arial';c.textAlign='center';c.fillText('TRUENO',256,73);});let badge=mesh(new THREE.PlaneGeometry(.25,.047),badgeM);badge.position.set(.34,.706,2.078);
+const rearM=graphic(512,128,(c,w,h)=>{c.fillStyle='#c2c4bf';c.font='bold 48px Arial';c.fillText('TOYOTA',10,51);c.font='bold 35px Arial';c.fillText('SPRINTER TRUENO',10,105);});let rb=mesh(new THREE.PlaneGeometry(.35,.087),rearM);rb.rotation.y=Math.PI;rb.position.set(-.48,.835,-1.939);
+// Cabin dashboard visible only subtly through the opaque glass; no expensive transmission shader.
+car.scale.x=.96;car.userData={description:'Procedural AE86-inspired three-door hatchback, panda livery; 2.40 m wheelbase, revised liftback and pop-up lamps',units:'metres'};
+
+
+// --- Reuse V4 geometry. Batch static meshes by material to minimize draw calls.
+for(const p of popups)p.rotation.x=-OPEN;
+lensGlass.emissiveIntensity=.16;
+function batchModel(root,excluded=[]){
+ root.updateMatrixWorld(true);const inv=root.matrixWorld.clone().invert(), groups=new Map(),remove=[];
+ root.traverse(o=>{if(!o.isMesh)return;let p=o;while(p&&p!==root){if(excluded.includes(p))return;p=p.parent;}
+ const m=o.material;if(Array.isArray(m))return;
+ const k=[m.color?.getHex(),m.roughness,m.metalness,m.side,m.map?.uuid||'',m.transparent,m.emissive?.getHex(),m.emissiveIntensity].join('|');
+ let g=o.geometry.clone();g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld));
+ if(g.index){let old=g;g=g.toNonIndexed();old.dispose();}
+ if(!g.attributes.uv)g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*2),2));
+ if(!groups.has(k))groups.set(k,{material:m,geometries:[]});groups.get(k).geometries.push(g);remove.push(o);
+ });
+ for(const o of remove)o.removeFromParent();
+ for(const {material,geometries} of groups.values()){const g=mergeGeometries(geometries);if(g)root.add(new THREE.Mesh(g,material));for(const q of geometries)q.dispose();}
+}
+batchModel(car,wheels);for(const w of wheels)batchModel(w);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,TAU=Math.PI*2;
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const STEP=2, HALF=6.2, CHUNK=64,TILE=64,VIEW=190;
+const path=[];let px=0,pz=0,py=268,heading=0,dist=0;
+// Headings are bounded so the switchbacks climb across the same mountain face without crossing.
+const plan=[[150,.08],[110,.94],[155,1.27],[108,-1.30],[165,-1.25],[112,1.33],[190,1.28],[112,-1.30],[170,-1.14],[105,.55],[145,.92],[105,-.60],[150,-1.24],[110,1.26],[170,1.19],[110,-1.28],[180,-1.21],[112,1.23],[130,.78],[100,-.38],[150,-.71],[130,.08],[100,0]];
+for(const [len,target] of plan){const n=Math.round(len/STEP),start=heading;for(let j=0;j<n;j++){const q=j/n,mid=(j+.5)/n,smooth=t=>t*t*(3-2*t);heading=mix(start,target,smooth(q));const midH=mix(start,target,smooth(mid));path.push({x:px,z:pz,y:py,h:heading,s:dist});px+=Math.sin(midH)*STEP;pz+=Math.cos(midH)*STEP;py-=STEP*(.073+.018*Math.sin(dist*.014)+.009*Math.cos(dist*.039));dist+=STEP;}heading=target;}
+path.push({x:px,z:pz,y:py,h:heading,s:dist});const LENGTH=dist;
+function at(s){s=clamp(s,0,LENGTH);const i=Math.min(path.length-2,Math.floor(s/STEP)),a=path[i],b=path[i+1],t=(s-a.s)/STEP;return{x:mix(a.x,b.x,t),z:mix(a.z,b.z,t),y:mix(a.y,b.y,t),h:mix(a.h,b.h,t),k:(b.h-a.h)/STEP,s};}
+function roadPoint(p,d,y=0){return [p.x+Math.cos(p.h)*d,p.y+y,p.z-Math.sin(p.h)*d];}
+const buckets=new Map();for(let i=0;i<path.length-1;i++){const p=path[i],k=Math.floor(p.x/TILE)+','+Math.floor(p.z/TILE);if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(i);}
+function near(x,z){const bx=Math.floor(x/TILE),bz=Math.floor(z/TILE);let best=Infinity,idx=0,tBest=0;const check=i=>{const a=path[i],b=path[i+1],dx=b.x-a.x,dz=b.z-a.z,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz),0,1),d=(x-a.x-dx*t)**2+(z-a.z-dz*t)**2;if(d<best){best=d;idx=i;tBest=t;}};
+for(let r=1;r<=3;r++){for(let dz=-r;dz<=r;dz++)for(let dx=-r;dx<=r;dx++){if(r>1&&Math.max(Math.abs(dx),Math.abs(dz))!==r)continue;const a=buckets.get((bx+dx)+','+(bz+dz));if(a)for(const i of a)check(i);}if(best<(r*TILE)**2)break;}
+if(best===Infinity){for(let i=0;i<path.length-1;i+=4)check(i);for(let i=Math.max(0,idx-5);i<Math.min(path.length-1,idx+6);i++)check(i);}
+const a=path[idx],b=path[idx+1],h=mix(a.h,b.h,tBest),xx=mix(a.x,b.x,tBest),zz=mix(a.z,b.z,tBest);
+return {distance:Math.sqrt(best),side:(x-xx)*Math.cos(h)-(z-zz)*Math.sin(h),y:mix(a.y,b.y,tBest),s:a.s+tBest*STEP};}
+function groundAt(x,z,n=near(x,z)){const d=n.distance,away=Math.max(0,d-HALF-1.5),blend=1-Math.exp(-away/20);const rolling=10*Math.sin(x*.022+z*.009)+7*Math.cos(z*.035-x*.016)+3*Math.sin(x*.089+z*.065);const slope=(n.side>0?.27:-.29)*Math.min(away,135);return n.y-1.1+blend*(slope+rolling)-Math.max(0,away-135)*.055;}
+// --- Scene and procedural repeating textures; no network assets other than Three.js.
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xa0b9bb);scene.fog=new THREE.FogExp2(0xa0b9bb,.009);
+const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,.25,320);camera.zoom=1.4;camera.updateProjectionMatrix();
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});let pixel=Math.min(devicePixelRatio,1.25);renderer.setPixelRatio(pixel);renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+document.querySelector('#world').appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xe0f0ff,0x505b37,2.3));const sun=new THREE.DirectionalLight(0xffe5b8,2.1);sun.position.set(-30,70,30);scene.add(sun);
+scene.add(car);
+function random(seed){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
+function texture(type){const c=document.createElement('canvas');c.width=c.height=128;const ctx=c.getContext('2d'),r=random(type==='road'?97:59),im=ctx.createImageData(128,128);for(let i=0;i<im.data.length;i+=4){const v=type==='road'?70+r()*38:125+r()*55;im.data[i]=v;im.data[i+1]=v*(type==='road'?1.02:1.04);im.data[i+2]=v*(type==='road'?1.04:.89);im.data[i+3]=255;}ctx.putImageData(im,0,0);if(type==='road'){ctx.strokeStyle='#33363b26';ctx.lineWidth=.7;for(let i=0;i<22;i++){const x=r()*128,y=r()*128;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+2+r()*8,y+3+r()*10);ctx.stroke();}}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=2;return t;}
+const asphalt=new THREE.MeshLambertMaterial({map:texture('road'),color:0xc5c8c8,side:THREE.DoubleSide}),terrainMat=new THREE.MeshLambertMaterial({map:texture('ground'),vertexColors:true,side:THREE.DoubleSide}),shoulderMat=new THREE.MeshLambertMaterial({color:0x7c7b63,side:THREE.DoubleSide}),whiteLine=new THREE.MeshBasicMaterial({color:0xe5e4d4,side:THREE.DoubleSide}),yellowLine=new THREE.MeshBasicMaterial({color:0xe3a449,side:THREE.DoubleSide}),railMat=new THREE.MeshLambertMaterial({color:0xb0b7ae,side:THREE.DoubleSide}),postMat=new THREE.MeshLambertMaterial({color:0x969f98}),trunkMat=new THREE.MeshLambertMaterial({color:0x594738}),treeMat=new THREE.MeshLambertMaterial({color:0xffffff,flatShading:true}),rockMat=new THREE.MeshLambertMaterial({color:0x79796a,flatShading:true});
+const trunkGeo=new THREE.CylinderGeometry(.15,.23,1,5),pineGeo=new THREE.ConeGeometry(1,1,7),leafGeo=new THREE.IcosahedronGeometry(1,0),rockGeo=new THREE.DodecahedronGeometry(1,0),postGeo=new THREE.BoxGeometry(.11,.77,.11);
+const dummy=new THREE.Object3D(), color=new THREE.Color();
+function inst(g,m,arr,parent){if(!arr.length)return;const obj=new THREE.InstancedMesh(g,m,arr.length);for(let i=0;i<arr.length;i++){const a=arr[i];dummy.position.set(a[0],a[1],a[2]);dummy.scale.set(a[3],a[4],a[5]);dummy.rotation.set(0,a[6]||0,0);dummy.updateMatrix();obj.setMatrixAt(i,dummy.matrix);if(a[7]!==undefined)obj.setColorAt(i,color.setHex(a[7]));}obj.computeBoundingSphere();parent.add(obj);}
+function strip(parent,sa,sb,left,right,y,material,tex=false){const pos=[],uv=[],ind=[];let points=[];for(let s=sa;s<sb;s+=STEP)points.push(at(s));points.push(at(sb));for(let i=0;i<points.length;i++){const p=points[i];pos.push(...roadPoint(p,left,y),...roadPoint(p,right,y));uv.push(0,p.s/5,(right-left)/5,p.s/5);if(i){const n=i*2;ind.push(n-2,n,n-1,n-1,n,n+1);}}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(ind);g.computeVertexNormals();parent.add(new THREE.Mesh(g,material));}
+const roads=new Map(),tiles=new Map();
+function roadChunk(i){const a=i*CHUNK,b=Math.min(LENGTH,a+CHUNK);if(a>=b)return;const group=new THREE.Group();strip(group,a,b,-HALF,HALF,0,asphalt,true);strip(group,a,b,-HALF-.85,-HALF,-.015,shoulderMat);strip(group,a,b,HALF,HALF+.85,-.015,shoulderMat);for(const d of [-HALF+.24,HALF-.24])strip(group,a,b,d-.065,d+.065,.022,whiteLine);
+strip(group,a,b,-.065,.065,.024,yellowLine);
+const posts=[];for(const side of [-1,1]){const d=side*(HALF+.66); // vertical guardrail ribbon, not a solid wall
+const pos=[],idx=[];let points=[];for(let s=a;s<b;s+=STEP)points.push(at(s));points.push(at(b));for(let j=0;j<points.length;j++){const p=points[j];pos.push(...roadPoint(p,d,.46),...roadPoint(p,d,.72));if(j){const n=j*2;idx.push(n-2,n,n-1,n-1,n,n+1);}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();group.add(new THREE.Mesh(geo,railMat));for(let s=Math.ceil(a/6)*6;s<b;s+=6){const p=at(s),v=roadPoint(p,d,.34);posts.push([...v,1,1,1,p.h]);}}
+inst(postGeo,postMat,posts,group);scene.add(group);roads.set(i,group);}
+function terrainTile(tx,tz){const group=new THREE.Group(),N=16,positions=[],uv=[],colors=[],idx=[],x0=tx*TILE,z0=tz*TILE;for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const x=x0+i*TILE/N,z=z0+j*TILE/N,n=near(x,z),y=groundAt(x,z,n);positions.push(x,y,z);uv.push(x/8,z/8);const v=.5+.5*Math.sin(x*.1+z*.08)*Math.cos(z*.045-x*.054);color.setHex(0x6b824c).lerp(new THREE.Color(0x394d31),v*.63);if(n.distance<9)color.lerp(new THREE.Color(0x8c8261),.7);colors.push(color.r,color.g,color.b);if(i&&j){const a=j*(N+1)+i;idx.push(a-N-2,a-1,a-N-1,a-N-1,a-1,a);}}
+const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(idx);g.computeVertexNormals();group.add(new THREE.Mesh(g,terrainMat));
+const r=random((Math.imul(tx,73856093)^Math.imul(tz,19349663))>>>0),trunks=[],pines=[],leaves=[],rocks=[];for(let i=0;i<42;i++){const x=x0+2+r()*(TILE-4),z=z0+2+r()*(TILE-4),n=near(x,z);if(n.distance<HALF+3.2)continue;const y=groundAt(x,z,n),h=5+r()*6,w=1.4+r()*1.8,rot=r()*TAU;trunks.push([x,y+h*.27,z,1,h*.54,1,rot]);const shade=[0x315437,0x42643d,0x597341,0x254a38][Math.floor(r()*4)];if(r()<.72){pines.push([x,y+h*.62,z,w,h*.68,w,rot,shade],[x,y+h*.85,z,w*.69,h*.53,w*.69,rot+.4,shade]);}else leaves.push([x,y+h*.67,z,w,h*.32,w,rot,shade],[x+w*.48,y+h*.73,z,w*.65,h*.26,w*.75,rot,shade]);}
+for(let i=0;i<5;i++){const x=x0+r()*TILE,z=z0+r()*TILE,n=near(x,z);if(n.distance<HALF+2)continue;rocks.push([x,groundAt(x,z,n)+.35,z,.8+r()*1.5,.5+r(),.8+r(),r()*TAU]);}
+inst(trunkGeo,trunkMat,trunks,group);inst(pineGeo,treeMat,pines,group);inst(leafGeo,treeMat,leaves,group);inst(rockGeo,rockMat,rocks,group);scene.add(group);tiles.set(tx+','+tz,group);}
+const sharedGeo=new Set([trunkGeo,pineGeo,leafGeo,rockGeo,postGeo]);
+function disposeGroup(g){scene.remove(g);g.traverse(o=>{if(o.geometry&&!sharedGeo.has(o.geometry))o.geometry.dispose();if(o.isInstancedMesh)o.dispose();});}
+let streamTick=0,pendingRoad=[],pendingTile=[];
+function stream(x,z,s,initial=false){const roadWant=new Set(),tileWant=new Set(),tileNear=[];for(let i=0;i<Math.ceil(LENGTH/CHUNK);i++){const p=at(i*CHUNK+CHUNK*.5);if(Math.abs(p.s-s)<110||((p.x-x)**2+(p.z-z)**2<(VIEW+50)**2))roadWant.add(i);}
+const bx=Math.floor(x/TILE),bz=Math.floor(z/TILE);for(let dz=-4;dz<=4;dz++)for(let dx=-4;dx<=4;dx++){const tx=bx+dx,tz=bz+dz,ds=(tx*TILE+TILE/2-x)**2+(tz*TILE+TILE/2-z)**2;if(ds>(VIEW+45)**2)continue;const key=tx+','+tz;tileWant.add(key);if(!tiles.has(key))tileNear.push({tx,tz,ds});}
+for(const [i,g] of roads)if(!roadWant.has(i)){disposeGroup(g);roads.delete(i);}
+for(const [key,g] of tiles)if(!tileWant.has(key)){disposeGroup(g);tiles.delete(key);}
+pendingRoad=[...roadWant].filter(i=>!roads.has(i)).sort((a,b)=>Math.abs(a*CHUNK-s)-Math.abs(b*CHUNK-s));pendingTile=tileNear.sort((a,b)=>a.ds-b.ds);
+if(initial){for(let j=0;j<8&&pendingRoad.length;j++)roadChunk(pendingRoad.shift());for(let j=0;j<9&&pendingTile.length;j++){const t=pendingTile.shift();terrainTile(t.tx,t.tz);}}}
+function loadPending(){if(pendingRoad.length)roadChunk(pendingRoad.shift());if(pendingTile.length){const t=pendingTile.shift();terrainTile(t.tx,t.tz);}}
+// --- Drift physics: longitudinal and lateral velocity, yaw rate, rear grip & countersteer.
+const keys={gas:false,brake:false,left:false,right:false,hand:false};
+const codeMap={ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'hand'};
+const down=new Set(),touchKeys=new Map();
+function updateKeys(){for(const k of Object.keys(keys))keys[k]=[...down].some(c=>codeMap[c]===k)||[...touchKeys.values()].includes(k);for(const el of document.querySelectorAll('[data-key]'))el.classList.toggle('held',keys[el.dataset.key]);}
+addEventListener('keydown',e=>{if(codeMap[e.code]){e.preventDefault();down.add(e.code);updateKeys();}});addEventListener('keyup',e=>{if(codeMap[e.code]){e.preventDefault();down.delete(e.code);updateKeys();}});addEventListener('blur',()=>{down.clear();touchKeys.clear();updateKeys();});for(const el of document.querySelectorAll('[data-key]')){el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);touchKeys.set(e.pointerId,el.dataset.key);updateKeys();});const stop=e=>{touchKeys.delete(e.pointerId);updateKeys();};el.addEventListener('pointerup',stop);el.addEventListener('pointercancel',stop);el.addEventListener('lostpointercapture',stop);}
+let progress=8,offset=0,yaw=at(8).h,v=0,lat=0,steer=0,yawRate=0,score=0,chain=0,elapsed=0,started=false,finished=false,slip=0,wheelSpin=0,gear=1,rpm=900,hit=0;
+let frame=0,camInit=false,chaseHeading=0;
+function step(dt){
+ if(finished)return;const p=at(progress),gas=keys.gas?1:0,brake=keys.brake?1:0,hand=keys.hand?1:0;
+ if(gas||v>1)started=true;if(started)elapsed+=dt;
+ // Car forward is +Z; chase camera faces +Z, so world +X is SCREEN LEFT.
+ const inputLeft=Number(keys.left)-Number(keys.right);
+ const target=inputLeft*(.52/(1+v*.047));steer=mix(steer,target,1-Math.exp(-dt*9));
+ const power=gas*(5.4*(1-v/69)+.65),drag=.20+.0022*v*v,grade=clamp((p.y-at(progress+2).y)/2,0,.13)*9.81;
+ v=clamp(v+(power+grade-drag-brake*8.5-hand*4.1)*dt,0,58);
+ if(!gas&&v<.7)v=0;
+ const slide=hand>.5||(gas&&v>14&&Math.abs(steer)>.12);
+ const desired=clamp(v*Math.tan(steer)/2.4,-.87,.87)*(slide?1.10:.82);
+ yawRate=mix(yawRate,desired,1-Math.exp(-dt*(slide?3.6:8)));
+ yaw=wrap(yaw+yawRate*dt);
+ // In the rotating car frame the lateral component carries momentum through a drift.
+ const grip=hand?1.15:slide?2.0:5.9;
+ lat=clamp(lat+(-yawRate*v-grip*lat)*dt,-v*.78,v*.78);
+ const e=wrap(yaw-p.h),along=v*Math.cos(e)-lat*Math.sin(e),cross=v*Math.sin(e)+lat*Math.cos(e);
+ progress=clamp(progress+along*dt/clamp(1-p.k*offset,.55,1.45),0,LENGTH);
+ offset+=cross*dt;
+ if(Math.abs(offset)>HALF-.91){offset=Math.sign(offset)*(HALF-.91);v*=Math.exp(-dt*2.6);lat*=.60;const h=at(progress).h;yaw=wrap(h+wrap(yaw-h)*Math.exp(-dt*4.5));yawRate*=.55;hit=.35;chain=0;}
+ hit=Math.max(0,hit-dt);slip=Math.atan2(-lat,Math.max(v,1));
+ if(v>9&&Math.abs(slip)>.13&&Math.abs(offset)<HALF-1.15){const add=dt*v*Math.abs(slip)*8;score+=add;chain+=add;}else chain=Math.max(0,chain-dt*55);
+ wheelSpin+=v*dt/.302;gear=clamp(Math.floor(v/11.5)+1,1,5);rpm=clamp(1100+((v%11.5)/11.5)*5600+gas*350,900,7600);
+ if(progress>=LENGTH-6){finished=true;document.querySelector('#result').textContent=formatTime(elapsed)+'  ·  Drift '+Math.floor(score);document.querySelector('#finish').style.display='flex';}
+}
+function reset(){progress=8;offset=0;yaw=at(8).h;v=lat=steer=yawRate=score=chain=elapsed=slip=wheelSpin=hit=0;gear=1;rpm=900;started=finished=false;camInit=false;document.querySelector('#finish').style.display='none';const p=at(progress);stream(p.x,p.z,progress,true);}
+document.querySelector('#restart').onclick=reset;document.querySelector('#again').onclick=reset;
+const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=64;const sc=shadowCanvas.getContext('2d'),grad=sc.createRadialGradient(32,32,5,32,32,31);grad.addColorStop(0,'rgba(0,0,0,.65)');grad.addColorStop(1,'rgba(0,0,0,0)');sc.fillStyle=grad;sc.fillRect(0,0,64,64);
+const shadow=new THREE.Mesh(new THREE.PlaneGeometry(2.8,5.4),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(shadowCanvas),transparent:true,depthWrite:false}));scene.add(shadow);
+const camPos=new THREE.Vector3(),camLook=new THREE.Vector3(),targetPos=new THREE.Vector3(),targetLook=new THREE.Vector3();
+function updateCar(dt){const p=at(progress),q=roadPoint(p,offset);car.position.set(...q);car.rotation.set(0,yaw,0,'YXZ');const slope=Math.atan2(p.y-at(progress+2).y,2);car.rotateX(slope);car.rotateZ(clamp(-yawRate*v*.0017,-.045,.045));for(const w of wheels){w.rotation.order='YXZ';w.rotation.y=w.name.includes('Front')?steer:0;w.rotation.x=wheelSpin;}
+shadow.position.set(q[0],q[1]+.035,q[2]);shadow.rotation.set(-Math.PI/2,0,-yaw);
+// Fixed chase framing: 40% optical zoom, no speed-dependent pullback.
+ // Follow the car position exactly; damp only road heading so steering remains screen-relative.
+ if(!camInit){chaseHeading=p.h;camInit=true;}
+ chaseHeading=wrap(chaseHeading+wrap(p.h-chaseHeading)*(1-Math.exp(-dt*8)));
+ const fx=Math.sin(chaseHeading),fz=Math.cos(chaseHeading);
+ const chaseDistance=6.8,chaseHeight=3.15;
+ camera.position.set(q[0]-fx*chaseDistance,q[1]+chaseHeight,q[2]-fz*chaseDistance);
+ camera.lookAt(q[0]+fx*4.3,q[1]+.72,q[2]+fz*4.3);
+ return q;
+}
+const mapCanvas=document.querySelector('#map'),mc=mapCanvas.getContext('2d'),base=document.createElement('canvas');base.width=base.height=140;const bc=base.getContext('2d');let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity;for(const p of path){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minZ=Math.min(minZ,p.z);maxZ=Math.max(maxZ,p.z);}const scale=124/Math.max(maxX-minX,maxZ-minZ),mx=x=>70+(x-(minX+maxX)/2)*scale,mz=z=>70-(z-(minZ+maxZ)/2)*scale;bc.strokeStyle='#b2c4b5';bc.lineWidth=2.3;bc.lineJoin='round';bc.beginPath();for(let i=0;i<path.length;i+=4){const p=path[i];if(!i)bc.moveTo(mx(p.x),mz(p.z));else bc.lineTo(mx(p.x),mz(p.z));}bc.stroke();
+function formatTime(t){const m=Math.floor(t/60),s=Math.floor(t%60),cs=Math.floor((t%1)*100);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(cs).padStart(2,'0');}
+const $=id=>document.getElementById(id);
+let fps=60,frames=0,fpsTime=performance.now(),uiTimer=0;
+function ui(now){$('speed').textContent=Math.round(v*3.6);$('gear').textContent=gear;$('rpmText').textContent=Math.round(rpm);$('rpm').style.width=(rpm/7600*100)+'%';$('score').textContent='DRIFT '+Math.floor(score);$('time').textContent=formatTime(elapsed);$('distance').textContent=((LENGTH-progress)/1000).toFixed(2)+' km left';$('drift').textContent=hit?'GUARDRAIL':chain>3?'DRIFT +'+Math.floor(chain):'';$('perf').textContent=Math.round(fps)+' FPS · '+roads.size+' ROAD / '+tiles.size+' TILES';mc.clearRect(0,0,140,140);mc.drawImage(base,0,0);const p=at(progress);mc.fillStyle='#ffb24b';mc.beginPath();mc.arc(mx(p.x),mz(p.z),4,0,TAU);mc.fill();}
+let audioCtx,osc,osc2,engineGain,filter,tireGain,noiseSource,audioOn=false;
+$('audio').onclick=async()=>{try{if(!audioCtx){audioCtx=new (window.AudioContext||window.webkitAudioContext)();osc=audioCtx.createOscillator();osc2=audioCtx.createOscillator();engineGain=audioCtx.createGain();filter=audioCtx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=450;osc.type='sawtooth';osc2.type='triangle';osc.connect(filter);osc2.connect(filter);filter.connect(engineGain);engineGain.connect(audioCtx.destination);engineGain.gain.value=0;osc.start();osc2.start();const b=audioCtx.createBuffer(1,audioCtx.sampleRate*2,audioCtx.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;noiseSource=audioCtx.createBufferSource();noiseSource.buffer=b;noiseSource.loop=true;const bp=audioCtx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1400;bp.Q.value=.7;tireGain=audioCtx.createGain();tireGain.gain.value=0;noiseSource.connect(bp);bp.connect(tireGain);tireGain.connect(audioCtx.destination);noiseSource.start();}await audioCtx.resume();audioOn=!audioOn;$('audio').textContent=audioOn?'Sound on':'Sound off';}catch(e){$('audio').textContent='No audio';}};
+function audioUpdate(){if(!audioCtx)return;const t=audioCtx.currentTime;osc.frequency.setTargetAtTime(rpm/30,t,.09);osc2.frequency.setTargetAtTime(rpm/15,t,.08);filter.frequency.setTargetAtTime(180+rpm*.11,t,.1);engineGain.gain.setTargetAtTime(audioOn&&!finished?(keys.gas?.035:.014):0,t,.09);tireGain.gain.setTargetAtTime(audioOn&&!finished?Math.min(.07,Math.abs(slip)*v*.004):0,t,.08);}
+addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
+reset();updateCar(.016);$('error').textContent='';
+let last=performance.now(),acc=0;
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.08,(now-last)/1000);last=now;acc+=dt;while(acc>=1/90){step(1/90);acc-=1/90;}const q=updateCar(dt);if(now-streamTick>450){streamTick=now;stream(q[0],q[2],progress);}if(frame++%3===0)loadPending();renderer.render(scene,camera);frames++;if(now-fpsTime>1400){fps=frames*1000/(now-fpsTime);frames=0;fpsTime=now;if(fps<37&&pixel>.78){pixel=Math.max(.78,pixel-.12);renderer.setPixelRatio(pixel);renderer.setSize(innerWidth,innerHeight);}}if(now-uiTimer>100){uiTimer=now;ui(now);audioUpdate();}}
+requestAnimationFrame(loop);
+</script></body></html>
