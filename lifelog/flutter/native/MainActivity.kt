@@ -26,6 +26,8 @@ class MainActivity:FlutterActivity(){
     private val BACKUP=53
     private val RESTORE=54
     private val AUTH=55
+    private val EXPORT_MP4=56
+    private var pendingExportId:String?=null
     private fun map(j:JSONObject):Map<String,Any?> = j.keys().asSequence().associateWith{if(j.isNull(it))null else j.get(it)}
     private fun ioCall(r:MethodChannel.Result,f:()->Any?){
         io.execute{try{val value=f();runOnUiThread{r.success(value)}}catch(e:Exception){runOnUiThread{r.error("LIFELOG",e.message?:e.javaClass.simpleName,null)}}}
@@ -52,6 +54,7 @@ class MainActivity:FlutterActivity(){
                     "clearPlayback"->ioCall(r){Store.clearPlayback(this);true}
                     "delete"->ioCall(r){Store.delete(this,call.arguments as String);"Recording deleted. Previously exported copies are kept."}
                     "export"->ioCall(r){Store.export(this,call.arguments as String)}
+                    "exportMp4"->chooseMp4Destination(call.arguments as String,r)
                     "folder"->{if(RecorderService.active)r.error("BUSY","Stop recording before changing folders.",null) else launchForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),FOLDER,r)}
                     "authenticate"->{
                         val kg=getSystemService(KeyguardManager::class.java)
@@ -107,6 +110,16 @@ class MainActivity:FlutterActivity(){
         if(grantResults.isNotEmpty()&&grantResults.all{it==PackageManager.PERMISSION_GRANTED})startNow(request.first,request.second)
         else request.second.error("PERMISSION","Camera, selected microphone and notification permissions are required. Grant them in Android Settings.",null)
     }
+    private fun chooseMp4Destination(id:String,r:MethodChannel.Result){
+        if(RecorderService.active||pending!=null){r.error("BUSY","Stop recording or complete the open dialog first.",null);return}
+        require(Regex("[a-f0-9-]{36}").matches(id)){"Invalid recording ID"}
+        pendingExportId=id
+        val intent=Intent(Intent.ACTION_CREATE_DOCUMENT).setType("video/mp4")
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .putExtra(Intent.EXTRA_TITLE,"LifeLog_"+System.currentTimeMillis()+"_"+id.take(8)+".mp4")
+        launchForResult(intent,EXPORT_MP4,r)
+        if(pendingCode!=EXPORT_MP4)pendingExportId=null
+    }
     private fun launchForResult(intent:Intent,code:Int,r:MethodChannel.Result){
         if(pending!=null){r.error("BUSY","Complete the open dialog first.",null);return}
         pending=r;pendingCode=code
@@ -137,10 +150,16 @@ class MainActivity:FlutterActivity(){
         val r=pending?:return
         pending=null;pendingCode=0
         if(requestCode==AUTH){r.success(resultCode==RESULT_OK);return}
+        val exportId=pendingExportId;pendingExportId=null
         val p=password;password=null
         val uri=data?.data
         if(resultCode!=RESULT_OK||uri==null){p?.fill('\u0000');r.success(false);return}
         when(requestCode){
+            EXPORT_MP4->ioCall(r){
+                require(exportId!=null){"Missing recording ID"}
+                Store.exportMp4(this,exportId,uri)
+                "MP4 exported. Original recording kept."
+            }
             FOLDER->{try{
                 val flags=(data?.flags ?: 0) and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                 contentResolver.takePersistableUriPermission(uri,flags)

@@ -160,6 +160,31 @@ object Store {
             return "MP4 copy saved in the LifeLog folder. Original kept."
         }finally{if(temporary)f.delete()}
     }
+    // Explicit user-selected MP4 export. The original is never moved or deleted.
+    fun exportMp4(c:Context,id:String,destination:Uri){
+        val j=meta(c,id)
+        val resolver=c.contentResolver
+        val source=if(j.optBoolean("shared"))Uri.parse(j.getString("uri")) else null
+        if(source!=null){
+            val sameDocument=source.authority==destination.authority&&
+                runCatching{DocumentsContract.getDocumentId(source)==DocumentsContract.getDocumentId(destination)}.getOrDefault(false)
+            require(source!=destination&&!sameDocument){"Choose a different file to preserve the original."}
+        }
+        if(source!=null){
+            resolver.openInputStream(source)?.use{input->
+                resolver.openOutputStream(destination,"wt")?.use{out->input.copyTo(out,262144)}
+                    ?:error("Cannot open export destination")
+            }?:error("Cannot read recording")
+        }else{
+            val (file,temporary)=plain(c,j)
+            try{
+                file.inputStream().use{input->
+                    resolver.openOutputStream(destination,"wt")?.use{out->input.copyTo(out,262144)}
+                        ?:error("Cannot open export destination")
+                }
+            }finally{if(temporary)file.delete()}
+        }
+    }
     private fun backupKey(password:CharArray,salt:ByteArray):SecretKeySpec{
         val spec=PBEKeySpec(password,salt,310000,256)
         try{return SecretKeySpec(SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded,"AES")}finally{spec.clearPassword()}
