@@ -26,6 +26,10 @@ import javax.crypto.spec.SecretKeySpec
 
 object Store {
     private val rng=SecureRandom()
+    val revision=java.util.concurrent.atomic.AtomicLong(0)
+    private var legacyAt=0L
+    private var legacyCache=emptyList<JSONObject>()
+    @Synchronized fun invalidateLegacy(){legacyAt=0L;legacyCache=emptyList();revision.incrementAndGet()}
     fun prefs(c:Context)=c.getSharedPreferences("lifelog",Context.MODE_PRIVATE)
     fun config(c:Context)=JSONObject(prefs(c).getString("settings","{}") ?: "{}")
     fun save(c:Context,j:JSONObject){prefs(c).edit().putString("settings",j.toString()).apply()}
@@ -61,9 +65,15 @@ object Store {
             try{FileOutputStream(dst).buffered().use{transform(input,it,cipher)}}catch(e:Exception){dst.delete();throw e}
         }
     }
-    private fun legacyList(c:Context):List<JSONObject> = directory(c).listFiles()?.filter{it.extension=="json"}?.mapNotNull{
-        try{val j=JSONObject(it.readText());if(media(c,j).isFile)j else null}catch(_:Exception){null}
-    }?.sortedByDescending{it.optLong("date")} ?: emptyList()
+    @Synchronized private fun legacyList(c:Context):List<JSONObject> {
+        val now=android.os.SystemClock.elapsedRealtime()
+        if(legacyAt!=0L&&now-legacyAt<15000L)return legacyCache
+        legacyCache=directory(c).listFiles()?.filter{it.extension=="json"}?.mapNotNull{
+            try{val j=JSONObject(it.readText());if(media(c,j).isFile)j else null}catch(_:Exception){null}
+        }?.sortedByDescending{it.optLong("date")}?:emptyList()
+        legacyAt=now
+        return legacyCache
+    }
     fun list(c:Context):List<JSONObject> = (legacyList(c)+SharedFolder.list(c)).distinctBy{it.getString("id")}.sortedByDescending{it.optLong("date")}
     private fun valid(id:String):String{require(Regex("[a-f0-9-]{36}").matches(id)){"Invalid recording ID"};return id}
     private fun meta(c:Context,id:String):JSONObject {
@@ -72,7 +82,7 @@ object Store {
         return SharedFolder.list(c).firstOrNull{it.getString("id")==id}?:error("Recording not found. Reconnect the LifeLog folder.")
     }
     private fun media(c:Context,j:JSONObject)=File(directory(c),valid(j.getString("id"))+if(j.optBoolean("vault"))".llv" else ".mp4")
-    fun bytes(c:Context)=list(c).sumOf{if(it.optBoolean("shared"))it.optLong("bytes") else media(c,it).length()}+(active(c).listFiles()?.sumOf{it.length()}?:0L)
+    fun bytes(c:Context,clips:List<JSONObject> = list(c))=clips.sumOf{it.optLong("bytes")}+(active(c).listFiles()?.sumOf{it.length()}?:0L)
     fun limit(j:JSONObject)=(j.optString("limit","10 GB").substringBefore(" ").toLongOrNull()?:10L)*1_000_000_000L
     fun enforce(c:Context,j:JSONObject,reserve:Long){
         val max=limit(j)
@@ -88,7 +98,7 @@ object Store {
         require(total+reserve<=max){"Storage limit reached. Delete clips or enable loop recording."}
         require(available(c)>reserve*2+100_000_000L){"Not enough free storage."}
     }
-    @Synchronized fun finish(c:Context,src:File,j:JSONObject,date:Long,seconds:Int,restoredId:String?=null):String?{
+    fun finish(c:Context,src:File,j:JSONObject,date:Long,seconds:Int,restoredId:String?=null):String?{
         if(!src.isFile||src.length()==0L){src.delete();return null}
         val id=restoredId?.let{valid(it)}?:UUID.randomUUID().toString()
         try{
@@ -113,6 +123,7 @@ object Store {
             check(tmp.renameTo(File(directory(c),id+".json"))){"Could not save clip metadata"}
         }catch(e:Exception){dst.delete();throw e}
         src.delete()
+        invalidateLegacy()
         return warning
     }
     fun playback(c:Context,id:String):String {
@@ -129,6 +140,7 @@ object Store {
         check(media(c,j).delete()){"Could not delete recording"}
         File(directory(c),valid(id)+".json").delete()
         File(playbackDir(c),valid(id)+".mp4").delete()
+        invalidateLegacy()
     }
     private fun plain(c:Context,j:JSONObject):Pair<File,Boolean>{
         if(j.optBoolean("shared")){

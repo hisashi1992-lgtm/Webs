@@ -39,12 +39,12 @@ class MainActivity:FlutterActivity(){
                 when(call.method){
                     "settings"->r.success(map(Store.config(this).put("folderReady",SharedFolder.configured(this))))
                     "saveSettings"->{val config=JSONObject(call.arguments as Map<*,*>);Store.save(this,config);r.success(true)}
+                    "recordingStatus"->r.success(recordingStatus())
                     "status"->ioCall(r){
-                        val active=RecorderService.active
-                        val started=RecorderService.started
-                        mapOf("recording" to active,"elapsed" to if(active&&started>0)(SystemClock.elapsedRealtime()-started)/1000 else 0L,
-                            "error" to RecorderService.error,"used" to Store.fmt(Store.bytes(this)),"available" to Store.fmt(Store.available(this)),
-                            "clips" to Store.list(this).map{map(it)},"folderReady" to SharedFolder.configured(this))
+                        val revision=Store.revision.get()
+                        val clips=Store.list(this)
+                        recordingStatus()+mapOf("revision" to revision,"used" to Store.fmt(Store.bytes(this,clips)),"available" to Store.fmt(Store.available(this)),
+                            "clips" to clips.map{map(it)},"folderReady" to SharedFolder.configured(this))
                     }
                     "start"->requestStart(JSONObject(call.arguments as Map<*,*>),r)
                     "stop"->{if(RecorderService.active)startService(Intent(this,RecorderService::class.java).setAction(RecorderService.STOP));r.success(true)}
@@ -52,7 +52,7 @@ class MainActivity:FlutterActivity(){
                     "clearPlayback"->ioCall(r){Store.clearPlayback(this);true}
                     "delete"->ioCall(r){Store.delete(this,call.arguments as String);"Recording deleted. Previously exported copies are kept."}
                     "export"->ioCall(r){Store.export(this,call.arguments as String)}
-                    "folder"->launchForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),FOLDER,r)
+                    "folder"->{if(RecorderService.active)r.error("BUSY","Stop recording before changing folders.",null) else launchForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),FOLDER,r)}
                     "authenticate"->{
                         val kg=getSystemService(KeyguardManager::class.java)
                         if(!kg.isDeviceSecure){r.error("LOCK","Set a PIN, pattern or password in Android settings first.",null)}
@@ -69,6 +69,11 @@ class MainActivity:FlutterActivity(){
                 }
             }catch(e:Exception){r.error("LIFELOG",e.message?:e.javaClass.simpleName,null)}
         }
+    }
+    private fun recordingStatus():Map<String,Any>{
+        val active=RecorderService.active
+        val started=RecorderService.started
+        return mapOf("recording" to active,"elapsed" to if(active&&started>0)(SystemClock.elapsedRealtime()-started)/1000 else 0L,"error" to RecorderService.error,"revision" to Store.revision.get())
     }
     private fun requestStart(cfg:JSONObject,r:MethodChannel.Result){
         if(RecorderService.active||pendingStart!=null){r.error("RECORDING","A recording is already starting or running.",null);return}

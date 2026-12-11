@@ -29,8 +29,8 @@ workflows:
       - name: Build LifeLog APK
         script: |
           set -eu
-          flutter build apk --debug -t lib/android_main.dart
+          flutter build apk --release -t lib/android_main.dart
           mkdir -p "$CM_BUILD_DIR/lifelog-artifacts"
-          cp build/app/outputs/flutter-apk/app-debug.apk "$CM_BUILD_DIR/lifelog-artifacts/LifeLog.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$CM_BUILD_DIR/lifelog-artifacts/LifeLog.apk"
     artifacts:
       - $CM_BUILD_DIR/lifelog-artifacts/LifeLog.apk

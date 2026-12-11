@@ -36,6 +36,9 @@ class RecorderService:Service(){
     private var registered=false
     private var bitrate=4_000_000
     private var segmentMs=300000L
+    private val saver=java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var pendingSaves=0
+    private var destroyed=false
     private val screen=object:BroadcastReceiver(){
         override fun onReceive(c:Context?,i:Intent?){if(i?.action==Intent.ACTION_SCREEN_OFF&&!cfg.optBoolean("off",true))worker.post{finishAll("")}}
     }
@@ -140,26 +143,52 @@ class RecorderService:Service(){
         try{session?.close()}catch(_:Exception){};session=null
         try{camera?.close()}catch(_:Exception){};camera=null
         try{r?.reset();r?.release()}catch(_:Exception){}
-        if(f!=null){if(saved){try{Store.finish(this,f,cfg,segmentDate,seconds)?.let{error=it}}catch(e:Exception){error="Could not finalize recording: "+(e.message?:"unknown error")}}else f.delete()}
+        if(f!=null){if(saved)queueSave(f,segmentDate,seconds) else f.delete()}
+    }
+    // Finalize completed clips on a bounded serial I/O worker, not the camera thread.
+    private fun queueSave(f:File,date:Long,seconds:Int){
+        pendingSaves++
+        val settings=JSONObject(cfg.toString())
+        saver.execute{
+            val problem=try{Store.finish(this,f,settings,date,seconds)}catch(e:Exception){"Could not finalize recording: "+(e.message?:"unknown error")}
+            worker.post{
+                pendingSaves--
+                if(problem!=null){
+                    error=problem
+                    if(!ending)finishAll(problem)
+                }
+                if(ending&&pendingSaves==0)completeStop()
+            }
+        }
     }
     private fun rotate(){
+        if(pendingSaves>0){finishAll("Storage is too slow to keep up. Recording stopped safely.");return}
         closeSegment()
         if(error.isNotEmpty()){finishAll(error);return}
         worker.postDelayed({if(!ending)begin()},250L)
     }
     private fun finishAll(message:String){
-        if(ending)return;ending=true
+        if(ending)return
+        ending=true
         if(message.isNotEmpty())error=message
         closeSegment()
+        if(pendingSaves==0)completeStop()
+    }
+    private fun completeStop(){
         active=false;recording=false;started=0
         try{wake?.let{if(it.isHeld)it.release()}}catch(_:Exception){}
         wake=null
         stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()
+        if(destroyed)thread.quitSafely()
     }
     override fun onDestroy(){
         if(registered){try{unregisterReceiver(screen)}catch(_:Exception){}}
-        if(!ending){worker.post{finishAll("Recording service stopped")}}
-        thread.quitSafely()
+        worker.post{
+            destroyed=true
+            if(!ending)finishAll("Recording service stopped")
+            saver.shutdown()
+            if(pendingSaves==0)thread.quitSafely()
+        }
         super.onDestroy()
     }
 }

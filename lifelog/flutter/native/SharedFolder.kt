@@ -64,7 +64,7 @@ object SharedFolder {
         Store.prefs(c).edit().putString(PREF,t.toString()).apply()
         invalidate()
     }
-    @Synchronized fun invalidate(){cachedAt=0L;cachedTree="";cached=emptyList()}
+    @Synchronized fun invalidate(){cachedAt=0L;cachedTree="";cached=emptyList();Store.revision.incrementAndGet()}
     @Synchronized fun requireReady(c:Context){ensureMarker(c,tree(c))}
     @Synchronized fun list(c:Context):List<JSONObject>{
         if(!configured(c))return emptyList()
@@ -90,7 +90,7 @@ object SharedFolder {
         cachedTree=t.toString();cachedAt=now;cached=found.sortedByDescending{it.optLong("date")}
         return cached
     }
-    @Synchronized fun write(c:Context,src:File,id:String,date:Long,seconds:Int,quality:String,codec:String){
+    fun write(c:Context,src:File,id:String,date:Long,seconds:Int,quality:String,codec:String){
         val t=tree(c);ensureMarker(c,t)
         val q=when{quality.startsWith("4K")->"4K30";quality.startsWith("1080")->"1080p30";else->"720p15"}
         val code=if(codec=="H.265")"H265" else "H264"
