@@ -28,7 +28,7 @@ int get totalSeconds=>clips.fold<int>(0,(a,c)=>a+c.seconds);
 String get usedStorage{final mb=(totalSeconds+(recording?elapsed-savedSeconds:0))*0.25;return mb>=1000?'${(mb/1000).toStringAsFixed(1)} GB':'${mb.round()} MB';}
 
 void toast(String s)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));
-void closeClip(){player?.cancel();setState((){clip=null;playing=false;});}
+void closeClip(){fullPlayback=false;player?.cancel();setState((){clip=null;playing=false;});}
 void seek(double p)=>setState(()=>pos=p.clamp(0,clip!.seconds.toDouble()).toDouble());
 void play(){if(playing){player?.cancel();setState(()=>playing=false);return;}if(pos>=clip!.seconds)pos=0;setState(()=>playing=true);player=Timer.periodic(const Duration(seconds:1),(_){if(!mounted||clip==null){player?.cancel();return;}setState((){pos=(pos+1).clamp(0,clip!.seconds.toDouble()).toDouble();if(pos>=clip!.seconds){playing=false;player?.cancel();}});});}
 Future<void> choose(String title,List<String> opts,String current,ValueChanged<String> change)async{final v=await showModalBottomSheet<String>(context:context,builder:(c)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[Padding(padding:const EdgeInsets.all(20),child:Text(title,style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold))),...opts.map((o)=>ListTile(title:Text(o),trailing:o==current?const Icon(Icons.check,color:blue):null,onTap:()=>Navigator.pop(c,o)))])));if(v!=null&&mounted)setState(()=>change(v));}
@@ -53,22 +53,74 @@ const SizedBox(height:12),const Center(child:Text('UI PREVIEW · SIMULATED RECOR
 
 Widget timeline()=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[stat('Today','${totalSeconds~/3600}h ${totalSeconds~/60%60}m'),const SizedBox(width:12),stat('Clips','${clips.length}')]),const SizedBox(height:24),const Text('Today · Demo recordings',style:TextStyle(fontSize:19,fontWeight:FontWeight.w600)),const SizedBox(height:12),if(clips.isEmpty)card([const Padding(padding:EdgeInsets.all(24),child:Text('No recordings yet. Start and stop a demo recording.'))]),...clips.map((c)=>Padding(padding:const EdgeInsets.only(bottom:10),child:card([ListTile(contentPadding:const EdgeInsets.all(10),leading:Container(width:80,height:58,alignment:Alignment.center,decoration:BoxDecoration(color:const Color(0xff353742),borderRadius:BorderRadius.circular(11)),child:const Text('VIDEO',style:TextStyle(color:muted,fontSize:11))),title:Text(clipRange(c),style:const TextStyle(fontSize:16,fontWeight:FontWeight.w600)),subtitle:Text('${c.seconds<60?'${c.seconds} sec':'${c.seconds~/60} min'} · ${(c.seconds*.25).round()} MB',style:const TextStyle(color:muted,fontSize:13)),onTap:()=>setState((){clip=c;pos=0;playing=false;}))])))]);
 
- Widget playbackHeading(String subtitle)=>Padding(
-   padding:const EdgeInsets.only(bottom:12),
-   child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+
+ bool fullPlayback=false;
+ void toggleFullPlayback(){setState(()=>fullPlayback=!fullPlayback);}
+ Widget playbackHeading(String subtitle)=>SizedBox(height:48,child:Row(children:[
+   IconButton(tooltip:'Back to Timeline',onPressed:closeClip,icon:const Icon(Icons.chevron_left,color:blue)),
+   const SizedBox(width:4),
+   Expanded(child:Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.start,children:[
      const Text('Playback',style:TextStyle(fontSize:20,fontWeight:FontWeight.w700,letterSpacing:-.35)),
-     const SizedBox(height:4),
-     Text(subtitle,style:const TextStyle(color:muted,fontSize:13),maxLines:1,overflow:TextOverflow.ellipsis)
-   ]));
- // Playback is a bounded, non-scrollable screen. The video uses remaining
- // vertical space; on short viewports the entire layout scales to fit.
+     Text(subtitle,style:const TextStyle(color:muted,fontSize:12),maxLines:1,overflow:TextOverflow.ellipsis)
+   ]))
+ ]));
+ // Keep touch targets at their actual logical size. Only the video shrinks.
+ // Very short windows or enlarged accessibility text can scroll rather than
+ // reducing touch targets or clipping actions.
  Widget fixedPlayback(Widget content)=>LayoutBuilder(builder:(context,box){
-   final h=box.maxHeight<480.0?480.0:box.maxHeight;
-   return FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.topCenter,
-     child:SizedBox(width:box.maxWidth,height:h,
-       child:Padding(padding:const EdgeInsets.fromLTRB(18,8,18,8),child:content)));
+   final scale=MediaQuery.textScalerOf(context).scale(14)/14;
+   final minHeight=330.0+((scale-1).clamp(0.0,2.0)*120);
+   if(box.maxHeight<minHeight){
+     return SingleChildScrollView(child:SizedBox(height:minHeight,
+       child:Padding(padding:const EdgeInsets.fromLTRB(18,4,18,4),child:content)));
+   }
+   return Padding(padding:const EdgeInsets.fromLTRB(18,4,18,4),child:content);
  });
-Widget playback(Clip c)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Align(alignment:Alignment.centerLeft,child:TextButton(onPressed:closeClip,child:const Text('‹ Timeline'))),playbackHeading('${clipRange(c)} · ${c.vault?'Private':'Gallery'}'),Expanded(child:Container(width:double.infinity,alignment:Alignment.center,decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xff343640),Color(0xff191a21)]),borderRadius:BorderRadius.circular(24),border:Border.all(color:Colors.white10)),child:const Text('Video preview · simulated',style:TextStyle(color:muted)))),Slider(value:pos,max:c.seconds.toDouble(),onChanged:seek),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text(mmss(pos.toInt())),Text(mmss(c.seconds))]),Row(mainAxisAlignment:MainAxisAlignment.center,children:[IconButton(onPressed:()=>seek(pos-10),icon:const Icon(Icons.replay_10)),IconButton(iconSize:48,onPressed:play,icon:Icon(playing?Icons.pause_circle:Icons.play_circle)),IconButton(onPressed:()=>seek(pos+10),icon:const Icon(Icons.forward_10))]),card([row('Video','$quality · $codec')]),const SizedBox(height:8),SizedBox(width:double.infinity,child:FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:blue,foregroundColor:Colors.white),onPressed:()=>toast('Preview only. Android opens Save as to export MP4.'),icon:const Icon(Icons.download_rounded),label:const Text('Export MP4'))),Center(child:TextButton(onPressed:()async{final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Delete recording?'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));if(yes==true&&mounted){closeClip();setState(()=>clips.remove(c));}},child:const Text('Delete recording',style:TextStyle(color:red))))]);
+ Widget videoFrame(Widget image,{bool full=false})=>Center(
+   child:ConstrainedBox(constraints:BoxConstraints(maxHeight:full?double.infinity:260),
+     child:ClipRRect(borderRadius:BorderRadius.circular(full?0:20),
+       child:Stack(fit:StackFit.expand,children:[
+         ColoredBox(color:Colors.black,child:Center(child:image)),
+         Positioned(right:6, bottom:6,child:Material(color:const Color(0xb3000000),borderRadius:BorderRadius.circular(24),
+           child:IconButton(tooltip:full?'Exit full screen':'Full screen',onPressed:toggleFullPlayback,
+             color:Colors.white,icon:Icon(full?Icons.fullscreen_exit:Icons.fullscreen))))
+       ]))));
+
+ Widget playback(Clip c){
+   return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+     playbackHeading('${clipRange(c)} · ${c.vault?'Private':'Gallery'}'),
+     Expanded(child:videoFrame(const Text('Video preview · simulated',style:TextStyle(color:muted)))),
+     Column(mainAxisSize:MainAxisSize.min,children:[
+   Slider(value:pos,max:c.seconds.toDouble(),onChanged:seek),
+   Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text(mmss(pos.toInt()),style:const TextStyle(fontSize:12)),Text(mmss(c.seconds),style:const TextStyle(fontSize:12))]),
+   Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+     IconButton(onPressed:()=>seek(pos-10),icon:const Icon(Icons.replay_10)),
+     IconButton(iconSize:40,onPressed:play,icon:Icon(playing?Icons.pause_circle:Icons.play_circle)),
+     IconButton(onPressed:()=>seek(pos+10),icon:const Icon(Icons.forward_10))
+   ])
+ ]),
+     Center(child:Text('$quality · $codec',style:const TextStyle(fontSize:12,color:muted),maxLines:1,overflow:TextOverflow.ellipsis)),
+     const SizedBox(height:4),
+     SizedBox(height:48,child:FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:blue,foregroundColor:Colors.white,minimumSize:const Size(0,48)),onPressed:()=>toast('Preview only. Android opens Save as to export MP4.'),icon:const Icon(Icons.download_rounded),label:const Text('Export MP4'))),
+     SizedBox(height:48,child:TextButton(onPressed:()async{final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Delete recording?'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));if(yes==true&&mounted){closeClip();setState(()=>clips.remove(c));}},child:const Text('Delete recording',style:TextStyle(color:red))))
+   ]);
+ }
+ Widget fullPlaybackPage(){final c=clip!;
+   return WillPopScope(onWillPop:()async{toggleFullPlayback();return false;},
+     child:Scaffold(backgroundColor:Colors.black,body:SafeArea(child:Padding(
+       padding:const EdgeInsets.all(8),child:Column(children:[
+         Expanded(child:videoFrame(const Text('Video preview · simulated',style:TextStyle(color:muted)),full:true)),
+         Column(mainAxisSize:MainAxisSize.min,children:[
+   Slider(value:pos,max:c.seconds.toDouble(),onChanged:seek),
+   Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text(mmss(pos.toInt()),style:const TextStyle(fontSize:12)),Text(mmss(c.seconds),style:const TextStyle(fontSize:12))]),
+   Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+     IconButton(onPressed:()=>seek(pos-10),icon:const Icon(Icons.replay_10)),
+     IconButton(iconSize:40,onPressed:play,icon:Icon(playing?Icons.pause_circle:Icons.play_circle)),
+     IconButton(onPressed:()=>seek(pos+10),icon:const Icon(Icons.forward_10))
+   ])
+ ])
+       ])))));
+ }
 Widget settings()=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[label('RECORDING'),card([row('Camera',camera,()=>choose('Camera',['Rear','Front'],camera,(v)=>camera=v)),row('Quality',quality,()=>choose('Quality',['720p · 15 fps','1080p · 30 fps','4K · 30 fps'],quality,(v)=>quality=v)),row('Format',codec,()=>choose('Codec',['H.265','H.264'],codec,(v)=>codec=v)),toggle('Microphone',mic,(v)=>setState(()=>mic=v)),row('Clip length',length,()=>choose('Clip length',['1 min','5 min','10 min','15 min'],length,(v)=>length=v))]),label('STORAGE & PRIVACY'),card([row('Storage Mode',vault?'Private Vault':'Gallery',()=>setState(()=>privacy=true)),row('Export Location',folder,()=>choose('Export location',['Movies/LifeLog','DCIM/LifeLog','Custom (demo)'],folder,(v)=>folder=v)),row('Available Storage','96 GB (demo)'),row('Storage limit',limit,()=>choose('Storage limit',['5 GB','10 GB','20 GB'],limit,(v)=>limit=v)),toggle('Loop recording',loop,(v)=>setState(()=>loop=v)),toggle('Screen-off recording',off,(v)=>setState(()=>off=v))]),const SizedBox(height:12),const Text('Camera use is always indicated by Android. Web preview does not access camera or microphone.',style:TextStyle(color:muted,fontSize:12))]);
 Widget privacyPage()=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[TextButton(onPressed:()=>setState(()=>privacy=false),child:const Text('‹ Settings')),heading('Privacy & Storage','Private by default.'),label('STORAGE MODE'),card([RadioListTile<bool>(title:const Text('Private Vault'),subtitle:const Text('Encrypted .llv · native planned'),value:true,groupValue:vault,onChanged:recording?null:(v)=>setState(()=>vault=v!)),RadioListTile<bool>(title:const Text('Gallery Storage'),subtitle:const Text('MP4 · opt-in'),value:false,groupValue:vault,onChanged:recording?null:(v)=>setState(()=>vault=v!))]),label('SECURITY'),card([row('Encryption','AES-256-GCM (planned)'),toggle('Biometric Lock (demo)',bio,(v)=>setState(()=>bio=v)),row('Encrypted Backup','Set up',()=>toast('Native feature planned')),row('Restore Backup','Select file',()=>toast('Native feature planned'))]),label('EXPORT'),card([row('Export Location',folder,()=>choose('Export location',['Movies/LifeLog','DCIM/LifeLog','Custom (demo)'],folder,(v)=>folder=v)),row('Export Format','MP4')]),const SizedBox(height:16),const Text('Export keeps the original. Uninstall may erase the native vault and keys. Encryption and biometric controls are mock only.',style:TextStyle(color:muted,fontSize:13))]);
 // LifeLog Repo: dark glass capsule, 302 x 62, with a sliding selection lens.
@@ -201,7 +253,7 @@ Widget pinnedPage(String title, String subtitle, Widget content) {
   );
 }
 
-@override Widget build(BuildContext c){if(dark)return Scaffold(backgroundColor:Colors.black,body:SafeArea(child:Semantics(button:true,label:'Return to recording preview',child:GestureDetector(behavior:HitTestBehavior.opaque,onTap:()=>setState(()=>dark=false),child:const SizedBox.expand()))));return Scaffold(body:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:430),child:Column(children:[Expanded(child:tab==0?LayoutBuilder(builder:(context,box)=>FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.topCenter,child:SizedBox(width:box.maxWidth,height:box.maxHeight<640?640:box.maxHeight,child:Padding(padding:const EdgeInsets.fromLTRB(18,18,18,8),child:home())))):(tab==1&&clip==null?pinnedPage('Timeline','Private recordings on this device.',timeline()):tab==2&&!privacy?pinnedPage('Settings','Make recording work your way.',settings()):(tab==1?fixedPlayback(playback(clip!)):SingleChildScrollView(key:ValueKey('$tab-$privacy-${clip!=null}'),padding:const EdgeInsets.fromLTRB(18,18,18,20),child:privacyPage())))),if(!privacy)nav()])))));}
+@override Widget build(BuildContext c){if(dark)return Scaffold(backgroundColor:Colors.black,body:SafeArea(child:Semantics(button:true,label:'Return to recording preview',child:GestureDetector(behavior:HitTestBehavior.opaque,onTap:()=>setState(()=>dark=false),child:const SizedBox.expand()))));if(fullPlayback&&clip!=null)return fullPlaybackPage();return Scaffold(body:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:430),child:Column(children:[Expanded(child:tab==0?LayoutBuilder(builder:(context,box)=>FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.topCenter,child:SizedBox(width:box.maxWidth,height:box.maxHeight<640?640:box.maxHeight,child:Padding(padding:const EdgeInsets.fromLTRB(18,18,18,8),child:home())))):(tab==1&&clip==null?pinnedPage('Timeline','Private recordings on this device.',timeline()):tab==2&&!privacy?pinnedPage('Settings','Make recording work your way.',settings()):(tab==1?fixedPlayback(playback(clip!)):SingleChildScrollView(key:ValueKey('$tab-$privacy-${clip!=null}'),padding:const EdgeInsets.fromLTRB(18,18,18,20),child:privacyPage())))),if(!privacy)nav()])))));}
 
 
 }
