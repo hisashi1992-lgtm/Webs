@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-HK"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#080a11"><title>TOUGE RUSH · 峠ラッシュ</title>
+<link rel="preload" href="pass.webp" as="image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='7' fill='%23070a11'/%3E%3Cpath fill='%23ddff36' d='M4 29 13 7h6l-9 22Zm9 0 9-22h6l-9 22Zm9 0 9-22h3l-9 22Z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="vol" viewBox="0 0 24 24"><path d="m3 9 4 0 5-4v14l-5-4H3z" fill="currentColor"/><path d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="m16 9 6 6m0-6-6 6"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></symbol>
+<symbol id="shrink" viewBox="0 0 24 24"><path d="M9 3v6H3m18 0h-6V3M9 21v-6H3m12 6v-6h6"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path d="M9.4 9a2.7 2.7 0 1 1 4.1 2.2c-1.1.6-1.5 1-1.5 2.1m0 3.5v.05"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+<symbol id="flag" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M3 29 7 3h24l-2.7 17H7.6L6 29ZM10 5l-.7 4.3h4.5l.7-4.3zm4 4.3-.7 4.3h4.5l.7-4.3ZM19 5l-.7 4.3h4.5l.7-4.3zm4 4.3-.7 4.3h4.5l.7-4.3Zm-14.3 4.3L8 18h4.5l.7-4.4zm9 0L17 18h4.5l.7-4.4Z"/></symbol>
+<symbol id="edit" viewBox="0 0 24 24"><path d="M4 16 16 4q1.5-1.5 3 0l1 1q1.5 1.5 0 3L8 20l-5 1zM14 6l4 4"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="tire" viewBox="0 0 32 32"><g transform="rotate(18,16,12)" fill="currentColor" stroke="none"><path d="M6 10 9 4h14l3 6 2 2v8h-3v-2H7v2H4v-8zm3 0h14l-2-4H11zm-2 3v2h5v-2zm13 0v2h5v-2z" fill-rule="evenodd"/></g><path stroke-width="2.7" d="M7 20c-10 6 12 4 5 10m9-7c-4 3 8 3 3 8"/></symbol>
+</defs></svg>
+<div id="world"></div>
+<main id="menu">
+ <div class="art"></div>
+ <div id="brand">
+  <div class="jp"><i class="speed"></i>峠ラッシュ</div>
+  <h1><span>TOUGE</span><span>RUSH<em></em></span></h1>
+  <div class="tag">DOWNHILL DUEL</div>
+ </div>
+ <section id="setup">
+  <div class="selectCars carRow">
+   <div><div class="eyebrow">YOUR CAR</div><button id="chooseCar" class="selected" aria-haspopup="dialog"></button></div>
+   <div><div class="eyebrow">AI RIVAL</div><button id="rival" aria-haspopup="dialog"></button></div>
+  </div>
+  <div class="selectTrack"><div class="eyebrow">COURSE</div>
+   <button id="course"><span id="path"></span><span id="courseText"><b id="trackName"></b><span id="courseInfo"></span></span><svg><use href="#down"/></svg></button>
+  </div>
+  <div class="race"><div class="eyebrow"><span class="auto"></span>AUTO THROTTLE</div><button id="start"><svg><use href="#flag"/></svg><span>START RACE</span></button></div>
+ </section>
+</main>
+<div id="hud" hidden>
+ <section id="pos"><div><b id="rank">2</b><i>/ 2</i></div><div id="readout"><div id="timer">0:00.00</div><div id="distance"></div></div></section>
+ <section id="progress"><div id="courseTitle"></div><div id="line"><div id="fill"></div><i id="aiDot"></i><i id="myDot"></i></div></section>
+ <div id="warning"></div>
+ <div id="driftTag"></div>
+ <div id="dash"><canvas id="meter" width="480" height="300"></canvas><div id="digits"><b id="velocity">0</b><span>KM/H</span><i id="gear">1</i></div></div>
+ <div id="controls">
+  <div id="steering"><button data-key="left" aria-label="左轉"><svg viewBox="0 0 44 44"><path d="M28 7 12 22l16 15"/></svg></button><button data-key="right" aria-label="右轉"><svg viewBox="0 0 44 44"><path d="m16 7 16 15-16 15"/></svg></button></div>
+  <div id="pedals"><button data-key="brake" aria-label="煞車"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10"/><path d="M6 6a14 14 0 0 0 0 20M26 6a14 14 0 0 1 0 20M16 11v6m0 4v.1"/></svg>BRAKE</button><button data-key="drift"><svg><use href="#tire"/></svg>DRIFT</button></div>
+ </div>
+ <div id="call"></div><div id="flash"></div>
+</div>
+<nav id="tools">
+ <button id="how" aria-label="玩法" title="玩法"><svg><use href="#help"/></svg></button>
+ <button id="sound" aria-label="音效" title="音效"><svg><use href="#vol"/></svg></button>
+ <button id="screen" aria-label="全螢幕" title="全螢幕"><svg><use href="#expand"/></svg></button>
+ <button id="hold" aria-label="暫停" title="暫停" hidden><svg><use href="#pause"/></svg></button>
+</nav>
+<dialog id="dialog"><div class="dHead"><h2 id="title"></h2><button id="close" aria-label="關閉"><svg><use href="#close"/></svg></button></div><div id="content"></div></dialog>
+<div id="loading" hidden><i class="speed"></i><b>LOADING</b></div>
+<script type="module" src="main.js"></script>
+</body></html>
