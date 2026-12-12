@@ -12,6 +12,8 @@ Independent static website previews in a single repository. Each site lives in i
 
 - [Victoria Harbour](./victoria-harbour/), a first-person Three.js game set along a stylised Hong Kong waterfront.
 
+- [Bukit Bintang](./bukit-bintang/), a first-person Three.js game with a walkable Kuala Lumpur route, a rideable monorail and bus, and touch and keyboard controls.
+
 ## Publish
 In repository Settings → Pages, choose Deploy from a branch, select `main` and `/(root)`, then Save. The expected project URL is `https://hisashi1992-lgtm.github.io/Webs/`.
 
