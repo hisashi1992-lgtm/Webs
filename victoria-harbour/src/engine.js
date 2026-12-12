@@ -1,0 +1,189 @@
+import * as T from 'three';
+import {seaShader,scenery,harbour} from './harbour.js';
+import {tiles,atlas} from './art.js';
+// A batch is a list of affine transforms of a single unit quad.
+// Each face encodes the centre, right and down spans, atlas tile, tint and opacity.
+export class Batch {
+ constructor(){this.faces=[];this.len=0}
+ clear(){this.len=0}
+ q(x,y,z,a,b,c,d,e,f,tex='white',col=0xffffff,alpha=1){
+  let p=this.faces[this.len++]??=new Array(14);
+  p[0]=x;p[1]=y;p[2]=z;p[3]=a;p[4]=b;p[5]=c;p[6]=d;p[7]=e;p[8]=f;
+  p[9]=tiles[tex];p[10]=col>>16;p[11]=(col>>8)&255;p[12]=col&255;p[13]=alpha
+ }
+ front(x,y,z,w,h,...rest){this.q(x,y,z,w,0,0,0,-h,0,...rest)}
+ side(x,y,z,w,h,...rest){this.q(x,y,z,0,0,-w,0,-h,0,...rest)}
+ floor(x,y,z,w,h,...rest){this.q(x,y,z,w,0,0,0,0,h,...rest)}
+ box(x,y,z,w,h,l,col,side=col,top=col){
+  this.front(x,y,z+l*.5,w,h,'white',col);this.front(x,y,z-l*.5,w,h,'white',col);
+  this.side(x-w*.5,y,z,l,h,'white',side);this.side(x+w*.5,y,z,l,h,'white',side);
+  this.floor(x,y+h*.5,z,w,l,'white',top);this.floor(x,y-h*.5,z,w,l,'white',side)
+ }
+ sprite(x,y,z,w,h,yaw,...rest){this.q(x,y,z,w*Math.cos(yaw),0,w*Math.sin(yaw),0,-h,0,...rest)}
+}
+export function makeCamera(){let c=new T.PerspectiveCamera(64,1,.055,280);c.rotation.order='YXZ';return c}
+export function renderer(el,back){
+ const bg=scenery();
+ let gl=el.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'high-performance'});
+ if(!gl)return {...software(el),ocean:harbour(back.getContext("2d",{alpha:false}),bg)};
+ back.hidden=true;
+ const gpu=new T.WebGLRenderer({canvas:el,context:gl,alpha:true,antialias:true});
+ gpu.setClearColor(0,0);gpu.setPixelRatio(1);
+ const scene=new T.Scene(),map=new T.CanvasTexture(atlas.canvas);
+ map.flipY=false;map.anisotropy=Math.min(4,gpu.capabilities.getMaxAnisotropy());
+ const sky=new T.CanvasTexture(bg.sky),wave=new T.CanvasTexture(bg.wave);
+ for(let tex of [sky,wave]){
+  tex.flipY=false;tex.wrapS=T.RepeatWrapping;
+  tex.generateMipmaps=false;tex.minFilter=T.LinearFilter;
+ }
+ wave.wrapT=T.RepeatWrapping;
+ const waterUniforms={panorama:{value:sky},ripples:{value:wave},frame:{value:new T.Vector4()},angles:{value:new T.Vector2()}};
+ const surface=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:waterUniforms,
+ vertexShader:'void main(){gl_Position=vec4(position.xy,1.,1.);}',fragmentShader:seaShader,depthWrite:false}));
+ surface.frustumCulled=false;surface.renderOrder=1;scene.add(surface);
+ const proto=new T.PlaneGeometry(),mat=[0,1].map(mode=>new T.ShaderMaterial({
+ uniforms:{sheet:{value:map}},transparent:!!mode,depthWrite:!mode,side:T.DoubleSide,forceSinglePass:true,
+ vertexShader:`
+ attribute vec4 sheetRect;
+ attribute vec4 tint;
+ varying vec2 vUV;
+ varying vec4 vTint;
+ varying float depth;
+ void main(){
+  vUV=sheetRect.xy+vec2(uv.x,1.-uv.y)*sheetRect.zw;
+  vTint=tint;
+  vec4 pos=modelViewMatrix*instanceMatrix*vec4(position,1.);
+  depth=-pos.z;
+  gl_Position=projectionMatrix*pos;
+ }`,
+ fragmentShader:`
+ uniform sampler2D sheet;
+ varying vec2 vUV;
+ varying vec4 vTint;
+ varying float depth;
+ void main(){
+  vec4 col=texture2D(sheet,vUV)*vTint;
+  if(col.a < ${mode?'0.012':'0.42'})discard;
+  col.rgb=mix(col.rgb,vec3(.43,.35,.54),min(.92,depth*.0034+smoothstep(104.,144.,depth)*.4));
+  gl_FragColor=col;
+ }`
+ }));
+ let cache=new Map(),m=new T.Matrix4();
+ function dispose(pair){for(let mesh of pair){if(mesh){scene.remove(mesh);mesh.geometry.dispose();mesh.dispose()}}}
+ function submit(batch,live){
+ let pair=cache.get(batch);
+ if(pair&&!live)return;
+ if(!pair){pair=[];cache.set(batch,pair)}
+ for(let k=0;k<2;k++){
+ let count=0;
+ for(let i=0;i<batch.len;i++)if(+(batch.faces[i][13]<1)===k)count++;
+ let mesh=pair[k];
+ if(!count){if(mesh)mesh.count=0;continue}
+ if(!mesh||count>mesh.instanceMatrix.count){
+ if(mesh)dispose([mesh]);
+ let cap=live?2**Math.ceil(Math.log2(count)):count,geo=proto.clone();
+ for(let a of ['sheetRect','tint'])geo.setAttribute(a,new T.InstancedBufferAttribute(new Float32Array(cap*4),4));
+ mesh=pair[k]=new T.InstancedMesh(geo,mat[k],cap);mesh.frustumCulled=!live;
+ if(live)mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+ scene.add(mesh)
+ }
+ mesh.count=count;
+ let attrs=mesh.geometry.attributes,n=0;
+ for(let i=0;i<batch.len;i++){
+ let p=batch.faces[i];if(+(p[13]<1)!==k)continue;
+ let a=p[9];
+ m.set(p[3],-p[6],0,p[0],p[4],-p[7],0,p[1],p[5],-p[8],0,p[2],0,0,0,1);
+ mesh.setMatrixAt(n,m);
+ if(a===tiles.white)attrs.sheetRect.setXYZW(n,(a.x+2)/4096,(a.y+2)/2048,0,0);else attrs.sheetRect.setXYZW(n,(a.x+.5)/4096,(a.y+.5)/2048,(a.w-1)/4096,(a.h-1)/2048);
+ attrs.tint.setXYZW(n++,p[10]/255,p[11]/255,p[12]/255,p[13])
+ }
+ mesh.instanceMatrix.needsUpdate=attrs.sheetRect.needsUpdate=attrs.tint.needsUpdate=true;
+ if(!live)mesh.computeBoundingSphere()
+ }}
+ return {name:'Three.js · WebGL 2',ocean(w,h,f,yaw,pitch,t){waterUniforms.frame.value.set(w,h,f,t);waterUniforms.angles.value.set(yaw,pitch)},resize(w,h){gpu.setSize(w,h,false)},draw(cam,groups,actors){
+ for(let [batch,pair] of cache)if(batch!==actors&&!groups.includes(batch)){dispose(pair);cache.delete(batch)}
+ for(let b of groups)submit(b,false);submit(actors,true);
+ gpu.render(scene,cam);return gpu.info.render.calls+' draws'
+ }}
+}
+// A small perspective-correct software rasterizer for devices lacking WebGL 2.
+// Cache the depth and colour of static geometry when the camera stops.
+export function software(el){
+ const ctx=el.getContext('2d'),tex=atlas.getImageData(0,0,4096,2048).data;
+ let w,h,frame,rgba,zbuf,staticZ,still,lastKey,lastGroups=[],f;
+ const m=new T.Matrix4(),near=.055,pool=Array.from({length:10},()=>new Float64Array(5));
+ let left,right,faceCount;
+ function raster(p){
+ let a=p[9],v=m.elements;
+ let A=p[3]*v[0]+p[4]*v[4]+p[5]*v[8],B=p[3]*v[1]+p[4]*v[5]+p[5]*v[9],C=-(p[3]*v[2]+p[4]*v[6]+p[5]*v[10]);
+ let D=p[6]*v[0]+p[7]*v[4]+p[8]*v[8],E=p[6]*v[1]+p[7]*v[5]+p[8]*v[9],F=-(p[6]*v[2]+p[7]*v[6]+p[8]*v[10]);
+ let z=-(p[0]*v[2]+p[1]*v[6]+p[2]*v[10]+v[14]),maxZ=z+(Math.abs(C)+Math.abs(F))*.5;
+ if(maxZ<near)return;
+ let x=p[0]*v[0]+p[1]*v[4]+p[2]*v[8]+v[12],y=p[0]*v[1]+p[1]*v[5]+p[2]*v[9]+v[13];
+ if((Math.abs(x)-(Math.abs(A)+Math.abs(D))*.5)*f>maxZ*w*.5||(Math.abs(y)-(Math.abs(B)+Math.abs(E))*.5)*f>maxZ*h*.5)return;
+ for(let i=0;i<4;i++){
+ let l=i===1||i===2?.5:-.5,t=i>1?.5:-.5,u=pool[i];
+ u[0]=x+A*l+D*t;u[1]=y+B*l+E*t;u[2]=z+C*l+F*t;u[3]=a.x+.5+(a.w-1)*(l+.5);u[4]=a.y+.5+(a.h-1)*(t+.5)
+ }
+ let n=4;
+ for(let i=0;i<4;i++){
+ let s=pool[(i+3)%4],t=pool[i];
+ if((s[2]<near)!==(t[2]<near)){
+ let l=(near-s[2])/(t[2]-s[2]),q=pool[n++];for(let j=0;j<5;j++)q[j]=s[j]+(t[j]-s[j])*l
+ }
+ if(t[2]>=near)pool[n++].set(t)
+ }
+ if(n<7)return;
+ let minY=h,maxY=0,minX=w,maxX=0;
+ for(let i=4;i<n;i++){
+ let s=pool[i],iz=1/s[2];s[0]=s[0]*f*iz+w*.5;s[1]=h*.5-s[1]*f*iz;s[2]=iz;s[3]*=iz;s[4]*=iz;
+ minY=Math.min(minY,s[1]);maxY=Math.max(maxY,s[1]);minX=Math.min(minX,s[0]);maxX=Math.max(maxX,s[0])
+ }
+ if(maxX<0||minX>=w||maxY<0||minY>=h)return;
+ minY=Math.max(0,Math.ceil(minY-.5));maxY=Math.min(h,Math.ceil(maxY-.5));
+ let area=0;
+ for(let i=4;i<n;i++){let a=pool[i],b=pool[i+1===n?4:i+1];area+=a[0]*b[1]-b[0]*a[1]}
+ if(Math.abs(area)<.22)return;
+ faceCount++;
+ for(let i=4;i<n;i++){
+ let s=pool[i],t=pool[i+1===n?4:i+1],edge=(s[1]>t[1])===(area>0)?left:right;
+ if(s[1]>t[1]){let tmp=s;s=t;t=tmp}
+ let y1=Math.max(minY,Math.ceil(s[1]-.5)),y2=Math.min(maxY,Math.ceil(t[1]-.5));
+ if(y1>=y2)continue;
+ let step=1/(t[1]-s[1]);
+ for(let j=y1;j<y2;j++){
+ let b=(j+.5-s[1])*step,i=j*4;
+ edge[i]=s[0]+(t[0]-s[0])*b;edge[i+1]=s[2]+(t[2]-s[2])*b;edge[i+2]=s[3]+(t[3]-s[3])*b;edge[i+3]=s[4]+(t[4]-s[4])*b
+ }}
+ let fog=Math.min(.9,Math.max(0,z*.0034)+Math.max(0,(z-104)*.01)),rr=p[10]*(1-fog)/255,gg=p[11]*(1-fog)/255,bb=p[12]*(1-fog)/255,alpha=p[13],flat=a===tiles.white;
+ for(let y=minY;y<maxY;y++){
+ let k=y*4,l=left[k],r=right[k],x1=Math.max(0,Math.ceil(l-.5)),x2=Math.min(w,Math.ceil(r-.5));
+ if(x2<=x1)continue;
+ let t=1/(r-l),dz=(right[k+1]-left[k+1])*t,du=(right[k+2]-left[k+2])*t,dv=(right[k+3]-left[k+3])*t;
+ let delta=x1+.5-l,zz=left[k+1]+delta*dz,u=left[k+2]+delta*du,v=left[k+3]+delta*dv;
+ for(let i=y*w+x1,end=y*w+x2;i<end;i++,zz+=dz,u+=du,v+=dv){
+ if(zbuf[i]>zz)continue;
+ let j=4*i,uv=flat?0:(((v/zz|0)*4096+(u/zz|0))*4),a=flat?alpha:tex[uv+3]*alpha/255;
+ if(a<.012)continue;
+ let red=(flat?255:tex[uv])*rr+fog*110,green=(flat?255:tex[uv+1])*gg+fog*89,blue=(flat?255:tex[uv+2])*bb+fog*137;
+ if(alpha===1){if(a<.42)continue;zbuf[i]=zz;rgba[j]=red;rgba[j+1]=green;rgba[j+2]=blue;rgba[j+3]=255}
+ else{
+ let old=rgba[j+3]*(1-a)/255,newA=old+a;
+ rgba[j]=(red*a+rgba[j]*old)/newA;rgba[j+1]=(green*a+rgba[j+1]*old)/newA;rgba[j+2]=(blue*a+rgba[j+2]*old)/newA;rgba[j+3]=255*newA
+ }
+ }
+ }}
+ function submit(b,k){for(let i=0;i<b.len;i++){let p=b.faces[i];if((p[13]<1)===k)raster(p)}}
+ return {name:'Three.js · CPU',resize(width,height){
+ w=el.width=width;h=el.height=height;frame=ctx.createImageData(w,h);rgba=frame.data;zbuf=new Float32Array(w*h);staticZ=zbuf.slice();still=rgba.slice();left=new Float64Array(h*4);right=left.slice();lastKey=''
+ },draw(cam,groups,actors){
+ m.copy(cam.matrixWorldInverse);f=h*.5*cam.projectionMatrix.elements[5];let key=m.elements.join(',');faceCount=0;
+ if(lastKey!==key||lastGroups.length!==groups.length||groups.some((b,i)=>b!==lastGroups[i])){
+ lastKey=key;lastGroups=groups.slice();rgba.fill(0);zbuf.fill(0);
+ for(let b of groups)submit(b,false);
+ for(let b of groups)submit(b,true);
+ staticZ.set(zbuf);still.set(rgba)
+ }else{rgba.set(still);zbuf.set(staticZ)}
+ submit(actors,false);submit(actors,true);ctx.putImageData(frame,0,0);return 'CPU'
+ }}
+}

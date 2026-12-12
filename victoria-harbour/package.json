@@ -1,0 +1,1 @@
+{"name":"harbour-nights","private":true,"type":"module","scripts":{"build":"node build.mjs"},"dependencies":{"three":"0.180.0","esbuild":"0.25.9","@fontsource/barlow-condensed":"5.2.6","@fontsource/barlow":"5.2.6"}}

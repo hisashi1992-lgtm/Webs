@@ -10,6 +10,8 @@ Independent static website previews in a single repository. Each site lives in i
 
 - `lifelog/`: independent Flutter Web recorder prototype (source and build instructions).
 
+- [Victoria Harbour](./victoria-harbour/), a first-person Three.js game set along a stylised Hong Kong waterfront.
+
 ## Publish
 In repository Settings → Pages, choose Deploy from a branch, select `main` and `/(root)`, then Save. The expected project URL is `https://hisashi1992-lgtm.github.io/Webs/`.
 
