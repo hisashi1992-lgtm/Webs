@@ -2,7 +2,25 @@
 
 [Play in your browser](https://hisashi1992-lgtm.github.io/Webs/victoria-harbour/)
 
-Walk a fictional 990 m stretch of the Tsim Sha Tsui waterfront with neon signs, boats, pedestrians and a clock tower. The game uses Three.js and switches to a CPU renderer if WebGL 2 is unavailable. Some Cantonese captions include profanity. Speech requires a Cantonese voice on the device.
+In V2, walk up the harbour steps at K11 MUSEA, cross the ground-floor atrium under the golden sculpture and exit towards the East Tsim Sha Tsui bus stop. Follow the promenade west to the Clock Tower and Star Ferry bus terminus, then cross the six bays to see the McDonald's and Watsons storefronts at Star House.
+
+The 990 m waterfront uses a straightened coastline, with about 640 m between K11 and the ferry terminus. Building dimensions, shop locations and bus bays are approximate. The stores are exterior scenery.
+
+The game uses Three.js and switches to a CPU renderer if WebGL 2 is unavailable. Some Cantonese captions include profanity. Speech requires a Cantonese voice on the device.
+
+## Quick travel
+
+Press G, tap the map icon or tap the minimap. Number keys jump directly to each stop.
+
+| Key | Destination |
+| --- | --- |
+| 1 | K11 MUSEA waterfront stairs |
+| 2 | East Tsim Sha Tsui bus stop |
+| 3 | Clock Tower |
+| 4 | Star Ferry bus terminus |
+| 5 | Star House |
+| 6 | Salisbury Road neon street |
+| 7 | K11 MUSEA atrium |
 
 ## Controls
 

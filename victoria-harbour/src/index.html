@@ -14,22 +14,28 @@
 <path d="M41 22l8-5v21l-8-9h8l-8 9zm3-2v-7m5 4V9M24 23v15m5-15v15" stroke="#ffb053" stroke-width="1.3" />
 <path d="M3 44Q13 39 24 44T45 44 67 44L73 45M9 51Q18 47 27 51T47 51 67 51M19 59Q24 57 30 59T45 59 56 59" stroke="#fff3db" stroke-width="3.6" stroke-linecap="round"/>
 </svg>
-<div><h1>VICTORIA <i>HARBOUR</i></h1><div id="place"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 23C9 19 3 14 3 9a9 9 0 1 1 18 0c0 5-6 10-9 14m0-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8"/></svg><span id="where">尖沙咀海旁</span><span class="divider"></span>HONG KONG</div></div>
+<div><h1>VICTORIA <i>HARBOUR</i></h1><div id="place"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 23C9 19 3 14 3 9a9 9 0 1 1 18 0c0 5-6 10-9 14m0-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8"/></svg><span id="where">星光大道 · K11 MUSEA</span><span class="divider"></span>HONG KONG</div></div>
 </header>
 <nav>
+<button id="go" title="地點選單 (G)" aria-label="地點選單"><svg viewBox="0 0 24 24"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16m6-14v16"/></svg></button>
 <button id="sound" title="開啟聲音 (M)" aria-label="開啟聲音"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path id="muted" d="M16 9l6 6m-6 0 6-6"/><path id="loud" d="M16 8q3 4 0 8m3-11q6 7 0 14" style="display:none"/></svg></button>
 <button id="full" title="全螢幕 (F)" aria-label="全螢幕"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
 <button id="gear" title="遊戲設定 (P)" aria-label="遊戲設定"><svg viewBox="0 0 24 24"><path d="m10 2-.8 2.2-2.1 1.2-2.3-.3-2.1 3.6 1.5 1.9v2.8l-1.5 1.9 2.1 3.6 2.3-.3 2.1 1.2L10 22h4l.8-2.2 2.1-1.2 2.3.3 2.1-3.6-1.5-1.9v-2.8l1.5-1.9-2.1-3.6-2.3.3-2.1-1.2L14 2Z"/><circle cx="12" cy="12" r="3.5"/></svg></button>
 </nav>
 <div id="dot"></div>
-<div id="radar"><canvas id="map" width="360" height="360" aria-label="即時小地圖"></canvas></div>
-<div id="help"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動</span><span><svg viewBox="0 0 20 26"><rect x="2" y="1" width="16" height="24" rx="8"/><path d="M10 6v5"/></svg>拖動視角</span><span><kbd>SHIFT</kbd> 加速</span></div>
+<div id="radar" title="地點選單 (G)"><canvas id="map" width="360" height="360" aria-label="即時小地圖"></canvas></div>
+<div id="help"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動</span><span><svg viewBox="0 0 20 26"><rect x="2" y="1" width="16" height="24" rx="8"/><path d="M10 6v5"/></svg>拖動視角</span><span><kbd>SHIFT</kbd> 加速</span><span class="mapHint"><kbd>G</kbd> 地圖</span></div>
 <div id="speed"><div><strong id="km">0</strong><em>KM/H</em></div><div id="ticks"></div></div>
 <div id="stick"><div></div></div>
 <button id="run" aria-label="按住加速"><svg viewBox="0 0 32 32"><circle cx="22" cy="5" r="2.9" fill="currentColor"/><path d="m6 15 5-5 7 1-5 9 6 3-1 7m-5-10-5 6-6-1m15-12 5 5 7-2"/></svg></button>
 <div id="speech" hidden></div>
 </div>
 <div id="stats" hidden></div>
+<dialog id="places">
+<div class="panelhead"><h2>海旁地圖</h2><button id="back" aria-label="關閉地圖"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+<div id="spots"></div>
+<p>揀地點即刻前往，亦可以按數字鍵 1–7。沿海旁由 K11 行到天星碼頭約 640 米。</p>
+</dialog>
 <dialog id="panel">
 <div class="panelhead"><h2>遊戲設定</h2><button id="close" aria-label="繼續遊戲"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
 <label>畫質<select id="quality"><option value="auto">自動調節</option><option value="eco">慳電</option><option value="high">高清</option></select></label>
@@ -37,7 +43,7 @@
 <label>廣東話語音<input type="checkbox" id="voice" checked></label>
 <label>顯示操作提示<input type="checkbox" id="hints" checked></label>
 <label>顯示效能數據<input type="checkbox" id="debug"></label>
-<p>用 WASD 或左邊搖桿移動，拖動畫面轉向。按住 Shift 或跑步掣加速，最快 40 km/h。撳 R 自動向前跑，再撳一次停低。撳 M 開關聲音，撳 H 隱藏介面。</p>
+<p>用 WASD 或左邊搖桿移動，拖動畫面轉向。按住 Shift 或跑步掣加速，最快 40 km/h。撳 R 自動向前跑，再撳一次停低。撳 G 開地圖，撳 M 開關聲音，撳 H 隱藏介面。</p>
 <p>行人對白含粗口。語音視乎裝置有冇廣東話聲線。</p>
 <div class="actions"><button id="reset">返回起點</button><button id="resume">繼續漫遊</button></div></dialog>
 <div id="loader"><b>VICTORIA HARBOUR</b><span>夜幕降臨，華燈初上</span></div>

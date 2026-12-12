@@ -1,4 +1,5 @@
 import {seed,clamp} from './art.js';
+import {K,TERMINUS,ROAD,bayX} from './places.js';
 import {greenAt,crossAt} from './world.js';
 const lines=['嘩，個海景好撚靚！','仆街，尾班船走咗！','喂，今晚食咩好？','行慢啲啦，等埋我呀！','屌，又落雨？','影張相先啦！','真係好鬼多人。','有冇人想食魚蛋呀？','前面轉左就係碼頭喇。','痴線，架車咁撚快！','過咗馬路先講啦。','食碗雲吞麵先。'];
 const coats=[0xee7442,0xcdc4c8,0x277f96,0xbd455b,0x3f4a79,0xe9ab3b,0x59927e,0x806193];
@@ -48,19 +49,37 @@ function person(b,a,d,lod){
 export function crowd(){
  const r=seed(187),people=[];
  for(let i=0;i<20;i++){
- let a={x:[2.28,3.45,4.69,5.45,15.38][i%5]+(r()-.5)*.32,dir:i%2?1:-1,s:.86+.16*r(),top:coats[i%8],pants:legs[i%4],face:skin[i%4],hair:i%3?0x241924:0x482937,phase:r()*5,z:(i/20-.5)*102+(r()-.5)*4,style:i%4,speed:.89+r()*.6};
+ let a={x:[2.28,3.45,4.69,5.45,9.6][i%5]+(r()-.5)*.32,dir:i%2?1:-1,s:.86+.16*r(),top:coats[i%8],pants:legs[i%4],face:skin[i%4],hair:i%3?0x241924:0x482937,phase:r()*5,z:(i/20-.5)*102+(r()-.5)*4,style:i%4,speed:.89+r()*.6};
  people.push(a)
  }
  Object.assign(people[8],{z:-6.8,x:4.52,dir:-1,style:1,top:0xff9449});
  Object.assign(people[9],{z:-9.6,x:2.16,dir:1,style:0,top:0xdf6670});
  people[10].z=46;
+ const local=[];
+ for(let i=0;i<17;i++){
+  const inside=i<6,station=i>=6&&i<12;
+  local.push({...people[i],x:inside?26+i*5.9:station?bayX(i-6)+.53:50+(i%3)*2.31,
+   center:inside?K:station?-490:TERMINUS,span:inside?8:station?9:31,offset:r()*53,base:inside?1.8:station?.128:0,speed:station?.28:1.08,indoor:inside})
+ }
  let talker,next=2,end=-1,last=-1;
  return (b,p,t,dt,started,say)=>{
  let best,dist=12;
+ for(let a of local){
+  if(Math.abs(p.z-a.center)>74)continue;
+  const phase=t*a.speed+a.offset;
+  let v=phase%(4*a.span);a.z=a.center-a.span+Math.min(v,4*a.span-v);
+  a.dir=v<2*a.span?1:-1;a.phase+=dt*a.speed*4.8;
+  let dx=a.x-p.x,dz=a.z-p.z,d=Math.hypot(dx,dz),dot=dx*Math.sin(p.yaw)-dz*Math.cos(p.yaw);
+  if(d<.56||d>46||dot<-d*.14||a.indoor&&(p.x<11||p.x>67))continue;
+  const start=b.len;
+  person(b,a,d,d>19?2:d>10?1:0);
+  for(let j=start;j<b.len;j++)b.faces[j][1]+=a.base;
+  if(d<dist&&d>1.3&&dot>d*.78&&(!a.indoor||p.x>22&&p.x<61)){dist=d;best=a}
+ }
  for(let a of people){
  a.z+=dt*a.dir*a.speed;a.phase+=dt*a.speed*4.84;
  if(Math.abs(a.z-p.z)>53){
- a.z=p.z-Math.sign(a.z-p.z)*(48+r()*5);a.dir=r()>.5?1:-1;a.top=coats[r()*8|0];
+ a.z=Math.abs(a.z-p.z)>100?p.z+(r()-.5)*98:p.z-Math.sign(a.z-p.z)*(48+r()*5);a.dir=r()>.5?1:-1;a.top=coats[r()*8|0];
  }
 
  let x=a.x-p.x,z=a.z-p.z,d=Math.hypot(x,z);
@@ -106,7 +125,7 @@ export function audio(){
  let h=ac.currentTime;
  surf.gain.setTargetAtTime((.076+.032*Math.sin(t*1.38)+.012*Math.sin(t*3.4))/(1+Math.max(0,p.x)*.181),h,.21);
  filter.frequency.setTargetAtTime(1300+720*Math.sin(t*1.38),h,.16);
- let dx=(p.x>11?14.88:7.12)-p.x,dz=crossAt(p.z)-p.z+2.13,d=Math.hypot(dx,dz);
+ let dx=ROAD+(p.x>ROAD+11?14.88:7.12)-p.x,dz=crossAt(p.z)-p.z+2.13,d=Math.hypot(dx,dz);
  if(d<32&&next<h+.09){
  let fast=greenAt(t),when=Math.max(next,h),vol=.19/(1+d*d*.041),pan=clamp((dx*Math.cos(p.yaw)+dz*Math.sin(p.yaw))/(1+d),-.88,.88);
  beep(when,fast?1005:872,vol,fast?.093:.165,'sine',pan);

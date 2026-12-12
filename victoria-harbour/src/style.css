@@ -63,3 +63,17 @@ nav{gap:7px}button{width:36px;height:36px}button svg{height:18px}
 @media(max-width:480px){:root{--edge:13px}h1{font-size:19px}.logo{width:34px}#place{letter-spacing:.04em}nav{gap:5px}button{height:32px;width:32px}}
 @media(max-width:365px){.logo{display:none}}
 @media(max-height:482px){:root{--edge:14px}#radar{width:80px;bottom:calc(var(--bottom) + 106px)}#stick{width:87px;height:87px}#stats{left:45%;top:12px}dialog{max-height:93vh}}
+
+#radar{pointer-events:auto;cursor:pointer}
+#places{width:min(430px,94%)}
+#spots{display:grid;gap:7px}
+#spots button{border-radius:12px;height:62px;padding:8px 12px;display:flex;gap:14px;width:100%;text-align:left;border-color:#ffffff21;background:#38395954}
+#spots button:hover,#spots button:focus-visible{background:#623d36;border-color:var(--orange)}
+#spots b{font:italic 800 25px Display;color:var(--orange)}
+#spots span{display:grid;gap:3px}
+#spots strong{font-size:16px}#spots small{color:#c5cce0;font-size:13px}
+#back{width:34px;height:34px}
+dialog{touch-action:pan-y}
+@media(max-width:1050px){#help .mapHint{display:none}}
+@media(max-width:580px){#place{font-size:0;gap:2px}#place .divider{display:none}.logo{display:none}nav{gap:4px}h1{font-size:18px}#where{letter-spacing:.01em}}
+@media(max-height:510px){#spots{grid-template-columns:repeat(2,minmax(0,1fr))}#spots button{gap:6px;padding:4px}#spots b{font-size:18px}#spots small{font-size:11px}}

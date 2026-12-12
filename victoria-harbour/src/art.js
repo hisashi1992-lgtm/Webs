@@ -4,7 +4,10 @@ export function seed(i){return ()=>((i=Math.imul(1664525,i)+1013904223>>>0)/4294
 export function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d',{willReadFrequently:true})}
 export const atlas=canvas(4096,2048), tiles={};
 let ax=2,ay=2,rh=0;
-export function tile(name,w,h,draw){
+import {districtArt} from './districtArt.js';
+const queue=[];
+export function tile(...entry){queue.push(entry)}
+function pack(name,w,h,draw){
  if(ax+w+2>atlas.canvas.width){ax=2;ay+=rh+4;rh=0}
  if(ay+h+2>atlas.canvas.height)throw Error('Texture atlas full at '+name);
  let c=canvas(w,h);draw(c,w,h);
@@ -168,4 +171,8 @@ export function textures(){
  line(c,col,8,...(j?[25,71,45,50,65,75]:[41,74,44,52,52,52,55,74]));
  line(c,col,6,...(j?[25,52,35,36,49,34,61,46,73,43]:[34,54,34,34,60,34,60,54]));
  });
+ districtArt();
+ // Tallest first keeps atlasing compact as new shopfronts are added.
+ queue.sort((a,b)=>b[2]-a[2]).forEach(entry=>pack(...entry));
+ queue.length=0;
 }
