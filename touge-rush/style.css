@@ -250,3 +250,50 @@ dialog:has(.carPick),dialog:has(.coursePick){width:min(810px,94vw);padding:24px}
  .studioActions{gap:6px;bottom:max(2vh,env(safe-area-inset-bottom))}
  #rotateTip{display:none}
 }
+
+/* Country selector and miniature route maps */
+#nation{margin-left:auto;display:flex;align-items:center;gap:.52em;letter-spacing:.085em;text-transform:uppercase;font-size:.93em;color:#eef1ff}
+.nationIcon{display:inline-block;position:relative;width:1.55em;height:1em;background:#fafafa;box-shadow:0 0 0 1px #ffffff41;flex-shrink:0;overflow:hidden;border-radius:2px}
+.jpFlag{background:radial-gradient(circle,#bd103a 32%,white 34%)}
+.my{background:repeating-linear-gradient(#ed3548 0 7.143%,white 7.143% 14.286%)}
+.my:before{content:'';position:absolute;left:0;top:0;height:57.14%;width:51%;background:radial-gradient(circle at 45% 50%,#142080 31%,transparent 32%),radial-gradient(circle at 34% 50%,#ffda37 29%,transparent 30%),#142080}
+.my:after{content:'';position:absolute;top:12%;left:24%;width:.32em;height:.32em;background:#ffdc35;clip-path:polygon(50% 0,60% 26%,85% 15%,74% 40%,100% 50%,74% 60%,85% 85%,60% 74%,50% 100%,40% 74%,15% 85%,26% 60%,0 50%,26% 40%,15% 15%,40% 26%)}
+#regions{display:flex;grid-column:1/-1;padding:4px;gap:4px;background:#080d17;border-radius:9px;margin-bottom:5px}
+#regions button{flex:1;gap:10px;font-weight:800;letter-spacing:.015em;font-size:17px;color:#bec8dc;min-height:43px;border-radius:6px}
+#regions button[aria-pressed=true]{background:#353d4b;color:white}
+#regions small{font-size:14px;color:#a3aabe}
+#regions [aria-pressed=true] small{color:var(--lime)}
+.track6 .route{--lime:#ffb96e}
+.track7 .route{--lime:#60edcc}
+.track8 .route{--lime:#ef9dff}
+.track9 .route{--lime:#ff8266}
+.coursePick .route{background:radial-gradient(circle at 1px 1px,#b3bfd927 1px,transparent 1.1px);background-size:9px 9px;width:32%;padding:3px}
+.coursePick.selected:after{content:'';position:absolute;right:10px;top:10px;border:solid var(--lime);border-width:0 2.5px 2.5px 0;width:6px;height:11px;transform:rotate(45deg)}
+@media(orientation:landscape) and (max-height:520px){
+ #regions{margin-bottom:0;padding:3px}
+ #regions button{min-height:36px;font-size:16px}
+ #content .coursePick{min-height:clamp(68px,21vh,88px)}
+ #courseText b{font-size:clamp(14px,1.9vw,17px)}
+}
+@media(orientation:landscape) and (max-width:810px){
+ #course{padding:0 4%;gap:6px}#course #path{width:22%}
+ #course>svg{width:13px}
+ #content .coursePick{gap:9px;padding:7px}
+ .coursePick .route{width:26%}
+ .coursePick small{font-size:12px}
+}
+@media(orientation:landscape) and (max-width:675px){
+ #course #path{display:none}
+ #nation{letter-spacing:.01em;font-size:10px}
+}
+@media(max-width:385px) and (orientation:portrait){
+ .coursePick .route{width:24%}
+ #regions button{font-size:15px;gap:6px}
+ .coursePick b{font-size:19px}
+}
+#line .split{position:absolute;top:-3px;height:10px;width:2px;background:#fff;box-shadow:0 0 3px #030612}
+@media(max-aspect-ratio:11/10) and (min-height:620px){
+ #progress.enduro #courseTitle{display:block;position:absolute;top:12px;width:100%;font-size:13px;letter-spacing:.11em}
+ #progress.enduro~#warning{top:16.5%}
+ #progress.enduro~#driftTag{top:21%}
+}

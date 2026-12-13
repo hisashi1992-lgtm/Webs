@@ -1,3 +1,4 @@
+import {highlands} from './highlands.js'
 import * as T from './lib/three.module.min.js'
 import {terrain} from './terrain.js'
 import {vehicle} from './vehicle.js'
@@ -29,9 +30,10 @@ export function createWorld(node){
  }
  function prepare(r){
   if(level!==r.track){
-   if(city){scene.remove(city.root);freeTree(city.root)}
-   level=r.track;city=terrain(level,r.route);scene.add(city.root)
-   scene.fog=new T.Fog(themes[level].fog,level===2?21:38,level===2?166:259)
+   if(city){scene.remove(city.root);city.dispose?.();freeTree(city.root)}
+   level=r.track;city=(r.route.data.sections?highlands:terrain)(level,r.route);scene.add(city.root)
+   const [near,far]=themes[level].range||(level===2?[21,166]:[38,259])
+   scene.fog=new T.Fog(themes[level].fog,near,far)
    scene.background=new T.Color(themes[level].fog)
   }
   for(const car of [player,rival])if(car){scene.remove(car.root);freeTree(car.root)}
@@ -48,7 +50,8 @@ export function createWorld(node){
  let lastPuff=0
  function draw(r,dt){
   const {p,ai,route}=r,place=route.at(p.s,p.x),other=route.at(ai.s,ai.x),portrait=cam.aspect<1.05
-  player.update(p,place,dt,level===2);rival.update(ai,other,dt,level===2);rival.root.visible=ai.s-p.s>-5.1
+  const headlights=level===2||themes[level].night||themes[level].dusk
+  player.update(p,place,dt,headlights);rival.update(ai,other,dt,headlights);rival.root.visible=ai.s-p.s>-5.1
   const speed=p.v/50
   slide+=(p.x-slide)*(dt===0?1:1-Math.exp(-6.8*dt))
   const intro=1-clamp(p.s/57,0,1),offset=portrait?Math.max(0,4.98/cam.aspect-5):.34,back=(portrait?7.1:6.45)+intro*offset,high=(portrait?2.29:2.245)+intro*offset*.31
@@ -58,7 +61,7 @@ export function createWorld(node){
   const yaw=(place.h+a.h)*.5+(route.at(p.s+9).h-place.h)*.37+p.slip*.084
   cam.rotation.set(-Math.atan(place.slope)-(portrait?.228:.158),-yaw,0,'YXZ')
   cam.fov=(portrait?68:56)+speed*4;cam.updateProjectionMatrix()
-  city.update(p.s,cam)
+  city.update(p.s,cam,r.elapsed)
   if(r.elapsed-lastPuff>.055||lastPuff>r.elapsed){
    if(p.drift>.31)for(let f of [-1,1])puff(player,f)
    if(ai.drift>.32&&ai.s>p.s)for(let f of [-1,1])puff(rival,f)

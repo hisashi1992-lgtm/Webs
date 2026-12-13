@@ -1,3 +1,4 @@
+import {highlandRoutes,descent} from './genting.js'
 // Distances are metres. Positive bends, steering and offsets all point to the right.
 export const cars=[
  {name:'AE86',driver:'Trueno',brand:'Toyota',drive:'FR',color:'#f5f7ff',max:47,accel:8.8,steer:1.04,grip:1.05,slip:1,red:8250,sound:1},
@@ -21,7 +22,8 @@ export const tracks=[
  {name:'Shio Coast',jp:'潮見岬',time:'Daylight',rank:'Easy',grade:.047,seed:4431,pace:.952,
  bends:[[185,114,-65],[64,119,83],[46,100,-50],[108,85,45],[84,110,-82],[30,94,67],[78,91,-40],[125,124,93],[90,121,-111],[39,95,59],[93,84,-35],[57,89,49],[158,95,-68],[53,88,47],[65,119,-42]]},
  {name:'Yuki Ridge',jp:'雪見岳',time:'Snow',rank:'Hard',grade:.103,seed:3842,pace:1.006,ice:true,
- bends:[[101,85,-58],[46,79,78],[43,94,-101],[53,106,146],[39,90,-72],[28,98,63],[38,108,-155],[38,105,151],[36,101,-153],[73,82,71],[25,77,-57],[36,95,102],[30,94,-127],[98,84,68],[27,78,-62],[60,88,71],[21,88,-85],[47,116,158],[55,113,-162],[48,81,52],[36,90,-82],[72,115,147],[37,114,-134],[64,89,86],[35,83,-51]]}
+ bends:[[101,85,-58],[46,79,78],[43,94,-101],[53,106,146],[39,90,-72],[28,98,63],[38,108,-155],[38,105,151],[36,101,-153],[73,82,71],[25,77,-57],[36,95,102],[30,94,-127],[98,84,68],[27,78,-62],[60,88,71],[21,88,-85],[47,116,158],[55,113,-162],[48,81,52],[36,90,-82],[72,115,147],[37,114,-134],[64,89,86],[35,83,-51]]},
+ ...highlandRoutes
 ]
 export const clamp=(n,min,max)=>Math.min(max,Math.max(min,n))
 const mix=(a,b,t)=>a+(b-a)*t
@@ -36,7 +38,7 @@ export function course(index){
  const length=k.length+120,points=[]
  let x=0,y=0,z=0,h=0
  for(let i=0;i<=length+340;i++){
-  const curve=k[i]||0,slope=data.grade+.022*Math.sin(i/51)+.014*Math.cos(i/29)
+  const curve=k[i]||0,slope=data.sections?descent(data,i):data.grade+.022*Math.sin(i/51)+.014*Math.cos(i/29)
   points.push({x,y,z,h,slope,k:curve})
   x+=Math.sin(h+curve/2);z-=Math.cos(h+curve/2);y-=slope;h+=curve
  }

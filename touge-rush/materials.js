@@ -1,3 +1,4 @@
+import {highlandThemes,valley} from './highland-art.js'
 import * as T from './lib/three.module.min.js'
 import {rng,texture} from './geometry.js'
 export const themes=[
@@ -6,11 +7,13 @@ export const themes=[
  {fog:0x393765,sky:['#040922','#101d48','#3d346a','#924f79'],peaks:['#553973','#332653','#24254a','#141e38'],tree:['#131931','#101328','#1e2039','#242745','#24162c'],land:'#1e2036',street:'#393956',edge:'#8f95bc',brick:'#434565',hill:'#18172c'},
  {fog:0xf4c091,sky:['#3566aa','#e9895e','#ffb354','#ffe3a0'],peaks:['#cf8268','#995156','#623d52','#342f43'],tree:['#a01f26','#e24a22','#ff9221','#bf3020','#ffcc3d','#6f2526','#74332d'],land:'#974b30',street:'#746471',edge:'#dcc8ac',brick:'#8d665c',hill:'#693932'},
  {fog:0xc2e6ed,sky:['#1061ae','#359ada','#83d7fb','#f2fbfc'],peaks:['#99c6cf','#67acb3','#47878f','#3a737c'],tree:['#216957','#4e8e4a','#75a952','#39663e','#30746c'],land:'#659258',street:'#727b89',edge:'#faf6e8',brick:'#738493',hill:'#237462'},
- {fog:0xc5d9ef,sky:['#354579','#90a4d1','#f9c7be','#fff2dd'],peaks:['#d0deea','#aebddb','#7893c3','#566ea8'],tree:['#e7f5ff','#b1c5e6','#b7cbeb','#ffffff','#d2e0f2'],land:'#e5f2ff',street:'#8794b0',edge:'#ffffff',brick:'#8998b6',hill:'#a1b2cc'}
+ {fog:0xc5d9ef,sky:['#354579','#90a4d1','#f9c7be','#fff2dd'],peaks:['#d0deea','#aebddb','#7893c3','#566ea8'],tree:['#e7f5ff','#b1c5e6','#b7cbeb','#ffffff','#d2e0f2'],land:'#e5f2ff',street:'#8794b0',edge:'#ffffff',brick:'#8998b6',hill:'#a1b2cc'},
+ ...highlandThemes
 ]
 export function panorama(idx){
  const t=themes[idx],random=rng(284)
  const sky=texture(4096,1024,(c,w,h)=>{
+  if(t.range)return valley(c,w,h,t)
   const g=c.createLinearGradient(0,45,0,584)
   ;[0,.45,.78,1].forEach((f,j)=>g.addColorStop(f,t.sky[j]));c.fillStyle=g;c.fillRect(0,0,w,h)
   if(idx===2){

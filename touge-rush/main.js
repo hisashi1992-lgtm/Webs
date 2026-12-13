@@ -3,7 +3,8 @@ import {model,routeGraphic,tach} from './ui.js'
 import * as audio from './sound.js'
 const $=id=>document.getElementById(id)
 const el=Object.fromEntries(Array.from(document.querySelectorAll('[id]'),e=>[e.id,e]))
-let state='menu',id=3,opp=1,track=3,r,world,last,accum,countdown,call,raf=0
+let sector=-1
+let state='menu',id=3,opp=1,track=layouts.findIndex(l=>l.data.slug==="genting"),r,world,last,accum,countdown,call,raf=0
 const opts={left:false,right:false,brake:false,drift:false}
 const keys={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'brake',KeyA:'left',KeyD:'right',KeyS:'brake',Space:'drift',ShiftLeft:'drift',ShiftRight:'drift'}
 const fingers=new Map(),down=new Set(),buttons=[...document.querySelectorAll('[data-key]')]
@@ -59,10 +60,20 @@ try{
   ;[id,opp,track]=saved
  }
 }catch{}
+// Keep old course IDs stable for saved preferences and personal records.
+const linkedCourse=()=>layouts.findIndex(l=>l.data.slug&&'#'+l.data.slug===location.hash)
+const byLink=linkedCourse()
+if(byLink>=0)track=byLink
+function flag(my){
+ return '<i aria-hidden="true" class="nationIcon '+(my?'my':'jpFlag')+'"></i>'
+}
 const downIcon='<svg class="choose" aria-hidden="true"><use href="#down"/></svg>'
 function onMenu(){
  const course=layouts[track]
  el.trackName.textContent=course.data.name;el.courseInfo.textContent=(course.length/1000).toFixed(2)+' km · '+course.data.time
+ const my=!!course.data.sections
+ el.nation.innerHTML=flag(my)+(my?'Malaysia':'Japan')
+ el.course.className='track'+track
  el.path.className='route';el.path.innerHTML=routeGraphic(course)
  for(const [i,button,label] of [[id,el.chooseCar,'Your car'],[opp,el.rival,'AI rival']]){
   button.innerHTML=model(i)+'<span>'+cars[i].name+downIcon+'</span>'
@@ -90,12 +101,47 @@ function garage(isRival){
 }
 el.chooseCar.onclick=()=>garage(false)
 el.rival.onclick=()=>garage(true)
-el.course.onclick=()=>{
- dialog('Select course',layouts.map((l,i)=>`<button class="option coursePick track${i} ${i===track?'selected':''}" aria-pressed="${i===track}">
- <span class="route">${routeGraphic(l)}</span><span><b>${l.data.name}</b><small>${(l.length/1000).toFixed(2)} km · ${l.data.time} · ${l.data.rank}</small><small class="bends">${l.turns.length} turns · ↓ ${Math.round(-l.points[l.length].y)} m</small></span>
- </button>`).join(''))
- Array.from(el.content.children).forEach((b,i)=>b.onclick=()=>{track=i;onMenu();vibrate(9);el.dialog.close()})
+function chooseCourse(my){
+ const groups=[true,false].map(local=>{
+  const n=layouts.filter(l=>!!l.data.sections===local).length
+  return `<button aria-pressed="${my===local}" data-region="${local}">${flag(local)}${local?'Malaysia':'Japan'} <small>${n}</small></button>`
+ }).join('')
+ const choices=layouts.map((l,i)=>{
+  if(!!l.data.sections!==my)return ''
+  const {name,time,rank}=l.data
+  return `<button class="option coursePick track${i} ${track===i?'selected':''}" data-track="${i}" aria-pressed="${i===track}">
+   <span class="route">${routeGraphic(l)}</span>
+   <span><b>${name}</b><small>${(l.length/1000).toFixed(2)} km · ${time} · ${rank}</small>
+   <small class="bends">${l.turns.length} turns · ↓ ${Math.round(-l.points[l.length].y)} m</small></span></button>`
+ }).join('')
+ const html='<div id="regions" role="group" aria-label="Region">'+groups+'</div>'+choices
+ if(el.dialog.open)el.content.innerHTML=html
+ else dialog('Select course',html)
+ for(const button of el.content.querySelectorAll('[data-region]'))button.onclick=()=>{
+  const next=button.dataset.region==='true'
+  if(my===next)return
+  chooseCourse(next)
+  el.content.querySelector('#regions [aria-pressed="true"]').focus({preventScroll:true})
+  el.dialog.scrollTop=0
+ }
+ for(const button of el.content.querySelectorAll('[data-track]'))button.onclick=()=>{
+  track=Number(button.dataset.track);onMenu();vibrate(9);el.dialog.close()
+  const slug=layouts[track].data.slug
+  if(slug||location.hash==='#malaysia'||linkedCourse()>=0){
+   try{history.replaceState(null,'',location.pathname+location.search+(slug?'#'+slug:''))}catch{}
+  }
+ }
 }
+el.course.onclick=()=>chooseCourse(!!layouts[track].data.sections)
+if(location.hash==='#malaysia')chooseCourse(true)
+addEventListener('hashchange',()=>{
+ if(state!=='menu')return
+ const linked=linkedCourse()
+ if(linked<0&&location.hash!=='#malaysia')return
+ el.dialog.close()
+ if(linked>=0){track=linked;onMenu()}
+ else chooseCourse(true)
+})
 el.how.onclick=()=>{
  dialog('How to race',`<p>揀好車同山路，撳 <b>START RACE</b>。倒數之後自動加速同轉波，鬥快過 AI 衝線。撳 <b>AI RIVAL</b> 可以換對手。雪地較跣，記得早啲收軚。</p>
  <p>左手撳 <b>◀ ▶</b> 扭軚，入彎同時用右手長撳 <b>DRIFT</b>。車尾滑得太多就短按相反方向，出彎放開 DRIFT。入急彎前可以輕撳 <b>BRAKE</b> 減速。</p>
@@ -148,12 +194,29 @@ async function start(){
   console.error(e);el.loading.hidden=true;menu();dialog('Race unavailable','<p>賽道未能載入，請重新整理再試。</p><button class="primary" id="refresh">RELOAD</button>');$('refresh').onclick=()=>location.reload();return
  }
  el.menu.hidden=el.how.hidden=el.inspect.hidden=el.loading.hidden=true;el.hud.hidden=el.world.hidden=el.hold.hidden=false
+ sector=-1
+ for(const tick of el.line.querySelectorAll('.split'))tick.remove()
+ const sections=r.route.data.sections
+ el.progress.classList.toggle('enduro',sections?.length>1)
+ if(sections?.length>1)for(const part of sections.slice(1)){
+  const tick=document.createElement('span')
+  tick.className='split';tick.style.left=100*part.start/r.route.length+'%'
+  el.line.insertBefore(tick,el.aiDot)
+ }
  el.courseTitle.textContent=r.route.data.name;state='ride';accum=0;countdown=3;call='';last=performance.now();lastHint=null;meterValue=-1
  updateHud();if(document.hidden)pause();else raf=requestAnimationFrame(frame)
 }
 let lastHint='',meterValue=-1,hudClock=0
 function updateHud(){
  const p=r.p,n=r.route.length,turn=r.route.turns[r.turn]
+ const parts=r.route.data.sections
+ if(parts?.length>1){
+  let i=0
+  while(i+1<parts.length&&p.s>=parts[i+1].start)i++
+  if(i!==sector){
+   sector=i;el.courseTitle.textContent=parts[i].name+'  '+(i+1)+'/'+parts.length
+  }
+ }
  el.rank.textContent=p.s>r.ai.s?'1':'2';el.timer.textContent=clock(r.elapsed)
  el.distance.textContent=((n-Math.min(n,p.s))/1000).toFixed(2)+' KM'
  el.velocity.textContent=Math.round(p.v*3.6);el.gear.textContent=p.gear
