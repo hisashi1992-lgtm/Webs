@@ -1,0 +1,61 @@
+// Build the WebGL scene graph without a graphics driver. This exercises geometry,
+// transforms, batching, culling and resource ownership, not driver or shader timing.
+import {createCanvas,Image} from '@napi-rs/canvas'
+import assert from 'node:assert/strict'
+import {View} from './scene.js'
+import {Race} from './race.js'
+import {setTrack,circuit,LEN} from './track.js'
+const canvas=()=>createCanvas(2,2)
+Object.assign(globalThis,{innerWidth:844,innerHeight:390,devicePixelRatio:2,Image,
+  document:{createElement:canvas,getElementById:canvas,body:{classList:{toggle(){}}}}})
+const view=new View()
+view.initialized=true
+const renderer=view.renderer
+renderer.gpu={setSize(){},renderLists:{dispose(){}}}
+renderer.render=()=>{}
+view.paintSky=()=>{}
+view.effects=()=>{}
+const previous=[]
+for(let index=0;index<8;index++){
+ const i=index%4
+ setTrack(i)
+ const race=new Race(i%2===0,2,[44,63,16,12][i],i%3===0)
+ await view.init(race)
+ assert.equal(view.instances.length,3)
+ assert(view.player.children[0].material.isMeshStandardMaterial)
+ const maps=new Set(),geometry=new Set(),disposed=new Set()
+ view.scene.traverse(o=>{
+  if(o.geometry)geometry.add(o.geometry)
+  if(o.material?.map)maps.add(o.material.map)
+  if(o.material?.envMap)maps.add(o.material.envMap)
+ })
+ for(const o of [...maps,...geometry])o.addEventListener('dispose',()=>disposed.add(o))
+ let count=0
+ for(let j=0;j<LEN;j+=29){
+   for(const c of race.cars){c.s=j-8*c.id;c.v=350}
+   view.draw(race,1/60)
+   let visible=0
+   for(const group of view.instances){
+     assert(group.instanceMatrix.array.every(Number.isFinite))
+     visible+=group.count
+   }
+   assert(visible<=19)
+   count=Math.max(count,visible)
+ }
+ assert(count>=8)
+ let buffers=0,texels=0,pages=0
+ for(const g of geometry){
+   assert(!g.userData.source)
+   for(const a of [...Object.values(g.attributes),g.index])buffers+=a?.array.byteLength||0
+ }
+ for(const map of maps)texels+=map.image.width*map.image.height*4*(map.generateMipmaps?4/3:1)
+ for(const c of view.track.chunks)for(const page of [c.foliage,c.fences])pages+=page.data.byteLength+page.index.byteLength
+ const stats={geometry:geometry.size,textures:maps.size,bytes:buffers,mapEstimate:Math.round(texels),pages}
+ if(i<index)assert.deepEqual(stats,previous[i])
+ previous[i]=stats
+ console.log(circuit.title,JSON.stringify(stats))
+ if(view.released)assert.equal(view.released.set.size,view.released.size)
+ view.released={set:disposed,size:maps.size+geometry.size}
+ await new Promise(resolve=>setImmediate(resolve))
+ global.gc?.()
+}

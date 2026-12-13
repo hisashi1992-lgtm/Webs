@@ -18,6 +18,8 @@ Independent static website previews in a single repository. Each site lives in i
 
 - [Rosso GP](./rosso-gp/), a 20-car race with ten teams, four circuits, 1–30 laps, wet or dry conditions, DRS and pit stops. [Play on GitHub Pages](https://hisashi1992-lgtm.github.io/Webs/rosso-gp/).
 
+- [APEX 20](./apex-20/) brings adaptive rendering, streamed scenery, day and night races and independent tyre strategies to the 20-car field. [Play on GitHub Pages](https://hisashi1992-lgtm.github.io/Webs/apex-20/).
+
 ## Publish
 In repository Settings → Pages, choose Deploy from a branch, select `main` and `/(root)`, then Save. The expected project URL is `https://hisashi1992-lgtm.github.io/Webs/`.
 

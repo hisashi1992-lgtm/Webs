@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict'
+import * as T from 'three/src/Three.js'
+import {RaceClock,MAX_STEPS,STEP,Quality,lod,Traffic} from './engine.js'
+import {setTrack,point,LEN,pitIn,delta,circuit,sectors} from './track.js'
+import {Race} from './race.js'
+import {buildTrack} from './world.js'
+import {formula} from './car.js'
+
+let reference
+for(const rate of [30,60,90,120]){
+ const clock=new RaceClock(),race=new Race()
+ for(let i=0;i<rate*6;i++){
+   const alpha=clock.tick(1/rate,race,{})
+   assert(alpha>=0&&alpha<1)
+ }
+ assert(Math.abs(race.time-6)<1e-9)
+ const scores=race.cars.map(c=>[c.s,c.x,c.v,c.wear,c.damage])
+ if(reference)assert.deepEqual(scores,reference)
+ reference=scores
+}
+let steps=0
+new RaceClock().tick(2,{step(){steps++}},{})
+assert.equal(steps,MAX_STEPS)
+const q=new Quality()
+for(let i=0;i<100;i++)q.update(.05)
+assert.equal(q.level,0)
+for(let i=0;i<1400;i++)q.update(1/60)
+assert.equal(q.level,3)
+assert.equal(lod(0,17),0)
+assert.equal(lod(1,17),1)
+assert.equal(lod(1,83),1)
+assert.equal(lod(2,83),2)
+const traffic=new Traffic(LEN),grid=[{s:-1},{s:1},{s:200}]
+traffic.rebuild(grid)
+assert.deepEqual(traffic.around(grid[0]),[grid[1]])
+const manual=new Race(false,3,44,true,false)
+for(let i=0;i<100;i++)manual.step(STEP)
+assert.equal(manual.p.v,0)
+for(let i=0;i<100;i++)manual.step(STEP,{throttle:true})
+assert(manual.p.v>35)
+for(let i=0;i<60;i++)manual.step(STEP,{brake:true})
+assert.equal(manual.p.v,0)
+const race=new Race(),bot=race.cars[0]
+Object.assign(bot,{s:pitIn-100,v:102,damage:25,wear:.9})
+for(let i=0;i<2800;i++)race.step(STEP)
+assert.equal(bot.stops,1)
+assert.equal(bot.damage,0)
+assert.equal(bot.tyre,'Hard')
+assert.equal(bot.pit,'')
+assert(bot.wear<.1)
+console.log('Frame pacing, LOD, adaptive quality, wrapped traffic, manual pedals and AI service passed.')
+const m=Object.fromEntries(['plain','alpha','carbon','track','decal','road'].map(k=>[k,new T.MeshBasicMaterial()]))
+m.paint=new T.MeshStandardMaterial()
+const hero=formula(m,0xe00012)
+assert(hero.children[0].geometry.attributes.normal.array.every(Number.isFinite))
+const uv=hero.userData.rotors[0].children[1].geometry.attributes.uv
+const before=uv.getX(0)
+hero.userData.compound('Hard')
+assert.notEqual(uv.getX(0),before)
+hero.userData.compound('Soft')
+assert.equal(uv.getX(0),before)
+for(let i=0;i<4;i++){
+ setTrack(i)
+ const split=new Race()
+ split.cars=[split.p]
+ for(const [idx,sign] of [...sectors,LEN].entries()){
+   Object.assign(split.p,{s:sign-.2,v:200,x:0})
+   split.step(STEP);split.step(STEP)
+   assert.equal(split.sector,(idx+1)%3+1)
+   assert(split.splits[idx]>0)
+ }
+ assert.equal(split.lap,2)
+ const tr=buildTrack(m,0xc40008,false)
+ const slots=new Set(),geometries=new Set()
+ let trees=0
+ tr.world.traverse(o=>{
+  if(o.isInstancedMesh)trees+=o.count
+  if(o.geometry){
+    assert(o.geometry.attributes.position.array.every(Number.isFinite))
+    geometries.add(o.geometry)
+  }
+ })
+ assert(trees>0)
+ for(let s=-155;s<2*LEN;s+=17){
+   tr.show(s,point(s),540,350,q)
+   const used=new Set()
+   for(const c of tr.chunks){
+     const ds=delta(c.s-s)
+     if(ds>=-75&&ds<=460)assert(c.slot,'Missing scenery page at '+s)
+     if(!c.slot)continue
+     assert(!used.has(c.slot))
+     used.add(c.slot);slots.add(c.slot)
+     for(const [key,layer] of [['foliage','opaque'],['fences','alpha']]){
+       const mesh=c.slot[layer].mesh
+       assert(geometries.has(mesh.geometry))
+       assert.equal(mesh.geometry.drawRange.count,c[key].index.length)
+       assert.equal(mesh.visible,ds> -75&&ds<q.near+48&&!!c[key].index.length)
+     }
+   }
+ }
+ assert.equal(slots.size,10)
+ console.log(circuit.title,trees,'tree instances, two laps of streaming at 350 km/h, 10 reusable slots')
+}
