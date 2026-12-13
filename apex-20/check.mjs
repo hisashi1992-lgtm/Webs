@@ -67,11 +67,12 @@ assert(Math.abs(stopped*dt-2.2)<.02)
 assert(!r.box&&!r.pit&&r.stops===1&&r.damage===0&&r.tyre==='Hard'&&r.wear===0)
 console.log('Direction, steering, traction, damage, spin, braking, DRS and pit tests passed.')
 
-assert.equal(teams.length,10)
+assert.equal(teams.length,11)
 for(const driver of drivers){
  const race=new Race(false,30,driver.number)
  assert.equal(race.p.name,driver.name)
  assert.equal(race.p.team,driver.team)
+ assert.equal(race.cars.length,20);assert.equal(new Set(race.cars.map(c=>c.team)).size,11)
  assert.equal(new Set(race.cars.map(c=>c.number)).size,20)
  assert.equal(race.end,30*LEN)
 }
@@ -92,7 +93,7 @@ Object.assign(bot,{s:1722,v:240,x:0,lane:0,vx:0})
 pass.cars.push(bot);pass.position=2;pass.toggleBoost();tick(pass,225)
 assert.equal(pass.pass,1);assert.equal(pass.damage,0);assert.equal(pass.p.v,350)
 assert(Math.abs(pass.p.x)<.35,'DRS should not steer for the player')
-console.log('All 20 driver selections, lane holding and predictive avoidance passed.')
+console.log('All 22 driver selections, lane holding and predictive avoidance passed.')
 
 // Controller for tests only. Supply steering and braking explicitly for each lap.
 function drive(wet,laps){

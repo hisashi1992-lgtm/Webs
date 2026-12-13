@@ -1,6 +1,21 @@
 # APEX 20 performance notes
 
-## Reproducible comparison
+## 2026 team update
+
+The default Ferrari garage image is 62,674 bytes. The other ten team images total 581,832 bytes and load on selection. Engine audio is generated at runtime. The player uses three oscillators for the power unit, with one more per audible rival capped at two. The same graph is reused for the rev preview. An offline mono render at 24 kHz with 60 updates per second measured RMS amplitude 0.1270–0.1286 across all 11 three-second engine sweeps, with the largest absolute peak below 0.68 before the effects and master bus.
+
+A 701 × 324 software run compared the update against commit 27713c6c on the same host, 180 measured frames per case. Each figure is milliseconds per frame. These single runs show scheduling noise. Use them to check workload and budget, without inferring a speed improvement.
+
+| Scenario | Before p50 / p95 | Updated p50 / p95 | Calls in both | Updated triangles |
+| --- | --- | --- | --- | --- |
+| Standing start | 25.69 / 37.35 | 24.33 / 38.49 | 78 | 27,910 |
+| DRS pass | 22.00 / 34.46 | 18.17 / 28.08 | 59 | 22,404 |
+| Wet night | 18.15 / 26.39 | 19.00 / 29.74 | 51 | 20,134 |
+| Pit service | 19.37 / 26.33 | 19.01 / 32.35 | 71 | 24,094 |
+
+The WebGL scene graph test at Yas Marina counted 289 geometries, 5.59 MB of buffers, 0.42 MB of packed detail pages and six active maps estimated at 19.75 MB. The software path used 318 geometries, 8.23 MB of buffers, 12.58 MB of maps and 28.70 MB of WASM memory by the pit test. The player skin adds one 1024 × 512 map, about 2.80 MB with mipmaps. All rival wing plates share existing atlas space. No additional draw submissions were needed in the four software measurements.
+
+## Historical comparison before the team update
 
 The table compares Rosso GP at c41364c0 with APEX 20. The same Node 24.24.0 harness ran each version three times in alternating order. Each case warmed up for eight frames and recorded 180 frames at 701 × 324 pixels in the software rasterizer. Each frame also included three 90 Hz physics steps. Times are the median across the three runs of each run's median and 95th percentile in milliseconds. Calls and triangles are median software submissions.
 
@@ -18,7 +33,7 @@ node --expose-gc bench.mjs ../rosso-gp
 RELOADS=1 node --expose-gc bench.mjs
 ```
 
-## Memory and reuse
+## Historical memory and reuse
 
 All figures use decimal MB.
 
@@ -38,7 +53,7 @@ Two passes through all four circuits returned identical per-track geometry, text
 
 ## Browser measurements
 
-Enable Performance stats from Pause or load [the instrumented game](https://hisashi1992-lgtm.github.io/Webs/apex-20/?profile=1). The overlay samples recent frame intervals and shows draw submissions, triangle count, heap where available, and actual browser resource timing. For a cold measurement use a fresh browser cache, keep the default Ferrari selected, and start a race. Measure again after all resources finish. Transfer includes the browser's estimate for response headers. Encoded and decoded byte counts are resource bodies. Other team images are optional and total 434,914 bytes. The software renderer fetches an extra small WASM file.
+Enable Performance stats from Pause or load [the instrumented game](https://hisashi1992-lgtm.github.io/Webs/apex-20/?profile=1). The overlay samples recent frame intervals and shows draw submissions, triangle count, heap where available, and actual browser resource timing. For a cold measurement use a fresh browser cache, keep the default Ferrari selected, and start a race. Measure again after all resources finish. Transfer includes the browser's estimate for response headers. Encoded and decoded byte counts are resource bodies. The software renderer fetches an extra small WASM file.
 
 A first visit to the published 1cf4cdb6 build in Chromium with the default Ferrari, Yas Marina and the fallback rasterizer reported **685,311 bytes transferred** through the race start. The encoded bodies totalled 680,511 bytes and decoded bodies totalled 1,142,358 bytes. The browser included two repeated zero-transfer entries. The decoded total matches the 17 distinct runtime files plus two extra 150-byte logo reads. This measurement predates the small grid DRS distance correction. A short grid sample showed p50 33.3 ms and p95 83.3 ms in the hosted software browser. Frame pacing here was uneven.
 

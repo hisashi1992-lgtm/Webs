@@ -554,3 +554,21 @@ input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{appearance:non
 @media(orientation:portrait){
  #profile{top:auto;bottom:26%;font-size:min(2.52vw,12px);opacity:.86}
 }
+
+/* The sound check sits in the unused space behind the front wheels. */
+#rev{position:absolute;z-index:3;right:4.55%;bottom:6.5%;height:clamp(35px,7cqw,55px);padding:0 1.04em;display:flex;gap:.68em;align-items:center;pointer-events:auto;background:linear-gradient(114deg,#24283bd9,#111624e6);border:1px solid #cbd7ff3a;border-radius:999px;color:#fff;font:700 clamp(12px,2.48cqw,18px)/1 Barlow,system-ui,sans-serif;box-shadow:inset 0 1px #fff1,0 3px 8px #0002;white-space:nowrap;touch-action:manipulation}
+#rev:hover,#rev[aria-pressed=true]{background:#23293b;border-color:var(--accent)}
+#rev[aria-pressed=true]{box-shadow:0 0 1.4em color-mix(in srgb,var(--accent) 23%,transparent)}
+.waves{display:flex;align-items:center;height:1.2em;gap:.15em}
+.waves i{height:36%;width:.16em;min-width:2px;border-radius:2px;background:var(--accent)}
+.waves i:nth-child(2){height:77%;animation-delay:-.28s}
+.waves i:nth-child(3){height:100%;animation-delay:-.17s}
+.waves i:nth-child(4){height:62%;animation-delay:-.1s}
+.waves i:nth-child(5){height:39%;animation-delay:-.35s}
+@media(prefers-reduced-motion:no-preference){
+ #rev[aria-pressed=true] i{animation-name:sweep;animation-duration:.31s;animation-direction:alternate;animation-iteration-count:infinite}
+ @keyframes sweep{0%{transform:scaleY(.24)}100%{transform:scaleY(1.3)}}
+}
+#list .team-choice>i:not(.flag){width:.84em;flex-shrink:0;background:linear-gradient(180deg,var(--paint) 62%,var(--trim) 62% 84%,#181a21 84%);box-shadow:inset 0 0 0 1px #fff2}
+@media(orientation:landscape) and (max-height:470px){#rev{bottom:4%;height:32px}}
+@media(orientation:portrait) and (max-height:735px){#rev{bottom:3%;height:31px;font-size:11px}}

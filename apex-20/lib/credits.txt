@@ -25,7 +25,13 @@ CC0 1.0 • https://creativecommons.org/publicdomain/zero/1.0/
 Barlow and Orbitron via Fontsource
 SIL Open Font License. See barlow-license.txt and orbitron-license.txt.
 
-Team pairings and racing numbers
-https://www.fia.com/system/files/decision-document/2025_abu_dhabi_grand_prix_-_entry_list.pdf
+Team, chassis, power unit and racing number reference
+FIA, 2026 Monaco Grand Prix media kit, page 30
+https://www.fia.com/sites/default/files/media_kit_2026_gb_03.06_1.pdf#page=30
+
+Livery references
+https://www.autocarindia.com/auto-images/2026-f1-liveries-image-gallery-440079
+https://rtrsports.com/en/blog/f1-liveries/
+The sponsor markings and team colours are stylized illustrations. Names and marks belong to their respective owners. This project has no official endorsement.
 
 The menu car is an original Blender model rendered for each team. The racing scene uses original runtime geometry and Web Audio synthesis.

@@ -2,7 +2,9 @@
 
 [Play the game](https://hisashi1992-lgtm.github.io/Webs/apex-20/) · [Performance measurements](PERFORMANCE.md) · [Original Rosso GP](../rosso-gp/)
 
-Pick a team, then one of its two numbered cars. Race 1–30 laps at Yas Marina, Sepang, Monza or the Red Bull Ring in dry or wet conditions by day or night. Start from P10 in a 20-car field inspired by the 2025 Abu Dhabi entry list.
+Pick one of 11 teams and either of its two drivers. Tap **Rev engine** under the car for a three-second sample of acceleration, an upshift and lift-off. Tap it again to stop. The audio button and volume slider control both the garage and the race.
+
+Race 1–30 laps at Yas Marina, Sepang, Monza or the Red Bull Ring in dry or wet conditions by day or night. Start from P10 in a 20-car field. Both cars from the chosen team start. Two other teams field one car each so all 11 teams appear in every race.
 
 Automatic throttle is on by default. Open Controls in the garage for a manual pedal and the volume slider. Brake before tight bends and steer through them. Releasing the arrows leaves you in your lane on a straight. In corners the car runs wide without steering. The turn and brake cues are advisory. DRS opens in the green map sections, with a 350 km/h speed cap. Choose your own overtaking line. Rivals look for a clear lane or slow down when another car is in their path.
 
@@ -24,7 +26,9 @@ Arcade DRS is available in the marked zones in either weather without a gap requ
 
 The player and 19 rivals run a fixed 90 Hz simulation with interpolated rendering. Race results and collision checks use the full field regardless of visibility. Nearby traffic is indexed in wrapping 32 m bins. Rivals look ahead for closing speeds, steer around occupied lanes and can pit for repairs or worn tyres.
 
-Each track uses a smoothed centreline, banking, advisory speed profiles and a separate racing line. The game keeps the road, timing and collision data in memory. It packs roadside details into 96 m sections and reuses ten mesh pairs, including a three-second forward buffer with extra distance for sight lines. The whole field uses one chassis design. Nearby cars show individual race numbers. Three instanced rival batches share geometry in WebGL 2, while the player has moving suspension, wheels, steering, a DRS flap and a shared reflection map. The two closest rivals supply the positional engine mix.
+Each track uses a smoothed centreline, banking, advisory speed profiles and a separate racing line. The game keeps the road, timing and collision data in memory. It packs roadside details into 96 m sections and reuses ten mesh pairs, including a three-second forward buffer with extra distance for sight lines. The whole field uses one chassis design. Nearby cars show individual race numbers. Three instanced rival batches share geometry in WebGL 2, while the player has moving suspension, wheels, steering, a DRS flap and a shared reflection map. The nearest rivals show a team-specific rear wing and number. All 22 wing plates fit into the existing decal atlas. A single 1024 × 512 procedural map wraps the player’s sidepods, nose, cowl and wing endplates.
+
+The garage and track use the same Web Audio synthesizer. The five engine families have different harmonics. Each of the 11 teams has its own pitch, resonance, intake, turbine, overrun and throttle response. Teammates share the same sound. The two nearest rivals within 80 m supply the positional mix, including a relative-speed pitch shift. No engine recordings are downloaded.
 
 Tracks use compact outlines for the garage map. Only the selected world and car preview are built or loaded. The main 3D renderer loads on Start race. All runtime files ship locally, with a software rasterizer for browsers without WebGL 2.
 
@@ -41,4 +45,11 @@ npm run profile
 
 The build emits ES modules into dist. Commit the updated output after changing the JavaScript sources. The renderer fallback can be rebuilt with AssemblyScript 0.28.8 using `asc software.ts -o lib/raster.wasm --runtime stub --noAssert -O3`.
 
-Driver identities appear as text and car markings. The lineup uses the 2025 Abu Dhabi round as a preset. The scenery, elevations, zones, vehicle physics and pit layout are arcade approximations. This independent game has no official affiliation. See [credits](lib/credits.txt).
+The optional garage rendering tools use the same panel art as the in-game car. With Blender 4.3 and the development dependencies installed, render to a temporary directory and review the WebP files before copying them into assets. The indices follow grid.js.
+
+```sh
+node tools/panels.mjs /tmp/apex-panels
+blender -b -P tools/garage.py -- /tmp/apex-panels 0 1 2 3 4 5 6 7 8 9 10
+```
+
+Driver identities appear as text and car markings. Team, driver and power unit presets follow the 2026 Monaco entry list. The hand-drawn liveries and synthesized sounds are artistic interpretations. The scenery, elevations, zones, vehicle physics and pit layout are arcade approximations. This independent game has no official affiliation. See [credits](lib/credits.txt).

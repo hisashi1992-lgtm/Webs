@@ -37,7 +37,8 @@ function car(){
  $('selectedDriver').style.fontSize=(d.first.length+d.last.length>14?'.83em':'')
  $('teamName').textContent=t.id===0?'Scuderia Ferrari':t.title
  $('chassis').textContent=t.model
- const img=$('hero'),url='./assets/'+(t.id?t.key+'.webp':'grid.webp?v=2')
+ $('rev').title=t.engine+' V6 · '+t.model
+ const img=$('hero'),url='./assets/'+t.key+'.webp?v=26'
  img.alt=t.title+' '+t.model
  if(img.dataset.car===t.key&&(!img.complete||img.naturalWidth))return
  img.dataset.car=t.key
@@ -80,7 +81,7 @@ export function setup(refresh){
  }
  function choose(type){
   const t=teams[preferences.driver.team]
-  $('which').textContent={team:'Select team',track:'Select circuit',driver:t.title+' drivers'}[type]
+  $('which').textContent={team:'2026 teams',track:'Select circuit',driver:t.title+' drivers'}[type]
   list.replaceChildren()
   const items=type==='team'?teams:type==='driver'?t.drivers:layouts
   const active=type==='team'?t:type==='driver'?preferences.driver:circuit
@@ -89,7 +90,11 @@ export function setup(refresh){
    btn.setAttribute('aria-pressed',selected)
    btn.className=type+'-choice'
    btn.style.setProperty('--light',item.light||(type==='driver'?t.light:'#ff434e'))
-   if(type==='team')btn.innerHTML='<i></i><span>'+item.title+'<small>'+item.model+'</small></span>'
+   if(type==='team'){
+    btn.style.setProperty('--paint','#'+item.color.toString(16).padStart(6,'0'))
+    btn.style.setProperty('--trim','#'+item.trim.toString(16).padStart(6,'0'))
+    btn.innerHTML='<i></i><span>'+item.title+'<small>'+item.model+' · '+item.engine+'</small></span>'
+   }
    if(type==='driver')btn.innerHTML='<em>'+item.number+'</em><span>'+item.first+' '+item.last+'<small>'+item.country+' · '+t.model+'</small></span>'
    if(type==='track'){
     btn.innerHTML='<i class="flag '+item.flag+'"></i><span>'+item.title+'<small>'+item.country+' · '+detail(item)+'</small></span><canvas width="346" height="178"></canvas>'

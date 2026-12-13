@@ -38,6 +38,20 @@ function throttle(value){
  show('throttle',!value);document.body.classList.toggle('manual',!value)
  conditions(rain)
 }
+function stopSample(){audio.endPreview()}
+on('rev',()=>{
+ if(state!=='home')return
+ if(audio.previewEnd){stopSample();return}
+ if(!audio.enabled){notice('Turn sound on to hear the engine');return}
+ if(!audio.level){notice('Raise the volume in Controls');return}
+ const playing=audio.preview(preferences.driver.team,()=>{
+   press('rev',false);label('revText','Rev engine')
+ })
+ if(playing){
+   press('rev',true);label('revText',teams[preferences.driver.team].engine+' V6')
+ }else notice('Audio unavailable in this browser')
+})
+for(const id of ['help','teamPick','driverPick','trackPick','volume'])on(id,stopSample)
 on('day',()=>light(false));on('night',()=>light(true))
 on('auto',()=>throttle(true));on('manual',()=>throttle(false))
 $('gain').oninput=e=>audio.volume(Number(e.target.value)/100)
@@ -163,6 +177,7 @@ function panel(which){
 }
 async function start(){
  if(state==='loading')return
+ stopSample()
  state='loading';$('home').inert=true
  if(audio.enabled)audio.start()
  const {laps,driver}=preferences
@@ -287,7 +302,7 @@ $('view').addEventListener('webglcontextrestored',()=>{
  requestAnimationFrame(()=>{if(!view)return;view.resize();if(state==='pause')view.draw(race,0)})
  notice('Graphics restored')
 })
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stopSample();pause()}})
 addEventListener('resize',()=>{if(loaded&&!lost){view.resize();if(state==='pause'||state==='end')view.draw(race,0)}})
 function events(){
  for(let e of race.events){

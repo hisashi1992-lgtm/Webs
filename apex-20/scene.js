@@ -1,3 +1,5 @@
+import {kits} from './livery.js'
+import {teams} from './grid.js'
 import {lod} from './engine.js'
 import * as T from 'three/src/Three.js'
 import {Renderer} from './render.js'
@@ -16,9 +18,21 @@ function pose(obj,c,loc,spin=0,steer=0,lift=0){
 function buildFleet(materials){
  const paint=materials.plain.clone()
  paint.onBeforeCompile=shader=>{
-  shader.vertexShader=shader.vertexShader.replace('#include <color_vertex>',T.ShaderChunk.color_vertex.replace('vColor.xyz *= instanceColor.xyz;', 'if (vColor.r > vColor.g * 2.0) vColor.xyz = vColor.rrr * instanceColor.xyz;'))
+  const replace=T.ShaderChunk.color_vertex.replace('vColor.xyz *= instanceColor.xyz;',`
+    if(vColor.r > 2.0*vColor.g) vColor.xyz = vColor.rrr * instanceColor.xyz;
+    else if(vColor.g > 2.0*vColor.r && vColor.b > 2.0*vColor.r) vColor.xyz = vColor.ggg * wingPaint;
+    else if(vColor.g > 2.0*vColor.r) vColor.xyz = vColor.ggg * coverPaint;
+    else if(vColor.b > 2.0*vColor.r) vColor.xyz = vColor.bbb * flashPaint;
+  `)
+  shader.vertexShader='attribute vec3 coverPaint;\nattribute vec3 wingPaint;\nattribute vec3 flashPaint;\n'+shader.vertexShader.replace('#include <color_vertex>',replace)
  }
- return [formula(materials,0xff0000,.5).children[0],formula(materials,0xff0000,1).children[0],farCar(0xff0000).mesh(paint)].map(model=>fleet(model,paint,19))
+ const tiers=[formula(materials,0xff0000,.5).children[0],formula(materials,0xff0000,1).children[0],farCar(0xff0000).mesh(paint)]
+ return tiers.map(model=>{
+   const mesh=fleet(model,paint,19)
+   for(const key of ['coverPaint','flashPaint','wingPaint'])
+    mesh.geometry.setAttribute(key,new T.InstancedBufferAttribute(new Float32Array(19*3),3).setUsage(T.DynamicDrawUsage))
+   return mesh
+ })
 }
 export class View{
  constructor(){
@@ -65,14 +79,15 @@ export class View{
    const sh=shadow(m),models=new Map()
    this.field=r.cars.map(c=>{
      const mark=sh.clone()
-     const f={mark,color:new T.Color(c.color),level:2}
+     const f={mark,color:new T.Color(c.color),level:2,cover:new T.Color(kits[c.team][6]),
+              flash:new T.Color(teams[c.team].trim),wing:new T.Color(kits[c.team][7])}
      this.scene.add(mark)
      if(c!==r.p){
        const plate=rearLivery(m,c.number)
        f.mount=new T.Group();f.mount.add(plate);this.scene.add(f.mount)
        plate.position.set(0,.865,2.338);f.plate=plate
        if(!this.accelerated){
-         if(!models.has(c.color))models.set(c.color,[formula(m,c.color,.5),formula(m,c.color,1),farCar(c.color).mesh(m.plain)])
+         if(!models.has(c.color))models.set(c.color,[formula(m,c.color,.5,'Soft',c),formula(m,c.color,1,'Soft',c),farCar(c.color).mesh(m.plain)])
          f.models=models.get(c.color).map(o=>o.clone())
          this.scene.add(...f.models)
        }
@@ -180,7 +195,11 @@ export class View{
     if(this.accelerated){
      const g=this.instances[tier]
      pose(temp,c,a,0,drift);temp.updateMatrix()
-     g.setMatrixAt(g.count,temp.matrix);g.setColorAt(g.count++,f.color)
+     const attrs=g.geometry.attributes,j=g.count++
+     g.setMatrixAt(j,temp.matrix);g.setColorAt(j,f.color)
+     attrs.coverPaint.setXYZ(j,f.cover.r,f.cover.g,f.cover.b)
+     attrs.flashPaint.setXYZ(j,f.flash.r,f.flash.g,f.flash.b)
+     attrs.wingPaint.setXYZ(j,f.wing.r,f.wing.g,f.wing.b)
     }else pose(f.models[tier],c,a,0,drift)
     if(f.mount.visible){
       pose(f.mount,c,a,0,drift)
@@ -191,7 +210,11 @@ export class View{
    }
    if(this.accelerated)for(let g of this.instances){
     g.visible=!!g.count
-    if(g.count){g.instanceMatrix.needsUpdate=true;g.instanceColor.needsUpdate=true}
+    if(g.count){
+     const a=g.geometry.attributes
+     g.instanceMatrix.needsUpdate=g.instanceColor.needsUpdate=true
+     a.coverPaint.needsUpdate=a.flashPaint.needsUpdate=a.wingPaint.needsUpdate=true
+    }
    }
    this.paintSky(yaw,pitch-Math.atan(loc.grade),cam.fov)
    this.renderer.render(this.scene,cam)

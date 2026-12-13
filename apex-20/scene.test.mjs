@@ -19,10 +19,23 @@ const previous=[]
 for(let index=0;index<8;index++){
  const i=index%4
  setTrack(i)
- const race=new Race(i%2===0,2,[44,63,16,12][i],i%3===0)
+ const race=new Race(i%2===0,2,[44,63,1,6,14,77,5,41][index],i%3===0)
  await view.init(race)
  assert.equal(view.instances.length,3)
  assert(view.player.children[0].material.isMeshStandardMaterial)
+ const skin=view.player.children[0].material.map
+ assert.deepEqual([skin.image.width,skin.image.height],[1024,512])
+ const shader={vertexShader:'#include <color_vertex>'}
+ view.instances[0].material.onBeforeCompile(shader)
+ assert(shader.vertexShader.includes('vColor.ggg * wingPaint'))
+ assert(shader.vertexShader.includes('vColor.rrr * instanceColor.xyz'))
+ for(const group of view.instances){
+   for(const key of ['coverPaint','wingPaint','flashPaint']){
+     const attr=group.geometry.attributes[key]
+     assert.equal(attr.count,19)
+     assert(attr.isInstancedBufferAttribute)
+   }
+ }
  const maps=new Set(),geometry=new Set(),disposed=new Set()
  view.scene.traverse(o=>{
   if(o.geometry)geometry.add(o.geometry)

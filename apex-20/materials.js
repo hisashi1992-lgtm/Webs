@@ -1,3 +1,4 @@
+import {drawPanel,playerSheet,wingBox} from './livery.js'
 import {teams,drivers} from './grid.js'
 import {circuit} from './track.js'
 import * as T from 'three/src/Three.js'
@@ -42,9 +43,7 @@ function atlas(driver){
  put(sign(circuit.country.toUpperCase(),'#146693','#ffffff',77),512,0)
  put(sign(circuit.title.toUpperCase(),'#0f5266','#6bffff',76),1024,0)
  put(sign('APEX  20','#da071f','#fff',82),1536,0)
- const wing=sign(name,bg,fg,84,402,128,'Speed')
- put(wing,0,128)
- put(sign(driver.number,'#171921','#fff',79,110,128,'Speed'),402,128)
+ drawPanel(g,team,'wing',0,128,512,128,driver.number)
  put(sign(driver.number,bg,fg,122,256,128,'Speed'),512,128)
  put(sign('DRS','#00e6b8','#052932',94,256,128),768,128)
  for(let i=0;i<4;i++)put(sign(['50','100','150','PIT'][i],'#eeeef6','#171623',94,256),1024+i*256,128)
@@ -114,13 +113,7 @@ function atlas(driver){
  put(sign(driver.number,bg,fg,201,256,252,'Speed'),512,1668)
  put(sign((team.id===0?'SCUDERIA ':'')+name+'   /   '+driver.name,bg,fg,91,1024),1024,1536)
  // Shared race-number and constructor decals for close opponents.
- drivers.forEach((d,i)=>{
-   const t=teams[d.team],color='#'+t.color.toString(16).padStart(6,'0')
-   const text=[2,6,7,9].includes(d.team)?'#10131a':'#ffffff'
-   const x=768+(i%4)*320,y=1794+Math.floor(i/4)*50
-   put(sign(t.title.toUpperCase(),color,text,36,255,48,'Speed'),x,y)
-   put(sign(d.number,'#0c101d','#ffffff',38,65,48,'Speed'),x+255,y)
- })
+ drivers.forEach((d,i)=>drawPanel(g,teams[d.team],'wing',...wingBox(i),d.number))
  put(sign('PIT LANE   /   80','#151927','#fff',94,1024),1024,1664)
  return g.canvas
 }
@@ -160,7 +153,13 @@ export async function materials(driver,gpu=false){
  }
  const surface=canvas(512,512),rain=canvas(512,512)
  surface.drawImage(dry,0,0,512,512);rain.drawImage(d.canvas,0,0,512,512)
- return {plain:mat(),road:mat(surface.canvas),wet:mat(rain.canvas),carbon:mat(c.canvas),track:mat(track),decal,alpha,sky,paint:gpu?paint():null}
+ const skin=canvas(1024,512)
+ playerSheet(skin,teams[driver.team],driver.number)
+ const body=gpu?paint():mat()
+ body.map=new T.CanvasTexture(skin.canvas)
+ body.map.colorSpace=T.SRGBColorSpace
+ body.map.anisotropy=4
+ return {plain:mat(),skin:body,road:mat(surface.canvas),wet:mat(rain.canvas),carbon:mat(c.canvas),track:mat(track),decal,alpha,sky,paint:gpu?body:null}
 }
 export function tile(x,y,w,h){return [(x+2)/2048,1-(y+h-2)/2048,(x+w-2)/2048,1-(y+2)/2048]}
 export const UV={ads:[0,1,2,3].map(i=>tile(512*i,0,512,128)),wing:tile(0,128,512,128),num:tile(512,128,256,128),drs:tile(768,128,256,128),dist:[0,1,2,3].map(i=>tile(1024+256*i,128,256,128)),crowd:tile(0,256,1024,512),glass:tile(1024,256,512,512),hotel:tile(1536,256,512,512),garage:tile(0,768,1024,256),shell:tile(1024,768,1024,256),fence:tile(0,1024,1024,512),shadow:tile(1024,1024,512,512),glow:tile(1536,1024,512,512),wheel:tile(0,1536,512,512),hardWheel:tile(768,1536,256,256),shield:tile(512,1536,256,384),team:tile(1024,1536,1024,128),pit:tile(1024,1664,1024,128)}

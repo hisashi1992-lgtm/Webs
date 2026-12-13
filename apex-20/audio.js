@@ -1,3 +1,4 @@
+import {PowerUnit,engines,revAt} from './engines.js'
 import {delta,WIDTH,clamp} from './track.js'
 import {driveTrain} from './race.js'
 export class Sound{
@@ -10,16 +11,7 @@ export class Sound{
   this.mix=c.createGain();this.mix.gain.value=0
   let comp=c.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=4
   this.mix.connect(comp);comp.connect(c.destination)
-  this.motor=c.createGain();this.motor.gain.value=0
-  this.filter=c.createBiquadFilter();this.filter.frequency.value=2300;this.filter.Q.value=.71
-  this.motor.connect(this.filter);this.filter.connect(this.mix)
-  const waves=(parts)=>{
-   let o=c.createOscillator(),a=Float32Array.from(parts)
-   o.setPeriodicWave(c.createPeriodicWave(new Float32Array(a.length),a));o.connect(this.motor);o.start();return o
-  }
-  this.a=waves([0,.6,.21,1,.28,.18,.6,.15,.19,.34,.21,.13,.19,.093,.13,.16,.07,.022,.052])
-  this.b=waves([0,1,.13,.6,.09,.24,.25,.09,.035,.11])
-  this.c=waves([0,.3,.051,.088,.087,.035,.1])
+  this.engine=new PowerUnit(c,this.mix)
   const buffer=c.createBuffer(1,c.sampleRate*2,c.sampleRate)
   const data=buffer.getChannelData(0)
   for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
@@ -62,16 +54,46 @@ export class Sound{
   this.muted=v
   if(this.ctx)this.mix.gain.setTargetAtTime(!v&&this.enabled?.72*this.level:0,this.ctx.currentTime,.036)
  }
+ preview(team,done){
+  this.endPreview()
+  if(!this.enabled||!this.level)return false
+  this.start()
+  if(!this.ctx)return false
+  const now=this.ctx.currentTime
+  for(const gain of [this.slide,this.hiss,this.wind,this.kerb,this.skid.gain,...this.rivals.map(v=>v.gain.gain)]){
+    gain.cancelScheduledValues(now);gain.setValueAtTime(0,now)
+  }
+  this.previewEnd=done
+  let prior=0
+  const rev=()=>{
+    const seconds=this.ctx.currentTime-now
+    if(seconds>=3.1){this.endPreview();return}
+    const [rpm,load,shift]=revAt(seconds)
+    this.engine.update(team,rpm,load,shift&&prior>.7?1:0)
+    if(load<.1&&prior>.7)this.burst(this.bang,engines[team].overrun*.36,.11)
+    prior=load
+    this.previewTimer=requestAnimationFrame(rev)
+  }
+  rev();this.mute(false)
+  return true
+ }
+ endPreview(){
+  if(!this.previewEnd)return
+  cancelAnimationFrame(this.previewTimer)
+  this.mute(true)
+  const done=this.previewEnd;this.previewEnd=null;done()
+ }
  update(r,grid){
   if(!this.ctx||!this.enabled)return
   const t=this.ctx.currentTime,v=r.p.v,{gear,rpm}=driveTrain(v)
-  let f=grid?99+10*Math.sin(t*13):rpm*16.667+1.7*Math.sin(t*25)
-  let cut=!grid&&gear!==this.lastGear
+  const team=r.p.team,u=engines[team],shift=grid?0:Math.sign(gear-this.lastGear)
+  const load=grid?.56:r.p.braking||r.coasting||r.spin?.04:r.pit?.24:r.drs?1:.9
+  const speed=grid?5.95+.68*Math.sin(t*13):r.pit==='stop'?3.65:r.spin?4.5:r.p.v<1&&load<.1?3.7:rpm
   const apply=(p,v,d=.055)=>p.setTargetAtTime(v,t,d)
-  if(cut){this.burst(this.bang,.25,.09);this.lastGear=gear}
-  apply(this.a.frequency,f,.024);apply(this.b.frequency,f*1.496,.028);apply(this.c.frequency,f*.501,.032)
-  apply(this.filter.frequency,grid?1450:r.p.braking?820:1200+v*6)
-  apply(this.motor.gain,cut?.025:grid?.182:(r.p.braking||r.coasting)?.09:.13+Math.min(v/162,1)*.098,cut?.01:.055)
+  if(shift)this.burst(this.bang,u.overrun*(shift>0?.41:.28),.093)
+  else if(load<.1&&this.lastLoad>.7&&v>145)this.burst(this.bang,u.overrun*.33,.13)
+  this.engine.update(team,speed,load,shift)
+  this.lastGear=gear;this.lastLoad=load
   let first=null,second=null,d1=80,d2=80
   for(const car of r.cars){
    if(car===r.p)continue
@@ -83,8 +105,12 @@ export class Sound{
     const c=i?second:first,d=i?d2:d1,{voice,gain,pan}=this.rivals[i]
     if(!c){apply(gain.gain,0);continue}
     const doppler=clamp((v-c.v)*Math.sign(delta(c.s-r.p.s))/1225,-.14,.14)
-    apply(voice.frequency,driveTrain(c.v).rpm*22.6*(1+doppler),.088)
-    apply(gain.gain,.107/(1+(d/12)**2))
+    if(this.rivals[i].team!==c.team){
+      this.rivals[i].team=c.team
+      voice.setPeriodicWave(this.engine.waveFor(c.team))
+    }
+    apply(voice.frequency,driveTrain(c.v).rpm*(1000/120)*engines[c.team].tune*(1+doppler),.061)
+    apply(gain.gain,.091/(1+(d/12)**2))
     if(pan)apply(pan.pan,clamp((c.x-r.p.x)/5,-1,1))
   }
   const onKerb=!r.pit&&Math.abs(r.p.x)>WIDTH-1.02&&Math.abs(r.place.k)>.003
