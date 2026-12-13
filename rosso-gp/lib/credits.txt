@@ -1,0 +1,25 @@
+Rosso GP • Yas Marina
+Independent racing game. The circuit, pit layout, scenery, car and driving model are artistic approximations.
+
+Three.js r180
+https://threejs.org/
+MIT, see LICENSE
+
+Yas Marina centreline
+https://github.com/bacinger/f1-circuits/blob/master/circuits/ae-2009.geojson
+© 2019–2025 Tomislav Bacinger. MIT, see circuit-license.txt.
+The coordinates were projected into metres, smoothed and resampled.
+DRS placement inspired by the 2025 FIA circuit map
+https://www.fia.com/system/files/decision-document/2025_yas_marina_event_-_circuit_map_-_yas_marina_2025.pdf
+
+Surface and sky textures
+https://polyhaven.com/a/clean_asphalt
+https://polyhaven.com/a/asphalt_track
+https://polyhaven.com/a/evening_road_01_puresky
+https://genpbr.com/materials/carbon-fiber
+CC0 1.0 • https://creativecommons.org/publicdomain/zero/1.0/
+
+Barlow and Orbitron via Fontsource
+SIL Open Font License. See barlow-license.txt and orbitron-license.txt.
+
+The menu illustration is original generated cover art. The racing scene uses original runtime geometry and Web Audio synthesis.

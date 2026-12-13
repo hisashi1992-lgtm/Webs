@@ -1,0 +1,170 @@
+import * as T from './lib/three.module.min.js'
+import {Batch,tint,group,white} from './mesh.js'
+import {UV} from './materials.js'
+const PI=Math.PI, black=0x191720,graphite=0x383643
+// Longitudinal sections [z, bottom, top, radiusX, centerX] with superellipse cross-sections.
+function body(b,rows,c,n,round=.7){
+ let last,lastColor
+ for(let [z,y0,y1,w,x=0,col=c] of rows){
+   const ring=[],colors=[]
+   for(let j=0;j<=n;j++){
+    let a=j/n*PI*2,s=Math.sin(a),t=Math.cos(a)
+    let px=Math.sign(s)*Math.abs(s)**round,py=Math.sign(t)*Math.abs(t)**round
+    ring.push([x+px*w,(y0+y1)*.5+py*(y1-y0)*.5,z])
+    let light=.61+.38*t-.22*s+.41*Math.pow(Math.max(0,t*.78-s*.625),12)+.32*Math.pow(Math.max(0,t*.82+s*.572),24)
+    colors.push(tint(col,light))
+    if(last&&j)b.quad(last[j-1],ring[j-1],ring[j],last[j],[lastColor[j-1],colors[j-1],colors[j],lastColor[j]])
+   }
+   last=ring;lastColor=colors
+ }
+}
+function wheels(b,d,side,z,front,high,trim){
+ const x=side*(front?.924:.902),w=front?.33:.43,r=.382,y=r+.012
+ const n=high?36:10
+ const profile=high?[[-.5,.3],[-.495,.338],[-.456,.368],[-.36,.38],[-.13,.383],[.18,.382],[.38,.38],[.46,.365],[.5,.33],[.5,.22],[.51,0]]:[[-.5,.35],[-.38,.38],[.38,.38],[.5,.34],[.5,0]]
+ for(let i=0;i<=n;i++){
+   let a=i*2*PI/n,A=a-PI*2/n
+   let pos=([u,R],q)=>[x+side*u*w,y+R*Math.cos(q),z+R*Math.sin(q)]
+   const light=q=>.55+.4*Math.cos(q)+.23*Math.sin(q)+.85*Math.pow(Math.max(0,Math.cos(q-.74)),7)
+   if(!i)continue
+   for(let j=1;j<profile.length-(high?0:1);j++){
+    let c0=tint(0x302d35,light(A)*(j===3?1.1:1)),c1=tint(0x302d35,light(a)*(j===3?1.1:1))
+    b.quad(pos(profile[j-1],A),pos(profile[j],A),pos(profile[j],a),pos(profile[j-1],a),[c0,c0,c1,c1])
+   }
+   if(!high){b.tri([x+side*w*.5,y,z],pos([.5,.34],a),pos([.5,.34],A),0x17151d);b.tri([x-side*w*.5,y,z],pos([-.5,.35],a),pos([-.5,.35],A),0x17151d)}
+   if(high){
+     for(let k of [-1,1]){
+      let line=k*(.5-.025)
+      b.quad(pos([line,.359],A),pos([line-k*.025,.37],A),pos([line-k*.025,.37],a),pos([line,.359],a),tint(trim,.59+.39*Math.cos(a)))
+     }
+     b.tri([x-side*w*.49,y,z],pos([-.495,.338],a),pos([-.495,.338],A),black)
+    }
+ }
+ if(high){
+   let X=x+side*w*.515
+   d.quad([X,y-r,z+side*r],[X,y-r,z-side*r],[X,y+r,z-side*r],[X,y+r,z+side*r],white,UV.wheel)
+ }
+}
+export function formula(m,col,level=0,tyre='Soft'){
+ const high=level===0,mid=level<=1
+ let b=new Batch(),d=new Batch(),a=new Batch(),carbon=high?new Batch():b
+ const rubber=[new Batch(),new Batch()],rims=[new Batch(),new Batch()]
+ const deep=tint(col,.62),bright=tint(col,1.14),trim=tyre==='Soft'?0xf52031:0xeeeeee
+ // Floor, longitudinal skid blocks, diffuser tunnels
+ carbon.box(0,.134,.24,1.775,.084,3.83,0x33313d)
+ b.box(0,.187,1.98,1.23,.12,.87,0x0e0e16)
+ for(let k=-3;k<=3;k++)b.box(k*.171,.16,2.29,.019,.205,.38,graphite)
+ body(b,[[-2.88,.15,.16,.08],[-2.78,.142,.249,.135],[-2.5,.21,.32,.158],[-1.88,.302,.493,.194],[-1.19,.249,.595,.237],[-.62,.18,.637,.288],[.14,.13,.66,.36],[.94,.15,.53,.324],[1.86,.2,.35,.178],[2.1,.2,.21,.13]],col,high?16:6)
+ // Coke-bottle rear body, dorsal fin, air inlet
+ body(b,[[.016,.38,.75,.165],[.21,.36,.956,.248],[.47,.32,.91,.285],[.85,.28,.765,.27],[1.4,.2,.57,.2],[1.89,.21,.445,.176],[2.1,.19,.37,.16]],col,high?14:6)
+ b.quad([0,.43,.48],[0,.52,1.64],[0,.63,1.64],[0,.93,.42],bright)
+ b.box(0,.943,.235,.217,.12,.19,col)
+ b.box(0,1.023,.235,.34,.034,.076,black)
+ b.box(0,1.052,.233,.131,.029,.065,0xffed36)
+ if(high){
+   // Centreline number and ceramic trim with the Italian tricolour
+   d.quad([-.16,.716,1.037],[.16,.716,1.037],[.16,.878,.585],[-.16,.878,.585],white,UV.num)
+   for(let i=-1;i<2;i++){
+    let x=i*.028
+    b.quad([x-.014,.71,1.038],[x+.014,.71,1.038],[x+.014,.54,1.55],[x-.014,.54,1.55],[0x20b485,white,0xff2a27][i+1])
+   }
+   b.box(0,.964,.128,.148,.061,.04,black)
+   body(b,[[-.828,.58,.61,.045],[-.566,.57,.668,.24],[-.28,.52,.65,.264],[.17,.57,.65,.21]],black,12)
+   body(b,[[-.594,.71,.75,.043],[-.54,.62,.813,.112],[-.413,.6,.864,.155],[-.348,.615,.875,.167],[-.23,.624,.841,.129],[-.184,.645,.8,.032]],0xe82915,14,1)
+   body(b,[[-.601,.709,.766,.068],[-.53,.705,.794,.141],[-.4,.696,.793,.16],[-.32,.69,.76,.16]],0x34304b,12)
+   b.rod([0,.55,-.938],[0,.728,-.898],.022,black,7)
+   b.rod([0,.695,-.899],[0,.855,-.75],.025,black,7)
+   for(let j=0;j<14;j++){let a=j*PI/14,A=(j+1)*PI/14
+     b.rod([.313*Math.cos(a),.838,-.407-.35*Math.sin(a)],[.313*Math.cos(A),.838,-.407-.35*Math.sin(A)],.026,graphite,7)
+   }
+   d.quad([-.136,.345,-2.434],[.136,.345,-2.434],[.136,.47,-2.02],[-.136,.47,-2.02],white,UV.num)
+ }
+ for(const s of [-1,1]){
+   // Sidepods, undercut cooling inlets, edge vanes
+   body(b,[[-.755,.34,.46,.215,s*.535,deep],[-.62,.286,.574,.291,s*.53],[-.22,.23,.604,.322,s*.543],[.31,.18,.56,.31,s*.534],[.79,.174,.43,.284,s*.505],[1.34,.16,.32,.16,s*.431],[1.73,.153,.189,.095,s*.316]],col,high?12:5)
+   b.box(s*.89,.19,.169,.027,.082,2.4,deep)
+   b.box(s*.534,.42,-.76,.406,.104,.024,black)
+   b.box(s*.45,.53,1.952,.043,.47,.1,black)
+   if(high){
+     b.quad([s*.78,.559,.287],[s*.811,.516,.287],[s*.677,.365,1.136],[s*.601,.416,1.136],0xf8eddb)
+     b.quad([s*.788,.555,.29],[s*.84,.453,.29],[s*.681,.306,1.137],[s*.675,.394,1.137],0xa6000b)
+     b.rod([s*.313,.833,-.409],[s*.257,.758,.152],.025,graphite,6)
+     b.rod([s*.257,.758,.15],[s*.18,.589,.267],.032,black)
+     b.rod([s*.234,.56,-.969],[s*.77,.648,-.924],.014,black)
+     b.box(s*.752,.665,-.932,.169,.075,.105,col)
+     b.box(s*.752,.666,-.875,.145,.049,.006,0x928aac)
+     for(let j=0;j<6;j++)b.rod([s*.39,.599-j*.009,.016+j*.074],[s*.689,.582-j*.013,.106+j*.073],.011,black,4)
+     d.quad([s*.859,.275,-.41*s],[s*.859,.275,.41*s],[s*.856,.482,.41*s],[s*.856,.482,-.41*s],white,UV.wing)
+     d.quad([s*.23,.463,.58+s*.146],[s*.23,.463,.58-s*.146],[s*.21,.727,.58-s*.146],[s*.21,.727,.58+s*.146],white,UV.shield)
+     b.rod([s*.85,.16,-1.27],[s*.97,.35,-1.3],.024,black)
+   }
+   for(let z of [-1.772,1.67]){
+    const i=s===1?0:1
+    wheels(high?rubber[i]:b,high?rims[i]:a,s,z,z<0,high,trim)
+    for(const h of mid?[.227,.45]:[.29]){
+     for(let off of [-.43,.43])b.rod([s*.145,h+.037,z+off],[s*.86,h,z],.024,graphite,high?6:3)
+    }
+    b.rod([s*.144,.55,z],[s*.87,.196,z],.023,graphite,high?6:3)
+   }
+   // Multi-element front wing and sculpted end plates
+   for(let j=0;j<(mid?4:1);j++){
+    let z=-2.872+j*.119,h=.086+j*.04
+    b.quad([s*.092,h,z],[s*1.092,h+.014,z+.137],[s*1.092,h+.057,z+.275],[s*.092,h+.034,z+.135],j===0||j===3?col:graphite)
+   }
+   b.quad([s*1.089,.071,-2.8],[s*1.095,.073,-2.147],[s*1.088,.393,-2.203],[s*1.089,.267,-2.661],col)
+   b.box(s*.171,.553,2.128,.036,.65,.135,0x24232c)
+   // Rear end plates with a cutaway lower edge
+   b.quad([s*.598,.465,2.045],[s*.606,.62,2.472],[s*.603,1.004,2.485],[s*.596,.959,2.036],col)
+   b.box(s*.585,.774,2.457,.034,.192,.024,0xff282c)
+ }
+ b.box(0,.713,2.234,1.205,.065,.425,graphite)
+ b.box(0,.62,2.256,1.139,.049,.284,black)
+ b.box(0,.448,2.24,.178,.172,.32,0x17151d)
+ b.box(0,.438,2.407,.119,.082,.025,0x07080f)
+ b.box(0,.268,2.437,.083,.097,.029,0xef121e)
+ if(high){
+  for(let i=-2;i<=2;i++)b.box(i*.016,.268,2.455,.007,.091,.006,0xff7061)
+  b.box(0,.609,2.16,.048,.645,.084,0x2e2936)
+ }else{
+  b.box(0,.865,2.338,1.168,.218,.177,col)
+  b.box(0,.932,2.436,1.099,.035,.016,0xe8e6ef)
+ }
+ let batches={plain:b}
+ if(high){batches.carbon=carbon;batches.decal=d;batches.alpha=a}
+ const car=group(m,batches)
+ car.userData.rotors=[]
+ if(high){
+   for(let j=0;j<2;j++){
+     const axle=group(m,{plain:rubber[j],alpha:rims[j]})
+     car.add(axle);car.userData.rotors.push(axle)
+   }
+   const light=new Batch()
+   light.box(0,.307,2.475,.085,.147,.014,0xff7646)
+   light.box(0,.307,2.486,.048,.128,.012,0xffd282)
+   const rear=light.mesh(m.plain);car.add(rear);car.userData.rear=rear
+   let flap=new Batch(),ad=new Batch()
+   flap.box(0,.105,-.036,1.165,.212,.075,deep)
+   flap.box(0,.222,-.026,1.178,.022,.109,0x191721)
+   ad.quad([-.58,.004,.005],[.58,.004,.005],[.58,.213,.005],[-.58,.213,.005],white,UV.wing)
+   const wing=group(m,{plain:flap,decal:ad})
+   wing.position.set(0,.768,2.413);car.add(wing);car.userData.wing=wing
+ }
+ return car
+}
+export function shadow(m){
+ const a=new Batch()
+ a.quad([-1.55,.043,3.37],[1.55,.043,3.37],[1.55,.043,-3.37],[-1.55,.043,-3.37],white,UV.shadow)
+ for(let side of [-1,1])for(let z of [-1.77,1.67]){
+  let x=side*.904
+  a.quad([x-.47,.046,z+.61],[x+.47,.046,z+.61],[x+.47,.046,z-.61],[x-.47,.046,z-.61],white,UV.shadow)
+ }
+ let sh=a.mesh(m.alpha);sh.renderOrder=1;return sh
+}
+export function farCar(c){
+ const b=new Batch()
+ b.box(0,.28,0,1.52,.315,3.85,c);b.box(0,.57,.1,.541,.57,2.56,c)
+ b.box(0,.843,2.02,1.3,.293,.23,c)
+ b.box(0,.15,-2.27,2.12,.134,.443,c)
+ for(let s of [-.91,.91])for(let z of [-1.65,1.69])b.box(s,.36,z,.43,.728,.75,0x18151e)
+ return b
+}
