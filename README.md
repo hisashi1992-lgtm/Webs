@@ -16,7 +16,7 @@ Independent static website previews in a single repository. Each site lives in i
 
 - [Touge Rush](./touge-rush/), a downhill racing game with seven cars, six courses, and head-to-head AI races. [Play on GitHub Pages](https://hisashi1992-lgtm.github.io/Webs/touge-rush/).
 
-- [Rosso GP](./rosso-gp/), a three-lap Ferrari race at Yas Marina with 20 cars, dry and wet conditions, DRS and pit stops. [Play on GitHub Pages](https://hisashi1992-lgtm.github.io/Webs/rosso-gp/).
+- [Rosso GP](./rosso-gp/), a 20-car race with ten teams, four circuits, 1–30 laps, wet or dry conditions, DRS and pit stops. [Play on GitHub Pages](https://hisashi1992-lgtm.github.io/Webs/rosso-gp/).
 
 ## Publish
 In repository Settings → Pages, choose Deploy from a branch, select `main` and `/(root)`, then Save. The expected project URL is `https://hisashi1992-lgtm.github.io/Webs/`.

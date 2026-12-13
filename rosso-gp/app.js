@@ -1,5 +1,7 @@
+import {setup,mapXY,preferences} from './setup.js'
+import {teams} from './grid.js'
 import {Race,driveTrain} from './race.js'
-import {point,LEN,wrap,zones,untilDRS,zone,clamp} from './track.js'
+import {point,LEN,wrap,circuit,dry,wet,zones,untilDRS,zone,clamp} from './track.js'
 import {View} from './scene.js'
 import {Sound} from './audio.js'
 const $=id=>document.getElementById(id),on=(name,fn)=>$(name).addEventListener('click',fn)
@@ -17,27 +19,24 @@ function notice(msg){label('notice',msg);show('notice',true);clearTimeout(notice
 function message(msg,style='',duration=1.72){
  label('msg',msg);$('msg').className=style;show('msg',true);msgTime=duration
 }
+const bestKey=()=>'rgp.best.'+circuit.id+'.'+rain
 function bestTime(){
- try{return Number(localStorage.getItem('rgp.best.'+rain))||0}catch{return 0}
+ try{return Number(localStorage.getItem(bestKey()))||0}catch{return 0}
 }
 function conditions(wet){
  rain=wet;document.body.classList.toggle('rain',wet);press('dry',!wet);press('rain',wet)
- let t=bestTime();show('record',!!t);if(t)label('record','BEST  '+timer(t))
-}
-function mapXY(s){
- let {x,z}=point(s)
- return [(z+962)/1718*423+19,217-(x+396)*.235]
+ let t=bestTime();label('record',t?'Best '+timer(t):'Auto throttle')
 }
 function trackMap(c,preview){
- const ctx=c.getContext('2d');ctx.save();ctx.scale(c.width/462,c.height/238)
+ const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);ctx.save();ctx.scale(c.width/462,c.height/238)
  function trace(a,b,color,w){
   ctx.lineWidth=w;ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle=color;ctx.beginPath()
   for(let s=a;s<b;s+=6)ctx.lineTo(...mapXY(s))
   ctx.lineTo(...mapXY(b));ctx.stroke()
  }
  trace(0,LEN,'rgba(6,10,21,.74)',preview?14:20)
- trace(0,LEN,preview?'#fffcfa':'#fefbff',preview?6.3:9)
- for(let [a,b] of zones)trace(a,b,'#4af7c9',preview?7:10)
+ trace(0,LEN,preview?'#fffcfa':'#fefbff',preview?10:9)
+ for(let [a,b] of zones)trace(a,b,'#4af7c9',preview?11:10)
  if(preview){let [x,y]=mapXY(0);dot(ctx,x,y,11,'#ff1a34','#fafbff',3)}
  ctx.restore()
 }
@@ -67,6 +66,42 @@ function tyres(t){
 function toggleCrew(open){
  menu=open;show('menu',open);$('crew').setAttribute('aria-expanded',open)
 }
+const rows=Array.from({length:3},()=>{
+ const row=document.createElement('div')
+ row.innerHTML='<b></b><i></i><span></span><small></small>'
+ $('tower').append(row);return row
+})
+let towerTime=0
+function intervals(r){
+ if(r.time>0&&r.time<towerTime)return
+ towerTime=r.time+.18
+ const order=[...r.cars].sort((a,b)=>a.finish&&b.finish?a.finish-b.finish:b.s-a.s),start=clamp(order.indexOf(r.p)-1,0,17)
+ rows.forEach((el,j)=>{
+   const i=start+j,c=order[i],me=c===r.p
+   const [place,bar,name,gap]=el.children
+   el.classList.toggle('me',me);place.textContent=i+1;name.textContent=c.name
+   bar.style.background=teams[c.team].light
+   const meters=r.p.s-c.s
+   gap.textContent=me?'#'+c.number:Math.abs(meters)>LEN?Math.trunc(meters/LEN)+'L':(meters>0?'+':'')+Math.round(meters)+'m'
+ })
+}
+function brakingCue(r){
+ const p=r.p,profile=r.rain?wet:dry
+ const distance=Math.max(30,p.v*.63)
+ let turn=0,k=.003
+ if(!r.pit&&!r.spin&&p.v>50){
+  for(let s=0;s<distance;s+=8){
+   let bend=point(p.s+s).k
+   if(Math.abs(bend)>k){turn=bend;k=Math.abs(bend)}
+  }
+ }
+ show('turnHint',!!turn)
+ if(!turn)return
+ const slow=p.v>profile[wrap(p.s+20)|0]+2
+ $('turnHint').classList.toggle('danger',slow)
+ $('turnHint').dataset.dir=turn<0?'left':'right'
+ label('turnHint',(turn<0?'LEFT':'RIGHT')+(slow?'   ·   BRAKE':''))
+}
 function updateHUD(){
  const r=race
  label('place',r.position);label('lap',r.lap);label('clock',timer(r.time&&r.p.s>=0?r.stamp:0))
@@ -78,10 +113,10 @@ function updateHUD(){
  $('soft').disabled=$('hard').disabled=r.pit==='stop'
  label('pitName',r.pit?'Pit stop in progress':r.box?'Cancel pit request':'Pit & repair')
  $('pitBtn').disabled=!!r.pit
- const available=zone(r.local)
+ const available=r.p.s>=0&&zone(r.local)
  $('drs').className='pedal '+(r.drs?'active':r.armed?'queued':available?'ready':'')
- label('range',r.drs?'OPEN':r.armed?'ARMED':available?'READY':distance(untilDRS(r.local)))
- gauge();updateMap()
+ label('range',r.drs?'OPEN':r.armed?'ARMED':available?'READY':distance(r.p.s<0?-r.p.s+untilDRS(0):untilDRS(r.local)))
+ intervals(r);brakingCue(r);gauge();updateMap()
 }
 function bindHold(id){
  const btn=$(id)
@@ -104,9 +139,25 @@ function panel(which){
  show('overlay',!!which)
  for(let id of ['paused','instructions','finish'])show(id,id===which)
 }
-function start(){
- if(!loaded)return
- state='grid';race=new Race(rain);lit=0;gridTime=3.15;last=0;carry=0;msgTime=0
+async function start(){
+ if(state==='loading')return
+ state='loading';$('home').inert=true
+ if(audio.enabled)audio.start()
+ const {laps,driver}=preferences
+ race=new Race(rain,laps,driver.number)
+ const key=circuit.id+'-'+driver.number
+ if(key!==loaded){
+   label('startText','Loading…');$('start').disabled=true
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+   try{
+     await view.init(race);loaded=key
+   }catch(error){
+     console.error(error);loaded=false;home();label('startText','Retry');$('start').disabled=false
+     notice('Could not load the circuit. Tap Retry.');return
+   }
+   label('startText','Start race');$('start').disabled=false
+ }
+ state='grid';towerTime=0;lit=0;gridTime=3.15;last=0;carry=0;msgTime=0
  release();toggleCrew(false);tyres('Soft');panel('');show('home',false);show('hud',true);show('pause',true)
  document.body.classList.add('playing')
  show('stage',true);show('startLights',true);show('msg',false)
@@ -116,7 +167,7 @@ function start(){
  view.draw(race,1/60);audio.update(race,true)
 }
 function home(){
- state='home';panel('');release();toggleCrew(false);show('home',true);show('stage',false);show('hud',false);show('pause',false)
+ state='home';$('home').inert=false;panel('');release();toggleCrew(false);show('home',true);show('stage',false);show('hud',false);show('pause',false)
  document.body.classList.remove('playing');audio.mute(true);conditions(rain)
 }
 function pause(){
@@ -129,7 +180,7 @@ function resume(){
 function finish(){
  state='end';release();toggleCrew(false);audio.mute(true)
  const b=bestTime(),best=!b||race.best<b
- if(best)try{localStorage.setItem('rgp.best.'+rain,race.best)}catch{}
+ if(best)try{localStorage.setItem(bestKey(),race.best)}catch{}
  panel('finish');label('result','P'+race.position+' / 20');label('finishText',race.position===1?'Race winner':best?'Personal best lap':'Race complete')
  const results=$('results');results.replaceChildren()
  for(let [name,time] of [['Race time',timer(race.time)],['Best lap',timer(race.best)],['DRS passes',race.pass],['Pit stops',race.stops]]){
@@ -156,7 +207,7 @@ on('full',async()=>{
   const enter=root.requestFullscreen||root.webkitRequestFullscreen
   if(!enter){notice('Full screen is unavailable in this browser');return}
   await enter.call(root)
-  try{await screen.orientation.lock('landscape')}catch{}
+
  }catch{notice('Full screen unavailable here. Open in Chrome or use F11 on desktop.')}
 })
 function syncFull(){
@@ -181,6 +232,7 @@ for(let key of ['L','R','brake'])bindHold(key)
 addEventListener('pointerdown',e=>{if(menu&&!$('crewBar').contains(e.target))toggleCrew(false)})
 const keys={ArrowLeft:'L',KeyA:'L',ArrowRight:'R',KeyD:'R',ArrowDown:'brake',KeyS:'brake',Space:'brake'}
 addEventListener('keydown',e=>{
+ if($('choices').open)return
  if(state==='home'&&e.code==='Enter'&&document.activeElement===document.body){start();return}
  if(e.code==='Escape'||e.code==='KeyP'){
   if(e.repeat)return
@@ -237,17 +289,11 @@ function frame(now){
  }
  requestAnimationFrame(frame)
 }
-async function launch(){
- conditions(false)
- mapBase=document.createElement('canvas');mapBase.width=462;mapBase.height=238
+mapBase=document.createElement('canvas');mapBase.width=462;mapBase.height=238
+setup(()=>{
+ conditions(rain)
  trackMap(mapBase,false);trackMap($('previewMap'),true)
- try{
-  await view.init(race)
-  view.draw(race,1/60)
-  loaded=true;$('start').disabled=false;label('startText','Start race');requestAnimationFrame(frame)
- }catch(error){
-  console.error(error);label('startText','Retry');$('start').disabled=false;$('start').onclick=()=>location.reload()
-  notice('Could not load the circuit. Tap Retry.')
- }
-}
-launch()
+})
+$('start').disabled=false
+requestAnimationFrame(frame)
+

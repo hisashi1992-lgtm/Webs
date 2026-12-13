@@ -1,6 +1,8 @@
+import {teams} from './grid.js'
+import {circuit} from './track.js'
 import * as T from './lib/three.module.min.js'
 export function random(seed){return ()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296}
-const rnd=random(286)
+let rnd,images
 const image=src=>new Promise((res,err)=>{let img=new Image();img.onload=()=>res(img);img.onerror=err;img.src='./assets/'+src})
 function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')}
 function mat(map,alpha=false){
@@ -30,15 +32,20 @@ function sign(label,bg,col,size=91,w=512,h=128,font='Arial'){
  c.fillStyle=col;c.textBaseline='middle';c.textAlign='center';c.font='900 italic '+size+'px '+font;c.fillText(label,w/2,h*.535,w*.89)
  return c.canvas
 }
-function atlas(){
+function atlas(driver){
+ const team=teams[driver.team],name=team.title.toUpperCase()
+ const bg='#'+team.color.toString(16).padStart(6,'0'),fg=[2,6,7,9].includes(driver.team)?'#10121c':'#ffffff'
+ const a=circuit.id==='yas'?'ETIHAD':circuit.id==='sepang'?'SEPANG':circuit.id==='monza'?'ITALIA':'SPIELBERG'
  const g=canvas(2048,2048)
  const put=(c,x,y)=>g.drawImage(c,x,y)
- put(sign('ETIHAD','#181523','#fff4da',87),0,0)
- put(sign('ABU DHABI','#146693','#ffffff',77),512,0)
- put(sign('YAS MARINA','#0f5266','#6bffff',76),1024,0)
+ put(sign(a,'#181523','#fff4da',87),0,0)
+ put(sign(circuit.country.toUpperCase(),'#146693','#ffffff',77),512,0)
+ put(sign(circuit.title.toUpperCase(),'#0f5266','#6bffff',76),1024,0)
  put(sign('ROSSO  GP','#da071f','#fff',82),1536,0)
- put(sign('FERRARI','#bd0011','#fff6e2',97,512,128,'Georgia'),0,128)
- put(sign('16','#d60312','#ffffff',122,256,128),512,128)
+ const wing=sign(name,bg,fg,84,402,128,'Speed')
+ put(wing,0,128)
+ put(sign(driver.number,'#171921','#fff',79,110,128,'Speed'),402,128)
+ put(sign(driver.number,bg,fg,122,256,128,'Speed'),512,128)
  put(sign('DRS','#00e6b8','#052932',94,256,128),768,128)
  for(let i=0;i<4;i++)put(sign(['50','100','150','PIT'][i],'#eeeef6','#171623',94,256),1024+i*256,128)
  // Grandstand crowd and stair aisles.
@@ -67,7 +74,7 @@ function atlas(){
  for(let i=0;i<8;i++){
   let x=i*128;g.fillStyle='#dddddf';g.fillRect(x,768,5,256)
   g.fillStyle='#faebcd';g.fillRect(x+12,788,105,6)
-  g.fillStyle=['#e81823','#1447cb','#11ab9e','#ff7613'][i%4];g.fillRect(x+8,808,116,15)
+  g.fillStyle=[bg,'#1447cb','#11ab9e','#ff7613'][i%4];g.fillRect(x+8,808,116,15)
   g.fillStyle='#080a10';g.fillRect(x+23,911,88,90);g.fillStyle='#857e87';g.fillRect(x+30,920,74,14)
  }
  // Lattice of the marina hotel
@@ -99,17 +106,17 @@ function atlas(){
  g.font='italic 900 40px Arial';g.textAlign='center';g.fillStyle='#fd443a'
  for(let j=0;j<2;j++){g.save();g.rotate(-.36);for(let s of 'P ZERO'){g.fillText(s,0,-173);g.rotate(.15)}g.restore();g.rotate(Math.PI)}
  g.restore()
- g.fillStyle='#ffd82a';g.beginPath();g.moveTo(532,1550);g.lineTo(748,1550);g.lineTo(741,1754);g.quadraticCurveTo(744,1840,640,1910);g.quadraticCurveTo(534,1840,538,1754);g.fill()
- g.fillStyle='#191622';g.font='bold 218px Georgia';g.fillText('♞',530,1788)
- g.font='bold italic 49px Georgia';g.fillText('S F',600,1850)
- for(let i=0;i<3;i++){g.fillStyle=['#168451','#fff','#e72312'][i];g.fillRect(535+70*i,1557,70,18)}
- put(sign('SCUDERIA FERRARI','#af0514','#fff7de',91,1024),1024,1536)
+ put(sign(driver.name,'#202534',team.light,99,256,132,'Speed'),512,1536)
+ put(sign(driver.number,bg,fg,201,256,252,'Speed'),512,1668)
+ put(sign((team.id===0?'SCUDERIA ':'')+name+'   /   '+driver.name,bg,fg,91,1024),1024,1536)
  put(sign('PIT LANE   /   80','#151927','#fff',94,1024),1024,1664)
  return g.canvas
 }
-export async function materials(){
- const [asphalt,carbon,track,sky]=await Promise.all(['clean.webp','carbon.webp','track.webp','sky.webp'].map(image))
- const sheet=atlas(),decal=mat(sheet),alpha=decal.clone();alpha.transparent=true;alpha.depthWrite=false;alpha.alphaTest=.02
+export async function materials(driver){
+ if(!images)images=Promise.all(['clean.webp','carbon.webp','track.webp','sky.webp'].map(image)).catch(error=>{images=null;throw error})
+ const [asphalt,carbon,track,sky]=await images
+ rnd=random(286)
+ const sheet=atlas(driver),decal=mat(sheet),alpha=decal.clone();alpha.transparent=true;alpha.depthWrite=false;alpha.alphaTest=.02
  alpha.map=decal.map
  const c=canvas(512,512);c.drawImage(carbon,0,0,512,512)
  const dry=road(asphalt),d=canvas(1024,1024)
@@ -125,3 +132,4 @@ export async function materials(){
 }
 export function tile(x,y,w,h){return [(x+2)/2048,1-(y+h-2)/2048,(x+w-2)/2048,1-(y+2)/2048]}
 export const UV={ads:[0,1,2,3].map(i=>tile(512*i,0,512,128)),wing:tile(0,128,512,128),num:tile(512,128,256,128),drs:tile(768,128,256,128),dist:[0,1,2,3].map(i=>tile(1024+256*i,128,256,128)),crowd:tile(0,256,1024,512),glass:tile(1024,256,512,512),hotel:tile(1536,256,512,512),garage:tile(0,768,1024,256),shell:tile(1024,768,1024,256),fence:tile(0,1024,1024,512),shadow:tile(1024,1024,512,512),glow:tile(1536,1024,512,512),wheel:tile(0,1536,512,512),shield:tile(512,1536,256,384),team:tile(1024,1536,1024,128),pit:tile(1024,1664,1024,128)}
+

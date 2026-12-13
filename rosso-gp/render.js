@@ -1,5 +1,9 @@
 import * as T from './lib/three.module.min.js'
 import {clamp} from './track.js'
+const toSRGB=Float32Array.from({length:4096},(_,i)=>{
+ const c=i/4095
+ return c<=.0031308?c*12.92:1.055*c**(1/2.4)-.055
+})
 export class Renderer{
  constructor(canvas){
    this.canvas=canvas
@@ -20,9 +24,14 @@ export class Renderer{
      this.cpu=instance.exports;this.heap=this.cpu.base()+128
      this.base=this.alloc(960000*8)
      this.tmp=this.alloc(18000*80+256)
-     this.mat=this.alloc(16*4)
+     this.mat=this.alloc(16*4);this.checkpoint=this.heap
    }
    this.resize()
+ }
+ clearScene(){
+   this.meshes.clear();this.maps.clear();this.drawList.length=0
+   if(this.cpu)this.heap=this.checkpoint
+   this.gpu?.renderLists.dispose()
  }
  alloc(n){
    let a=this.heap;this.heap+=Math.ceil(n/8)*8
@@ -45,7 +54,16 @@ export class Renderer{
  upload(mesh){
    const g=mesh.geometry,m=mesh.material.map
    const id=g.id*10000+mesh.material.id;let saved=this.meshes.get(id)
-   if(saved)return saved
+   if(saved){
+     const color=g.attributes.color
+     if(saved.version!==color.version){
+       const view=new Float32Array(this.cpu.memory.buffer,saved.v,saved.count*8)
+       for(let i=0;i<saved.count;i++)for(let j=0;j<3;j++)
+         view[i*8+3+j]=Math.round(Math.min(1,Math.max(0,toSRGB[color.array[i*3+j]*4095|0]))*255)
+       saved.version=color.version
+     }
+     return saved
+   }
    let tex=null
    if(m){
      tex=this.maps.get(m.id)
@@ -62,8 +80,8 @@ export class Renderer{
    const v=this.alloc(arr.byteLength),i=this.alloc(idx.length*4)
    new Float32Array(this.cpu.memory.buffer,v,arr.length).set(arr)
    new Uint32Array(this.cpu.memory.buffer,i,idx.length).set(idx)
-   saved={v,count,i,n:idx.length,tex,map:m?.id};this.meshes.set(id,saved)
-   return saved
+   saved={v,count,i,n:idx.length,tex,map:m?.id,version:0};this.meshes.set(id,saved)
+   return g.attributes.color.version?this.upload(mesh):saved
  }
  render(scene,camera){
    if(this.gpu){this.gpu.render(scene,camera);this.calls=this.gpu.info.render.calls;this.tris=this.gpu.info.render.triangles;return}
@@ -87,3 +105,5 @@ export class Renderer{
    this.ctx.putImageData(this.image,0,0)
  }
 }
+
+

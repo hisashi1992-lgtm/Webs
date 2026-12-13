@@ -1,10 +1,10 @@
 import * as T from './lib/three.module.min.js'
 import {Renderer} from './render.js'
-import {materials} from './materials.js'
+import {materials,random} from './materials.js'
 import {buildTrack,crew} from './world.js'
 import {fleet} from './mesh.js'
 import {formula,farCar,shadow} from './car.js'
-import {point,delta,mix,clamp} from './track.js'
+import {point,delta,mix,clamp,circuit} from './track.js'
 
 const PI=Math.PI,rad=PI/180
 const screenPos=new T.Vector3(),temp=new T.Object3D()
@@ -29,14 +29,27 @@ export class View{
   let g=this.mist.getContext('2d'),spray=g.createRadialGradient(32,32,0,32,32,31)
   spray.addColorStop(0,'#e8f6ff48');spray.addColorStop(.5,'#dceeff1a');spray.addColorStop(1,'#d5eaff00')
   g.fillStyle=spray;g.fillRect(0,0,64,64)
-  this.loc={};this.ahead={};this.bot={};this.shake=0;this.open=0;this.particles=[]
+  this.loc={};this.ahead={};this.behind={};this.bot={};this.shake=0;this.open=0;this.particles=[]
  }
  async init(r){
-   const [m]=await Promise.all([materials(),this.renderer.init()])
-   this.m=m
-   this.track=buildTrack(m);this.scene.add(this.track.world)
-   this.mechanic=crew(m);this.scene.add(this.mechanic.team)
-   this.players=[formula(m,r.p.color,0),formula(m,r.p.color,0,'Hard')]
+   if(!this.initialized){await this.renderer.init();this.initialized=true}
+   if(this.m){
+    const unique=new Set(Object.values(this.m).filter(m=>m.isMaterial))
+    this.scene.traverse(o=>{
+      if(o.material)unique.add(o.material)
+      if(o.isInstancedMesh)o.dispose()
+      o.geometry?.dispose()
+    })
+    const textures=new Set()
+    for(const mat of unique){if(mat.map)textures.add(mat.map);mat.dispose()}
+    for(const map of textures)map.dispose()
+    this.scene.clear();this.renderer.clearScene();this.skyTexture=null
+    this.track=this.field=this.instances=this.mechanic=this.players=this.m=null
+   }
+   const m=this.m=await materials(r.p)
+   this.track=buildTrack(m,r.p.color);this.scene.add(this.track.world)
+   this.mechanic=crew(m,r.p.color);this.scene.add(this.mechanic.team)
+   this.players=['Soft','Hard'].map(tyre=>formula(m,r.p.color,0,tyre,r.p))
    this.scene.add(...this.players)
    this.accelerated=!!this.renderer.gpu
    if(this.accelerated){
@@ -57,7 +70,7 @@ export class View{
  reset(r){
   this.particles.length=0;this.open=0;this.camX=r.p.x;this.boost=0
   this.far=this.accelerated?(r.rain?335:540):(r.rain?265:376)
-  this.scene.fog=new T.Fog(r.rain?0x9ba1ad:0xe5afa0,.16*this.far,this.far)
+  this.scene.fog=new T.Fog(r.rain?0x9ba1ad:circuit.id==='yas'?0xe5afa0:0xbed3df,.16*this.far,this.far)
   this.camera.far=this.far+24
   this.camera.updateProjectionMatrix()
   if(this.skyTexture==null||this.previousWet!==r.rain)this.skyTexture=skyTexture(this.m.sky,r.rain)
@@ -76,17 +89,26 @@ export class View{
  draw(r,dt){
    const p=r.p,cam=this.camera,loc=point(p.s,p.x,this.loc),ar=cam.aspect,boost=p.v/350
    const pit=r.pit==='stop'
-   this.camX=mix(this.camX,p.x,1-Math.exp(-9*dt))
+   this.camX=mix(this.camX,clamp(p.x,-8.3,r.pit?18:8.3),1-Math.exp(-9*dt))
    this.boost=mix(this.boost,r.drs?1:0,1-Math.exp(-dt*4.7))
-   const dist=7.62+.57*boost+Math.max(0,1.07-ar)*3.9
+   const dist=7.15+.57*boost+Math.max(0,1.07-ar)*3.9
    const dest=point(p.s+clamp(p.v*.022,2.5,8),0,this.ahead)
    const yaw=loc.yaw+Math.atan2(Math.sin(dest.yaw-loc.yaw),Math.cos(dest.yaw-loc.yaw))*.39
    const height=clamp(2.82-(ar-1.4)*.34,2.57,3.1)+.24*boost
    const shake=r.flash*clamp(p.v/160,.24,1)
-   const diff=clamp(this.camX-p.x,-.9,.9)
+   const diff=clamp(this.camX-p.x,-1.5,1.5)
    cam.position.set(loc.x+Math.sin(yaw)*dist-loc.fz*diff,loc.y+height-dist*loc.grade+shake*(Math.random()-.5),loc.z+Math.cos(yaw)*dist+loc.fx*diff)
+   // When the outside wall curves across the camera path, bring the camera
+   // inside the fence and keep the car framed.
+   let adjust=0
+   if(!r.pit&&Math.abs(p.x)>6.5){
+    const back=point(p.s-dist,0,this.behind)
+    const side=(cam.position.z-back.z)*back.fx-(cam.position.x-back.x)*back.fz
+    const move=clamp(side,-9.74,9.74)-side
+    cam.position.x-=back.fz*move;cam.position.z+=back.fx*move;adjust=Math.atan2(move,dist)
+   }
    let pitch=.207+(ar<1?.018:0)
-   cam.rotation.set(-pitch+Math.atan(loc.grade),yaw-.026*r.steer+shake*(Math.random()-.5)*.021,clamp(loc.k*p.v/530,-.011,.011)+r.steer*.009,'YXZ')
+   cam.rotation.set(-pitch+Math.atan(loc.grade),yaw+adjust-.026*r.steer+shake*(Math.random()-.5)*.021,clamp(loc.k*p.v/530,-.011,.011)+r.steer*.009,'YXZ')
    let fov=clamp(54+(1.68-ar)*4,52,63)+3.6*boost+this.boost*2
    if(Math.abs(fov-cam.fov)>.02){cam.fov=fov;cam.updateProjectionMatrix()}
    this.track.show(p.s,loc,this.far)
@@ -96,6 +118,7 @@ export class View{
    let steer=clamp(p.vx/(Math.max(60,p.v)/3.6)*.55,-.15,.15)+r.slip*.047
    if(r.pit)steer=0
    pose(car,p,loc,r.spinYaw,steer,pit?.12*Math.min(1,r.stop*4,(2.2-r.stop)*4):0)
+   car.userData.polish(loc.yaw+r.spinYaw)
    car.rotation.z=clamp(-loc.k*p.v/210,-.035,.035)+r.steer*.026
    this.open=mix(this.open,r.drs?1:0,1-Math.exp(-dt*10))
    car.userData.wing.rotation.x=-1.43*this.open
@@ -123,14 +146,14 @@ export class View{
     g.visible=!!g.count
     if(g.count){g.instanceMatrix.needsUpdate=true;g.instanceColor.needsUpdate=true}
    }
-   this.paintSky(yaw,pitch,cam.fov)
+   this.paintSky(yaw,pitch-Math.atan(loc.grade),cam.fov)
    this.renderer.render(this.scene,cam)
    this.effects(r,dt,car)
  }
  paintSky(yaw,pitch,fov){
    const ctx=this.sky,W=ctx.canvas.width,H=ctx.canvas.height,sky=this.skyTexture
    const focal=H/(2*Math.tan(fov*rad/2)),horizon=H*.5-Math.tan(pitch)*focal
-   const width=focal*5.14,ht=width*.5
+   const width=Math.ceil(focal*5.14),ht=width*.5
    const left=-(.515-(yaw+1.434)/6.2832)*width+W*.5
    const top=horizon-ht*.50
    for(let i=-1;i<=1;i++){
@@ -197,12 +220,30 @@ function skyTexture(img,rain){
  g.filter=rain?'saturate(.17) brightness(.77) contrast(1.17)':'saturate(1.3) contrast(1.1)'
  g.drawImage(img,0,0,c.width,c.height);g.filter='none'
  const grad=g.createLinearGradient(0,405,0,790)
- const colors=rain?['#1e25486b','#263b565e','#8290a8bb','#a3a8bb']:['#1b175496','#62337075','#f755307e','#ffbb83ed']
+ const colors=rain?['#1e25486b','#263b565e','#8290a8bb','#a3a8bb']:circuit.id==='yas'?['#1b175496','#62337075','#f755307e','#ffbb83ed']:['#1b4d83b0','#468fd7a7','#8cb1dca1','#c5dcebe8']
  colors.forEach((a,i)=>grad.addColorStop([0,.47,.84,1][i],a));g.fillStyle=grad;g.fillRect(0,0,c.width,c.height)
  if(!rain){
   const sun=g.createRadialGradient(1612,701,0,1612,701,203)
   sun.addColorStop(0,'#fffbee');sun.addColorStop(.055,'#fffcea');sun.addColorStop(.067,'#ffec98');sun.addColorStop(.22,'#ff9f247e');sun.addColorStop(1,'#fe800000')
   g.fillStyle=sun;g.fillRect(1350,480,530,456)
+ }
+ // A seamless, layered horizon baked once into the sky, independent of mesh LOD.
+ const rand=random(594),yas=circuit.id==='yas',alpine=circuit.id==='spielberg'
+ for(let j=0;j<3;j++){
+  const peak=alpine?117:yas?19:circuit.id==='monza'?36:71
+  const haze=rain?['#727f954d','#62778a68','#515d7280']:yas?['#986e7e44','#82627d70','#68567669']:['#6377a044','#516b8b63','#38547080']
+  g.fillStyle=haze[j];g.beginPath();g.moveTo(0,1024)
+  for(let i=0;i<=768;i++){
+    let t=i*2*Math.PI/768
+    const y=783+j*9-peak*(.47+.19*Math.sin(7*t+j)+.23*Math.cos(13*t-j)+.08*Math.sin(24*t)+.04*Math.cos(83*t)-.07*rand())
+    g.lineTo(i*4,y)
+    if(yas&&i%3===0){
+      const h=rand()**2*40+j*3
+      g.fillRect(i*4,y-h,6+rand()*12,h+5)
+      if(h>28){g.fillRect(i*4+4,y-h-7,1,7);g.fillStyle='#ffddb99a';g.fillRect(i*4+4,y-h-8,1,1);g.fillStyle=haze[j]}
+    }
+  }
+  g.lineTo(3072,1024);g.closePath();g.fill()
  }
  return c
 }

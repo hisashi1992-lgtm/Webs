@@ -1,10 +1,12 @@
+import {teams,drivers} from './grid.js'
+import {layouts} from './layouts.js'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import * as T from './lib/three.module.min.js'
 import {formula,farCar} from './car.js'
 import {buildTrack} from './world.js'
 import {Race,driveTrain} from './race.js'
-import {point,zone,LEN,wrap,pitIn} from './track.js'
+import {point,zone,LEN,wrap,pitIn,circuit,setTrack,zones,clamp,dry as dryLimit,wet as rainLimit} from './track.js'
 import {fleet} from './mesh.js'
 const m=Object.fromEntries(['plain','alpha','carbon','track','decal','road'].map(k=>[k,new T.MeshBasicMaterial()]))
 const tr=buildTrack(m)
@@ -64,28 +66,69 @@ for(let i=0;i<3600&&r.box;i++){
 assert(Math.abs(stopped*dt-2.2)<.02)
 assert(!r.box&&!r.pit&&r.stops===1&&r.damage===0&&r.tyre==='Hard'&&r.wear===0)
 console.log('Direction, steering, traction, damage, spin, braking, DRS and pit tests passed.')
-function run(wet,boost){
- let race=new Race(wet),max=0,zoneCount=0,sparks=0,prevArea=0,steps=0
- assert.equal(race.cars.length,20)
- while(!race.finished&&steps++<50000){
-   let area=zone(race.local)
-   if(area&&!prevArea&&boost){race.toggleBoost();zoneCount++}
-   prevArea=area
-   race.step(dt)
-   if(race.sparks){sparks++;assert(race.p.v>200)}
-   max=Math.max(max,race.p.v)
-   assert(race.p.v>=0&&race.p.v<=350)
-   assert(race.position>=1&&race.position<=20)
-   assert(race.cars.every(c=>Number.isFinite(c.s)&&Number.isFinite(c.x)))
-   assert(driveTrain(race.p.v).gear>=1&&driveTrain(race.p.v).gear<=8)
- }
- assert(race.finished&&race.times.length===3&&race.lap===3)
- if(!wet)assert(sparks>0)
- if(boost)assert.equal(zoneCount,6)
- console.log({wet,boost,max,position:race.position,time:race.time,drsPasses:race.pass,damage:race.damage})
- return {race,max}
+
+assert.equal(teams.length,10)
+for(const driver of drivers){
+ const race=new Race(false,30,driver.number)
+ assert.equal(race.p.name,driver.name)
+ assert.equal(race.p.team,driver.team)
+ assert.equal(new Set(race.cars.map(c=>c.number)).size,20)
+ assert.equal(race.end,30*LEN)
 }
-const unassisted=run(false,false),boosted=run(false,true),rain=run(true,true)
-assert(boosted.max===350&&boosted.race.pass>=1&&boosted.race.time<unassisted.race.time)
-assert(rain.race.time>boosted.race.time)
+const lane=solo(false,1660,190,3)
+tick(lane,120)
+assert(Math.abs(lane.p.x-3)<.1,'release on a straight should preserve the lane')
+const bend=solo(false,220,191)
+tick(bend,136)
+assert(bend.damage>0,'an unattended car should run wide at the first bend')
+const avoid=solo(false,1800,0),bot=new Race().cars[0]
+avoid.time=19
+Object.assign(bot,{s:1730,x:0,v:200})
+avoid.cars.push(bot)
+for(let i=0;i<330;i++)tick(avoid,1,{brake:true})
+assert(bot.s>avoid.p.s&&avoid.damage===0,'AI should pass a stopped car')
+const pass=solo(false,1700,295)
+Object.assign(bot,{s:1722,v:240,x:0,lane:0,vx:0})
+pass.cars.push(bot);pass.position=2;pass.toggleBoost();tick(pass,225)
+assert.equal(pass.pass,1);assert.equal(pass.damage,0);assert.equal(pass.p.v,350)
+assert(Math.abs(pass.p.x)<.35,'DRS should not steer for the player')
+console.log('All 20 driver selections, lane holding and predictive avoidance passed.')
+
+// Controller for tests only. Supply steering and braking explicitly for each lap.
+function drive(wet,laps){
+ const r=new Race(wet,laps,44),p=r.p
+ let top=0,sparks=0,steps=0
+ const limit=wet?rainLimit:dryLimit
+ while(!r.finished&&steps++<laps*20000){
+   if(!r.armed&&zone(p.s)&&p.s>=0)r.toggleBoost()
+   const load=point(p.s+p.v*.05).k*(p.v/3.6)**2*(wet?.283:.216)
+   r.step(dt,{steer:clamp((load-p.x*.63)/10,-1,1),brake:p.v>limit[wrap(p.s+8)|0]*1.02})
+   if(r.sparks){sparks++;assert(p.v>200)}
+   top=Math.max(top,p.v)
+   assert(p.v>=0&&p.v<=350)
+   assert(r.position>=1&&r.position<=20)
+   assert(driveTrain(p.v).gear>=1&&driveTrain(p.v).gear<=8)
+   if(steps%90===0)for(const c of r.cars){
+    assert(Number.isFinite(c.s)&&Number.isFinite(c.x))
+    if(c!==p&&r.time>14)assert(c.v>10,'AI deadlock at '+circuit.title)
+   }
+ }
+ assert(r.finished&&r.times.length===laps&&r.lap===laps)
+ assert(sparks>0&&r.pass>0)
+ console.log(circuit.title,wet?'Wet':'Dry',laps+' lap(s)',top.toFixed(1)+' km/h',r.pass+' DRS passes')
+ return r
+}
+for(let i=0;i<layouts.length;i++){
+ setTrack(i)
+ assert.equal(LEN,layouts[i].length)
+ for(let [start,end] of zones){
+  assert(zone(start));assert(zone(end-.01));assert(!zone(end))
+ }
+ const test=solo(false,pitIn-125,167)
+ test.damage=45;test.requestPit()
+ tick(test,2390)
+ assert(test.stops===1&&test.damage===0&&!test.pit)
+ const dryRun=drive(false,i?1:3),wetRun=drive(true,1)
+ assert(wetRun.time>dryRun.time/dryRun.laps)
+}
 console.log('All checks passed.')

@@ -1,12 +1,15 @@
-Rosso GP • Yas Marina
+Rosso GP • Grand Prix Racing
 Independent racing game. The circuit, pit layout, scenery, car and driving model are artistic approximations.
 
 Three.js r180
 https://threejs.org/
 MIT, see LICENSE
 
-Yas Marina centreline
+Yas Marina, Sepang, Monza and Red Bull Ring centrelines
 https://github.com/bacinger/f1-circuits/blob/master/circuits/ae-2009.geojson
+https://github.com/bacinger/f1-circuits/blob/master/circuits/my-1999.geojson
+https://github.com/bacinger/f1-circuits/blob/master/circuits/it-1922.geojson
+https://github.com/bacinger/f1-circuits/blob/master/circuits/at-1969.geojson
 © 2019–2025 Tomislav Bacinger. MIT, see circuit-license.txt.
 The coordinates were projected into metres, smoothed and resampled.
 DRS placement inspired by the 2025 FIA circuit map
@@ -22,4 +25,7 @@ CC0 1.0 • https://creativecommons.org/publicdomain/zero/1.0/
 Barlow and Orbitron via Fontsource
 SIL Open Font License. See barlow-license.txt and orbitron-license.txt.
 
-The menu illustration is original generated cover art. The racing scene uses original runtime geometry and Web Audio synthesis.
+Team pairings and racing numbers
+https://www.fia.com/system/files/decision-document/2025_abu_dhabi_grand_prix_-_entry_list.pdf
+
+The menu car is an original Blender model rendered for each team. The racing scene uses original runtime geometry and Web Audio synthesis.

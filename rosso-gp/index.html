@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#080b12">
-<title>Rosso GP · Abu Dhabi Grand Prix</title>
+<title>Rosso GP · Grand Prix Racing</title>
 <link rel="icon" href="./assets/logo.svg">
-<link rel="preload" href="./assets/grid.webp" as="image">
+<link rel="preload" href="./assets/grid.webp?v=2" as="image">
 <link rel="preload" href="./assets/barlow-latin-900-italic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=2">
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -32,6 +32,12 @@
   <symbol id="left" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17 2h-6L2 12l9 10h6L8.5 12z"/></symbol>
   <symbol id="wing" viewBox="0 0 24 24"><path d="M2 5v11m20-11v11M3 13h18M4 9l16-6M9 13v5H6m9-5v5h3"/></symbol>
   <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+  <symbol id="helmet" viewBox="0 0 24 24"><path d="M3 17a10 10 0 0 1 9-14 9 9 0 0 1 9 8l1 6q-9 4-16 4Z"/><path d="M20 9H9l2 5h10M5.5 10h.2"/></symbol>
+  <symbol id="teamIcon" viewBox="0 0 24 24"><path d="M3 4h18v6q0 7-9 12-9-5-9-12Z"/><path d="m5 14 10-10m-7 14L21 5"/></symbol>
+  <symbol id="go" viewBox="0 0 24 24"><path d="m6 6 6 6-6 6m7-12 6 6-6 6" stroke-width="3.4"/></symbol>
+  <symbol id="minusIcon" viewBox="0 0 24 24"><path d="M5 12h14" stroke-width="2.6"/></symbol>
+  <symbol id="plusIcon" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" stroke-width="2.6"/></symbol>
+  <symbol id="checkIcon" viewBox="0 0 24 24"><path d="m5 12 4 5 10-11" stroke-width="3"/></symbol>
  </defs>
 </svg>
 <main id="stage" hidden>
@@ -39,23 +45,51 @@
  <div class="shade"></div>
 </main>
 <section id="home" aria-label="Race setup">
- <div id="art"></div><div class="tint"></div>
- <div id="logo"><img src="./assets/logo.svg" alt="">ROSSO<span>GP</span></div>
- <div id="setup">
-  <div class="country"><span class="flag"></span>YAS MARINA CIRCUIT</div>
-  <h1>ABU DHABI<br><span>GRAND PRIX</span></h1>
-  <div class="stats"><span><svg><use href="#road"/></svg>5.281 KM</span><i></i><span><svg><use href="#laps"/></svg>3 LAPS</span><i></i><span><svg><use href="#cars"/></svg>20 CARS</span></div>
-  <div id="settings">
-    <div class="seg" aria-label="Track conditions" role="group">
-     <button id="dry" aria-pressed="true"><svg><use href="#sun"/></svg>Dry</button>
-     <button id="rain" aria-pressed="false"><svg><use href="#wet"/></svg>Wet</button>
+ <header>
+  <div id="logo"><img src="./assets/logo.svg" alt="">ROSSO<span>GP</span></div>
+  <button id="help"><svg><use href="#pad"/></svg><span>Controls</span></button>
+ </header>
+ <div class="setup-grid">
+   <section class="garage" aria-label="Your car">
+    <div class="driver" aria-live="polite">
+     <div id="first"></div>
+     <h1 id="last"></h1>
+     <div class="constructor"><i></i><span id="teamName"></span><span id="chassis"></span></div>
+     <div id="number"></div>
     </div>
-    <button id="start" class="primary" disabled><span id="startText">Loading</span><span class="check"></span></button>
-  </div>
+    <div class="studio"><div class="beam"></div><div class="motor"><img id="hero" src="./assets/grid.webp?v=2" alt=""></div></div>
+    <div class="selectors">
+     <button class="pick" id="teamPick" aria-haspopup="dialog"><svg class="pict"><use href="#teamIcon"/></svg><span><small>Team</small><b id="selectedTeam"></b></span><svg class="arr"><use href="#chevron"/></svg></button>
+     <button class="pick" id="driverPick" aria-haspopup="dialog"><svg class="pict"><use href="#helmet"/></svg><span><small>Driver</small><b id="selectedDriver"></b></span><svg class="arr"><use href="#chevron"/></svg></button>
+    </div>
+   </section>
+   <div class="glass setup">
+    <h2><i></i>Race setup</h2>
+    <button id="trackPick" aria-haspopup="dialog">
+     <span class="destination"><span class="track-country"><i id="flag"></i><b id="country"></b></span><strong id="trackTitle"></strong><span id="details"></span></span>
+     <canvas width="492" height="254" id="previewMap" aria-hidden="true"></canvas>
+     <svg class="arr"><use href="#chevron"/></svg>
+    </button>
+    <div class="setting">
+     <label for="lapsValue"><svg><use href="#laps"/></svg>Laps</label>
+     <div class="stepper"><button id="minus" aria-label="Fewer laps"><svg><use href="#minusIcon"/></svg></button><input type="number" min="1" max="30" step="1" id="lapsValue" value="3" inputmode="numeric"><button id="plus" aria-label="More laps"><svg><use href="#plusIcon"/></svg></button></div>
+    </div>
+    <div class="setting">
+     <span>Weather</span>
+     <div class="seg" role="group" aria-label="Weather">
+      <button id="dry" aria-pressed="true"><svg><use href="#sun"/></svg>Dry</button>
+      <button id="rain" aria-pressed="false"><svg><use href="#wet"/></svg>Wet</button>
+     </div>
+    </div>
+    <button id="start" class="primary" disabled><span id="startText">Start race</span><span class="check"></span><svg><use href="#go"/></svg></button>
+    <div class="summary"><span>20 cars</span><i></i><span id="total"></span><i></i><span id="record">Auto throttle</span></div>
+   </div>
  </div>
- <footer><button id="help"><svg><use href="#pad"/></svg>Controls</button><span id="record" hidden></span></footer>
- <div class="mapPreview"><canvas width="492" height="254" id="previewMap" aria-label="Yas Marina circuit outline"></canvas></div>
 </section>
+<dialog id="choices" class="glass" aria-labelledby="which">
+ <div class="dialog-head"><h2 id="which"></h2><button class="tool" id="closeChoices" aria-label="Close"><svg><use href="#close"/></svg></button></div>
+ <div id="list"></div>
+</dialog>
 <div id="settingsTop">
  <button class="tool" id="pause" aria-label="Pause" hidden><svg><use href="#stop"/></svg></button>
  <button class="tool" id="volume" aria-label="Sound on" aria-pressed="true"><svg><use href="#soundyes"/></svg></button>
@@ -71,13 +105,15 @@
    <button id="pitBtn"><svg><use href="#tools"/></svg><span id="pitName">Pit &amp; repair</span></button>
   </div>
   <div id="call" hidden></div>
+  <div id="tower"></div>
  </div>
  <div id="topStats">
    <div id="pos"><small>POS</small><strong id="place">10</strong><span>/20</span></div>
-   <div><small>LAP</small><strong id="lap">1</strong><span>/3</span></div>
+   <div><small>LAP</small><strong id="lap">1</strong><span id="lapCount">/3</span></div>
    <time id="clock">0:00.000</time>
  </div>
  <div id="mapPanel"><canvas id="map" width="462" height="238" aria-label="Circuit with live car positions"></canvas></div>
+ <div id="turnHint" hidden></div>
  <div id="startLights" hidden><i></i><i></i><i></i><i></i><i></i></div>
  <div id="msg" role="status" hidden></div>
  <div id="steering" class="controls">
@@ -97,11 +133,11 @@
  <section class="panel" id="instructions" hidden>
   <button class="tool x" id="closeHelp" aria-label="Close controls"><svg><use href="#close"/></svg></button>
   <h2>Controls</h2>
-  <p>Auto drive handles the throttle and follows the circuit. Steer to pass and brake to avoid contact.</p>
+  <p>Throttle is automatic. You steer through each turn and brake before tight bends. Release the arrows to hold your line.</p>
   <div class="guide">
    <div><b>Steer</b><span>Hold left or right</span><kbd>A / D</kbd></div>
    <div><b>Brake</b><span>Hold to slow down</span><kbd>Space</kbd></div>
-   <div><b>DRS</b><span>Tap to arm for the next green zone</span><kbd>E</kbd></div>
+   <div><b>DRS</b><span>Arm for a green zone. Steer to pass.</span><kbd>E</kbd></div>
    <div><b>Crew</b><span>Choose tyres and request a pit stop</span><kbd>C</kbd></div>
    <div><b>Pause</b><span>Resume or restart the race</span><kbd>Esc</kbd></div>
   </div>
@@ -113,7 +149,7 @@
    <button class="secondary" id="leave">Main menu</button>
  </section>
  <section class="panel compact" id="finish" hidden>
-   <div class="country"><span class="flag"></span>ABU DHABI</div>
+   <div class="country" id="finishTrack"></div>
    <h2 id="result">P1</h2><p id="finishText"></p>
    <div id="results"></div>
    <button id="again" class="primary">Race again</button>
@@ -121,5 +157,8 @@
  </section>
 </div>
 <div id="notice" role="alert" hidden></div>
-<script type="module" src="./app.js"></script>
+<script type="importmap">
+{"imports":{"./race.js":"./race.js?v=2","./materials.js":"./materials.js?v=2","./render.js":"./render.js?v=2","./scene.js":"./scene.js?v=2","./car.js":"./car.js?v=2","./track.js":"./track.js?v=2","./world.js":"./world.js?v=2"}}
+</script>
+<script type="module" src="./app.js?v=2"></script>
 </body></html>

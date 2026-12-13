@@ -1,5 +1,5 @@
 import {LEN,WIDTH,WALL,wrap,delta,dry,wet,point,clamp,mix,ease,zone,pitIn,pitBox,pitOut} from './track.js'
-const grid=[['VEX',0x1849c7],['NVA',0xff8316],['AUR',0x00d5bd],['RSC',0xdc1019],['SOL',0xe79220],['JET',0x1148ad],['VLT',0x15ac93],['ORI',0xedf2f7],['AZR',0x138afa],['YOU',0xee0616],['STR',0x149380],['ION',0xba6def],['KAI',0x89e629],['SKY',0x147cf1],['RAY',0xff5a99],['BLZ',0xe6eaed],['EVO',0x2050dd],['LYN',0xee9911],['FOX',0xff509f],['ZEN',0x75da28]]
+import {startingGrid} from './grid.js'
 export const gears=[91,133,178,211,249,283,312,351]
 export function driveTrain(v) {
   const i=gears.findIndex(x=>x>v),base=i?gears[i-1]:0
@@ -7,9 +7,9 @@ export function driveTrain(v) {
 }
 const approach=(a,b,v)=>a+clamp(b-a,-v,v)
 export class Race{
- constructor(rain=false,laps=3){
+ constructor(rain=false,laps=3,number=16){
   this.rain=rain;this.laps=laps;this.end=laps*LEN
-  this.cars=grid.map(([name,color],i)=>({name,id:i,color,s:-6-i*8,x:(i%2?1:-1)*2.65,v:0,vx:0,
+  this.cars=startingGrid(number).map((driver,i)=>({...driver,id:i,s:-6-i*8,x:(i%2?1:-1)*2.65,v:0,vx:0,
     pace:1.005-.004*i+Math.sin(i*17)*.015,ax:1+Math.sin(i*74)*.048,lock:0,aim:0,lane:i%2?2.65:-2.65,finish:0,braking:false}))
   this.p=this.cars[9]
   this.time=0;this.lapStart=0;this.times=[];this.position=10;this.best=0;this.finished=false
@@ -44,48 +44,118 @@ export class Race{
    if(this.damage===100&&!this.box)this.requestPit()
  }
  think(){
-  const cars=this.cars,p=this.p
-  for(const c of cars){
+  // Predict closing time before picking a lane. A spinning car occupies extra width.
+  const p=this.p
+  for(const c of this.cars){
     if(c===p)continue
-    c.block=999
     const loc=wrap(c.s),curve=point(c.s+15,0,this.place).k
-    const line=clamp(curve*103,-2.15,2.15)+Math.sin(c.id*1.6+this.time*.29)*.7
-    let lead,space=52,canL=true,canR=true
-    for(const b of cars){
-      if(b===c||(b===p&&(this.pit||this.spin)))continue
-      let gap=delta(b.s-c.s),dx=b.x-c.x
-      if(gap>0&&gap<space&&Math.abs(dx)<2.45){lead=b;space=gap}
-      if(gap>-13&&gap<21){if(dx<0&&dx>-5.5)canL=false;if(dx>=0&&dx<5.5)canR=false}
-    }
-    c.lock=Math.max(0,c.lock-.125)
-    if(lead&&space<29&&(lead.v<c.v+4||space<11)){
-      if(!c.lock&&Math.abs(curve)<.018){
-        const dir=(canL&&c.x> -3.4&&(!canR||c.x>0))?-1:canR&&c.x<3.4?1:0
-        if(dir){c.lane=clamp(lead.x+dir*3.15,-5,5);c.lock=1.5}
+    const line=this.time<4?c.lane:clamp(curve*103,-2.15,2.15)+Math.sin(c.id*1.6+this.time*.29)*.7
+    let lead,space=Infinity,passX=0,room=0
+    for(const b of this.cars){
+      if(b===c||b===p&&this.pit&&p.x>10)continue
+      const gap=delta(b.s-c.s),closing=(c.v-b.v)/3.6
+      if(gap<0||gap>=space||gap>Math.max(b===p?42:26,closing*1.55+12))continue
+      const predict=clamp(gap/Math.max(4,closing),0,1.05)
+      const x=b.x+clamp(b.vx*predict,-2.35,2.35)
+      const clearance=b===p?(this.spin?4.45:3.22):2.66
+      if((Math.abs(b.x-c.x)<clearance||Math.abs(x-c.x)<clearance)&&
+         (closing>-.65||gap<10||b===p&&closing>-3)){
+        lead=b;space=gap;room=clearance;passX=x
       }
-      c.block=lead.v+Math.max(-16,(space-7)*2.2)
-    }else if(c.lock===0&&this.time>5)c.lane=line
-    // Don't close a door occupied by a car alongside.
-    for(const b of cars){
-      if(b===c||(b===p&&(this.pit||this.spin))||Math.abs(delta(c.s-b.s))>7.5)continue
-      let side=c.x>b.x?1:-1
-      if((c.lane-b.x)*side<2.64)c.lane=clamp(b.x+side*2.72,-5.85,5.85)
     }
-    c.aim=Math.min((this.rain?wet:dry)[(loc+4|0)%LEN]*c.pace,(this.rain?282:312)*c.pace,c.block)
+    c.lock=Math.max(0,c.lock-.1)
+    let limit=Infinity
+    if(lead){
+      const closing=(c.v-lead.v)/3.6
+      let best=Infinity,target
+      for(const dir of [-1,1]){
+        const lane=passX+dir*(room+.43)
+        if(Math.abs(lane)>6.5)continue
+        let cost=Math.abs(lane-c.x)*.7+Math.abs(lane-line)*.27+Math.abs(lane-c.lane)*(c.lock?2.2:.12)
+        for(const b of this.cars){
+          if(b===c||b===lead)continue
+          const d=delta(b.s-c.s),future=d+(b.v-c.v)*.27
+          if(Math.min(d,future)>24||Math.max(d,future)<-12)continue
+          const x=b.x+clamp(b.vx*.55,-1.6,1.6)
+          if((x-c.x)*(x-lane)<0||Math.abs(x-lane)<(b===p?3.45:2.53)){
+            if(Math.min(Math.abs(d),Math.abs(future))<10||d*future<=0){cost=Infinity;break}
+            cost+=8
+          }
+        }
+        if(cost<best){best=cost;target=lane}
+      }
+      if(target!==undefined){
+        c.lane=target;c.lock=lead===p?1.65:1.1
+      }
+      // Yield before contact if neither lane is clear or the car cannot move over in time.
+      const lateral=Math.max(0,room-Math.abs(c.x-passX))
+      const seconds=.39+lateral/5.3
+      if(target===undefined||space<7+Math.max(0,closing)*seconds||space<10){
+        limit=Math.max(0,lead.v+clamp((space-8)*(target===undefined?2.1:1.65),-35,110))
+      }
+    }else if(!c.lock)c.lane=line
+    // Leave a corridor for the player closing rapidly from behind. Hold the
+    // chosen side until the pass clears, unless another car is already there.
+    const fromPlayer=delta(c.s-p.s),gain=(p.v-c.v)/3.6
+    if(!this.pit&&!this.spin&&fromPlayer>4.5&&fromPlayer<Math.min(43,10+gain*1.6)&&gain>2){
+      const x=p.x+clamp(p.vx*.5,-1.75,1.75)
+      if(Math.abs(c.x-x)<3.2){
+       let side=Math.abs(c.x-x)<.4?(c.id%2?1:-1):Math.sign(c.x-x)
+       if(Math.abs(x+side*3.35)>6.35)side*=-1
+       const target=clamp(x+side*3.35,-6.4,6.4)
+       let free=true
+       for(const b of this.cars){
+         if(b===p||b===c||Math.abs(delta(b.s-c.s))>14)continue
+         if(Math.abs(b.x-target)<2.7||(b.x-c.x)*(b.x-target)<0){free=false;break}
+       }
+       if(free){c.lane=target;c.lock=1.22}
+      }
+    }
+    let lo=-6.6,hi=6.6
+    for(const b of this.cars){
+      if(b===c||b===p&&this.pit&&p.x>10)continue
+      const d=delta(b.s-c.s)
+      if(Math.abs(d)>(b===p?13:8.5))continue
+      const room=b===p?(this.spin?4.5:3.1):2.55
+      const x=b.x+clamp(b.vx*.32,-1.45,1.45)
+      if(b.x<c.x)lo=Math.max(lo,x+room)
+      else hi=Math.min(hi,x-room)
+    }
+    if(lo<=hi)c.lane=clamp(c.lane,lo,hi)
+    else{c.lane=clamp((lo+hi)/2,-6.6,6.6)}
+    // Resolve overlapping avoidance requests without creating a circular queue.
+    c.aim=Math.min((this.rain?wet:dry)[(loc+4|0)%LEN]*c.pace,(this.rain?282:312)*c.pace,Math.max(lead===p?0:57,limit))
   }
  }
  bots(dt){
   this.aiThink-=dt
-  if(this.aiThink<=0){this.aiThink+=.125;this.think()}
+  if(this.aiThink<=0){this.aiThink+=.1;this.think()}
   for(let c of this.cars){
    if(c===this.p)continue
    let target=this.time<(c.id%4)*.044?0:c.aim
    const a=(c.v<110?35:c.v<205?27:c.v<270?19:9)*c.ax*(this.rain?.82:1)
    c.braking=c.v>target+1
    c.v=approach(c.v,target,dt*(c.v>target?(this.rain?65:88):a))
-   c.vx=approach(c.vx,clamp((c.lane-c.x)*2.65,-4.6,4.6),dt*13)
+   c.vx=approach(c.vx,clamp((c.lane-c.x)*3.12,-5.8,5.8),dt*18)
    c.x+=c.vx*dt;c.s+=c.v*dt/3.6
    if(!c.finish&&c.s>=this.end)c.finish=this.time
+  }
+  // Resolve the residual overlap between two opponents on the fixed step.
+  for(let i=0;i<this.cars.length;i++)for(let j=i+1;j<this.cars.length;j++){
+    const a=this.cars[i],b=this.cars[j]
+    if(a===this.p||b===this.p)continue
+    const dx=b.x-a.x
+    if(Math.abs(dx)>=2.18)continue
+    const ds=delta(b.s-a.s)
+    if(Math.abs(ds)>=5.12)continue
+    if(Math.abs(ds)>4.55&&Math.abs(dx)<1.76){
+      const back=ds>0?a:b,front=ds>0?b:a
+      back.v=Math.min(back.v,front.v)
+      if(!back.finish)back.s-=Math.min(5.12-Math.abs(ds),back.v*dt/3.6)
+    }else{
+      const shift=(2.18-Math.abs(dx))*.51*(dx<0?-1:1)
+      b.x=clamp(b.x+shift,-7,7);a.x=clamp(a.x-shift,-7,7)
+    }
   }
  }
  service(dt){
@@ -111,13 +181,13 @@ export class Race{
  driver(dt,input){
   const p=this.p,loc=this.local,m=this.rain,here=point(loc,0,this.place),v=p.v
   const steer=input.steer||0,brake=input.brake
-  this.area=zone(loc)
+  this.area=p.s<0?0:zone(loc)
   if((this.drs&&!this.area)||brake){this.armed=false;this.drs=false}
   if(this.armed&&this.area&&!this.drs&&!this.spin){this.drs=true;this.events.push('drs')}
   this.wear=Math.min(1,this.wear+v/3.6*dt/(LEN*(this.tyre==='Hard'?6.5:3.45))*(1+.2*Math.abs(steer)))
   const grip=(this.tyre==='Soft'?1.018:.982)*(1-.18*Math.max(0,this.wear-.61)/.39)
-  const profile=(m?wet:dry)[(loc+3|0)%LEN]
-  let limit=Math.min(profile*grip,this.drs?350:m?296:315)*(1-this.damage*.0035)
+  // Auto throttle only. Speed envelopes belong to the AI and the braking cue.
+  let limit=(this.drs?350:m?296:315)*(1-this.damage*.0035)
   if(this.damage>=100)limit=Math.min(120,limit)
   const pending=this.box&&this.toPit<155
   if(pending)limit=Math.min(limit,Math.sqrt(80*80+Math.max(0,this.toPit-3)*2*21*12.96))
@@ -131,36 +201,20 @@ export class Race{
     p.s+=p.v*dt/6;this.sparks=false;return
   }
   this.steer=mix(this.steer,steer,1-Math.exp(-dt*(m?6.8:11)))
+  // Lateral inertia in the local road frame. No target lane or lateral
+  // position feedback. On a bend the driver has to counter the outward load.
   const lat=here.k*(v/3.6)**2
-  let force=-clamp(lat/32,-1.7,1.7)*(m?3.15:1.5)
-  let restoring=clamp(-p.x*.39,-2.1,2.1)
-  let desired=(this.steer*(9.6+v*.007)+force+restoring*(1-Math.abs(this.steer)))*clamp(v/54,0,1)
-  // Aim for a clear parallel lane while the rear wing is open. Manual inputs always take priority.
-  if(this.drs&&!steer){
-    if(!this.passTarget||delta(this.passTarget.s-p.s)<-8||delta(this.passTarget.s-p.s)>57){
-     this.passTarget=null
-     let best=50
-     for(let c of this.cars){
-       let d=delta(c.s-p.s)
-       if(c!==p&&d>0&&d<best&&Math.abs(c.x-p.x)<2.6){this.passTarget=c;best=d}
-     }
-     if(this.passTarget){
-       let target=this.passTarget,side=p.x<target.x?-1:1
-       if(Math.abs(target.x)>3.2)side=-Math.sign(target.x)
-       for(let c of this.cars)if(c!==target&&c!==p&&Math.abs(delta(c.s-target.s))<15&&Math.abs(c.x-target.x-side*3.3)<2.6)side=-side
-       this.passSide=side
-     }
-    }
-    if(this.passTarget)desired=clamp((clamp(this.passTarget.x+this.passSide*3.45,-6.35,6.35)-p.x)*2.7,-7,7)
-  }else this.passTarget=null
+  const force=-clamp(lat*(m?.283:.216),-18,18)
+  const authority=(m?9.5:10.6)*grip*clamp(v/58,0,1)
+  let desired=this.steer*authority+force
   if(pending)desired=clamp((4-p.x)*2,-7,7)
   if(this.wall&&Math.abs(p.x)>8.35&&Math.sign(desired)===Math.sign(p.x))desired=0
-  p.vx=mix(p.vx,desired,1-Math.exp(-dt*(m?3.55:8)*grip))
+  p.vx=mix(p.vx,desired,1-Math.exp(-dt*(m?3.95:8.7)*grip))
   p.x+=p.vx*dt
   p.s+=p.v*dt/3.6*clamp(1+here.k*p.x*.44,.90,1.1)
   this.slip=clamp((desired-p.vx)/12+force*.085,-1,1)
   this.sparks=p.v>200&&(Math.abs(lat)>6.5||Math.abs(this.steer)>.55)
-  if(Math.abs(p.x)>WIDTH+.25)p.v=Math.max(0,p.v-dt*54)
+  if(Math.abs(p.x)>WIDTH+.25&&p.v>35)p.v=Math.max(35,p.v-dt*78)
   if(Math.abs(p.x)>=WALL){
     let side=Math.sign(p.x);p.x=side*(WALL-.1)
     if(!this.wall)this.impact(side,(Math.abs(here.k)>.0032&&p.v>(m?59:68)&&Math.abs(p.vx)>3.3)||(Math.abs(p.vx)>8.6&&p.v>228))
@@ -193,6 +247,7 @@ export class Race{
      this.pit='entry';this.p.v=Math.min(80,this.p.v);this.pitX=this.p.x;this.spin=this.spinYaw=0;this.wall=false;this.events.push('entry')
    }
    if(this.pit)this.service(dt);else this.driver(dt,input)
+   if(this.p.v<=200)this.sparks=false
    if(prev<0&&this.p.s>=0)this.lapStart=this.time
    else if(Math.floor(prev/LEN)<Math.floor(this.p.s/LEN)&&this.p.s>0){
      this.times.push(this.stamp);this.best=Math.min(...this.times);this.lapStart=this.time;this.events.push('lap')
@@ -204,3 +259,6 @@ export class Race{
    if(this.p.s>=this.end){this.p.finish=this.time;this.finished=true;this.events.push('finish')}
  }
 }
+
+
+
