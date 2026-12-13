@@ -1,5 +1,5 @@
 import {Traffic} from './engine.js'
-import {LEN,WIDTH,WALL,wrap,delta,dry,wet,point,line,sectors,clamp,mix,ease,zone,pitIn,pitBox,pitOut} from './track.js'
+import {LEN,WIDTH,WALL,wrap,delta,dry,wet,point,line,sectors,clamp,mix,ease,zone,untilDRS,pitIn,pitBox,pitOut} from './track.js'
 import {startingGrid} from './grid.js'
 export const gears=[91,133,178,211,249,283,312,351]
 export function driveTrain(v) {
@@ -29,6 +29,8 @@ export class Race{
  get lap(){return clamp(1+Math.floor(this.p.s/LEN),1,this.laps)}
  get stamp(){return Math.max(0,this.time-this.lapStart)}
  get local(){return wrap(this.p.s)}
+ // A zone spanning the finish line only becomes eligible after the grid run.
+ get toDRS(){return this.p.s<0?-this.p.s+untilDRS(0):untilDRS(this.local)}
  get toPit(){return Math.max(0,Math.ceil(this.pitAt-this.p.s))}
  requestPit(){
    if(this.pit)return

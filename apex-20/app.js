@@ -1,7 +1,7 @@
 import {setup,mapXY,preferences} from './setup.js'
 import {teams} from './grid.js'
 import {Race,driveTrain} from './race.js'
-import {point,LEN,wrap,circuit,dry,wet,zones,untilDRS,zone,clamp} from './track.js'
+import {point,LEN,wrap,circuit,dry,wet,zones,zone,clamp} from './track.js'
 import {RaceClock} from './engine.js'
 import {Profile} from './profile.js'
 import {Sound} from './audio.js'
@@ -136,7 +136,7 @@ function updateHUD(){
  $('pitBtn').disabled=!!r.pit
  const available=r.p.s>=0&&zone(r.local)
  $('drs').className='pedal '+(r.drs?'active':r.armed?'queued':available?'ready':'')
- label('range',r.drs?'OPEN':r.armed?'ARMED':available?'READY':distance(r.p.s<0?-r.p.s+untilDRS(0):untilDRS(r.local)))
+ label('range',r.drs?'OPEN':r.armed?'ARMED':available?'READY':distance(r.toDRS))
  intervals(r);brakingCue(r);gauge();updateMap()
 }
 function bindHold(id){
@@ -253,7 +253,7 @@ on('pitBtn',()=>{
 on('drs',()=>{
  if(menu)toggleCrew(false)
  race.toggleBoost();updateHUD()
- if(race.armed&&!race.area&&state==='race')message('DRS armed  ·  '+distance(untilDRS(race.local)),'good',1.3)
+ if(race.armed&&!race.area&&state==='race')message('DRS armed  ·  '+distance(race.toDRS),'good',1.3)
 })
 for(let key of ['L','R','brake','throttle'])bindHold(key)
 addEventListener('pointerdown',e=>{if(menu&&!$('crewBar').contains(e.target))toggleCrew(false)})

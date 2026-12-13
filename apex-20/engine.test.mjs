@@ -61,6 +61,16 @@ hero.userData.compound('Soft')
 assert.equal(uv.getX(0),before)
 for(let i=0;i<4;i++){
  setTrack(i)
+ const launch=new Race()
+ launch.cars=[launch.p]
+ launch.toggleBoost()
+ assert.equal(launch.toDRS,i?78:1663)
+ Object.assign(launch.p,{s:-1,v:145})
+ launch.step(STEP)
+ assert(launch.armed&&!launch.drs&&launch.toDRS>0)
+ for(let j=0;j<5;j++)launch.step(STEP)
+ assert.equal(launch.drs,i!==0)
+ assert.equal(launch.toDRS===0,i!==0)
  const split=new Race()
  split.cars=[split.p]
  for(const [idx,sign] of [...sectors,LEN].entries()){
