@@ -148,6 +148,7 @@ function bindHold(id){
  btn.onpointerup=btn.onpointercancel=btn.onlostpointercapture=e=>change(id,e.pointerId,false)
 }
 function change(id,k,b){
+ if(id==='brake'&&b&&state==='race')race.tapBrake()
  if(b)controls[id].add(k);else controls[id].delete(k)
  $(id).classList.toggle('down',controls[id].size>0)
  input.steer=Number(controls.R.size>0)-Number(controls.L.size>0)

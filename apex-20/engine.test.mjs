@@ -71,6 +71,16 @@ for(let i=0;i<4;i++){
  for(let j=0;j<5;j++)launch.step(STEP)
  assert.equal(launch.drs,i!==0)
  assert.equal(launch.toDRS===0,i!==0)
+ const speed=launch.p.v
+ launch.tapBrake()
+ assert(!launch.armed&&!launch.drs)
+ const tapClock=new RaceClock()
+ tapClock.tick(STEP*.4,launch,{brake:false})
+ assert(launch.brakeTap)
+ tapClock.tick(STEP*.7,launch,{brake:false})
+ assert(launch.p.v<speed&&launch.p.braking&&!launch.brakeTap)
+ tapClock.tick(STEP,launch,{brake:false})
+ assert(!launch.p.braking)
  const split=new Race()
  split.cars=[split.p]
  for(const [idx,sign] of [...sectors,LEN].entries()){

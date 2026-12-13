@@ -23,7 +23,7 @@ export class Race{
   this.spin=0;this.spinYaw=0;this.spinSign=1;this.steer=0;this.slip=0;this.damage=0;this.chassis=0
   this.tyre='Soft';this.next='Soft';this.wear=0;this.armed=false;this.drs=false;this.area=0
   this.box=false;this.pit='';this.pitAt=0;this.stop=0;this.stops=0;this.pitDelta=0
-  this.flash=0;this.wall=false;this.bumps=0;this.sparks=false;this.events=[];this.pass=0
+  this.brakeTap=false;this.flash=0;this.wall=false;this.bumps=0;this.sparks=false;this.events=[];this.pass=0
   this.aiThink=0;this.place={}
  }
  get lap(){return clamp(1+Math.floor(this.p.s/LEN),1,this.laps)}
@@ -38,6 +38,12 @@ export class Race{
    const at=this.p.s+wrap(pitIn-this.p.s)
    if(at>this.end || (at>=this.end-250 && this.p.s>this.end-250))return
    this.box=true;this.pitAt=at;this.events.push('box')
+ }
+ // A touch can start and finish before the next animation frame.
+ tapBrake(){
+   if(this.pit)return
+   this.armed=this.drs=false
+   this.brakeTap=true
  }
  toggleBoost(){
    if(this.pit||this.spin)return
@@ -228,7 +234,7 @@ export class Race{
  }
  driver(dt,input){
   const p=this.p,loc=this.local,m=this.rain,here=point(loc,0,this.place),v=p.v
-  const steer=input.steer||0,brake=input.brake
+  const steer=input.steer||0,brake=input.brake||this.brakeTap
   this.area=p.s<0?0:zone(loc)
   if((this.drs&&!this.area)||brake){this.armed=false;this.drs=false}
   if(this.armed&&this.area&&!this.drs&&!this.spin){this.drs=true;this.events.push('drs')}
@@ -299,6 +305,7 @@ export class Race{
      this.pit='entry';this.p.v=Math.min(80,this.p.v);this.pitX=this.p.x;this.spin=this.spinYaw=0;this.wall=false;this.events.push('entry')
    }
    if(this.pit)this.service(dt);else this.driver(dt,input)
+   this.brakeTap=false
    if(this.p.v<=200)this.sparks=false
    if(prev<0&&this.p.s>=0)this.lapStart=this.time
    else if(Math.floor(prev/LEN)<Math.floor(this.p.s/LEN)&&this.p.s>0){
