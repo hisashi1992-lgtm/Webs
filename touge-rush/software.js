@@ -97,11 +97,19 @@ export function software(canvas){
    else if(o.isMesh){if(o.renderOrder===-100)sky=o;else (o.material.transparent?transparent:opaque).push(o)}
   })
   const e=cam.matrixWorld.elements,yaw=Math.atan2(-e[8],e[10]),pitch=Math.asin(e[9])
-  const src=bitmap(sky.material.map),sx=src.w*(.5+yaw/(2*Math.PI)),sy=src.h*(.5+pitch/1.57),scale=src.w/(2*Math.PI*F)
   zbuf.fill(0)
-  for(let y=0;y<h;y++){
-   const row=Math.max(0,Math.min(src.h-1,Math.floor(sy+(y-halfY)*scale)))*src.w
-   for(let x=0;x<w;x++)pixels[y*w+x]=src.p[row+((sx+(x-halfX)*scale)&(src.w-1))]
+  if(scene.background?.isTexture){
+   const src=bitmap(scene.background)
+   for(let y=0;y<h;y++){
+    const row=Math.floor(y*src.h/h)*src.w
+    for(let x=0;x<w;x++)pixels[y*w+x]=src.p[row+Math.floor(x*src.w/w)]
+   }
+  }else{
+   const src=bitmap(sky.material.map),sx=src.w*(.5+yaw/(2*Math.PI)),sy=src.h*(.5+pitch/1.57),scale=src.w/(2*Math.PI*F)
+   for(let y=0;y<h;y++){
+    const row=Math.max(0,Math.min(src.h-1,Math.floor(sy+(y-halfY)*scale)))*src.w
+    for(let x=0;x<w;x++)pixels[y*w+x]=src.p[row+((sx+(x-halfX)*scale)&(src.w-1))]
+   }
   }
   for(const o of opaque.concat(transparent)){
    mv.multiplyMatrices(cam.matrixWorldInverse,o.matrixWorld)
@@ -125,6 +133,8 @@ export function software(canvas){
    const a=mv.elements,z=-a[14],s=F/z
    if(z<.2||z>far)continue
    const x=halfX+a[12]*s,y=halfY-a[13]*s
+   if(o.material.opacity<=0)continue
+   if(o.material.blending===T.AdditiveBlending&&x>=0&&y>=0&&x<w&&y<h&&zbuf[Math.floor(y)*w+Math.floor(x)]>1/(z-.014))continue
    ctx.globalAlpha=o.material.opacity;ctx.drawImage(o.material.map.image,x-s*o.scale.x/2,y-s*o.scale.y/2,s*o.scale.x,s*o.scale.y)
   }
   ctx.globalAlpha=1

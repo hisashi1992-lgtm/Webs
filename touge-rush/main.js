@@ -39,7 +39,7 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{down.delete(e.code);readInput()})
 addEventListener('blur',()=>{clear();if(state==='ride')pause()})
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clear();if(state==='ride')pause()}})
-addEventListener('resize',()=>{if(world){world.resize();if(r&&state!=='menu')world.draw(r,0)}})
+addEventListener('resize',()=>{if(world&&state!=='studio'){world.resize();if(r&&state!=='menu')world.draw(r,0)}})
 function dialog(title,html){
  el.title.textContent=title;el.content.innerHTML=html;el.dialog.showModal();el.dialog.scrollTop=0
 }
@@ -115,7 +115,7 @@ el.screen.onclick=async()=>{
 document.addEventListener('fullscreenchange',()=>{el.screen.querySelector('use').setAttribute('href',document.fullscreenElement?'#shrink':'#expand')})
 function menu(){
  state='menu';cancelAnimationFrame(raf);audio.silence();clear();el.dialog.close()
- el.hud.hidden=el.hold.hidden=el.world.hidden=true;el.menu.hidden=el.how.hidden=false
+ el.hud.hidden=el.hold.hidden=el.world.hidden=true;el.menu.hidden=el.how.hidden=el.inspect.hidden=false
 }
 function pause(){
  if(state!=='ride')return
@@ -147,7 +147,7 @@ async function start(){
  }catch(e){
   console.error(e);el.loading.hidden=true;menu();dialog('Race unavailable','<p>賽道未能載入，請重新整理再試。</p><button class="primary" id="refresh">RELOAD</button>');$('refresh').onclick=()=>location.reload();return
  }
- el.menu.hidden=el.how.hidden=el.loading.hidden=true;el.hud.hidden=el.world.hidden=el.hold.hidden=false
+ el.menu.hidden=el.how.hidden=el.inspect.hidden=el.loading.hidden=true;el.hud.hidden=el.world.hidden=el.hold.hidden=false
  el.courseTitle.textContent=r.route.data.name;state='ride';accum=0;countdown=3;call='';last=performance.now();lastHint=null;meterValue=-1
  updateHud();if(document.hidden)pause();else raf=requestAnimationFrame(frame)
 }
@@ -189,3 +189,28 @@ function frame(now){
  if(r.done)finish()
  else raf=requestAnimationFrame(frame)
 }
+
+// Optional close-up inspection of the same mesh used on the mountain.
+async function inspectCar(i){
+ if(state!=='menu')return
+ state='loading';el.loading.hidden=false
+ try{
+  const [modelView,raceView]=await Promise.all([import('./showroom.js'),import('./world.js')])
+  if(!world)world=raceView.createWorld(el.world)
+  state='studio';el.menu.hidden=el.tools.hidden=true;el.world.hidden=false
+  modelView.showroom(world.renderer,i,pick=>{
+   if(pick!==null){
+    if(pick===opp)opp=id
+    id=pick;onMenu()
+   }
+   if(location.hash==='#fd')history.replaceState(null,'',location.pathname+location.search)
+   state='menu';el.tools.hidden=el.menu.hidden=false;el.world.hidden=true
+   el.inspect.focus({preventScroll:true})
+  })
+ }catch(err){
+  console.error(err);el.studio.hidden=true;el.tools.hidden=false;menu()
+  dialog('3D garage','<p>暫時未能載入車房，請重新整理再試。</p>')
+ }finally{el.loading.hidden=true}
+}
+el.inspect.onclick=()=>inspectCar(id)
+if(location.hash==='#fd')inspectCar(1)

@@ -51,12 +51,12 @@ export function createWorld(node){
   player.update(p,place,dt,level===2);rival.update(ai,other,dt,level===2);rival.root.visible=ai.s-p.s>-5.1
   const speed=p.v/50
   slide+=(p.x-slide)*(dt===0?1:1-Math.exp(-6.8*dt))
-  const intro=1-clamp(p.s/57,0,1),offset=portrait?Math.max(0,4.98/cam.aspect-5):.34,back=(portrait?7.1:6.45)+intro*offset,high=(portrait?2.52:2.51)+intro*offset*.31
+  const intro=1-clamp(p.s/57,0,1),offset=portrait?Math.max(0,4.98/cam.aspect-5):.34,back=(portrait?7.1:6.45)+intro*offset,high=(portrait?2.29:2.245)+intro*offset*.31
   const a=route.at(p.s-back,slide*(portrait?.95:.84)*(1-intro*(portrait?1:.58)))
   const shimmy=r.collision*(Math.random()-.5)*.8
   cam.position.set(a.x+shimmy,a.y+high+shimmy*.6,a.z)
   const yaw=(place.h+a.h)*.5+(route.at(p.s+9).h-place.h)*.37+p.slip*.084
-  cam.rotation.set(-Math.atan(place.slope)-(portrait?.264:.208),-yaw,0,'YXZ')
+  cam.rotation.set(-Math.atan(place.slope)-(portrait?.228:.158),-yaw,0,'YXZ')
   cam.fov=(portrait?68:56)+speed*4;cam.updateProjectionMatrix()
   city.update(p.s,cam)
   if(r.elapsed-lastPuff>.055||lastPuff>r.elapsed){
@@ -81,5 +81,5 @@ export function createWorld(node){
    }
   }
  }
- return {prepare,resize,draw}
+ return {prepare,resize,draw,renderer}
 }

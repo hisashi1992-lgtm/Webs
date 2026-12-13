@@ -219,3 +219,34 @@ dialog:has(.carPick),dialog:has(.coursePick){width:min(810px,94vw);padding:24px}
  .coursePick b{font-size:19px}
  .coursePick small{margin-top:3px}
 }
+
+/* The same race model in a full-screen inspection view. */
+#inspect{font:italic 800 calc(var(--ic)*.46)/1 Tall,sans-serif;color:var(--lime)}
+#studio,#turntable{position:absolute;inset:0}
+#studio{--key:clamp(42px,6.3vh,64px);--pad:max(3.6vh,env(safe-area-inset-top));--margin:max(4vw,env(safe-area-inset-left))}
+#turntable{cursor:grab}
+#turntable:active{cursor:grabbing}
+#studio header{position:absolute;left:var(--margin);top:var(--pad);pointer-events:none}
+#studio header .eyebrow{height:auto;gap:12px;font-size:clamp(13px,1.6vh,18px);text-shadow:none;color:var(--lime)}
+#modelName{color:white;font-size:clamp(40px,min(8.7vh,10vw),96px);margin:.11em 0 .12em}
+#make{font-size:clamp(15px,2vh,23px);color:#ccd3e1}
+#dismissStudio{position:absolute;top:var(--pad);right:max(4vw,env(safe-area-inset-right));width:var(--ic);height:var(--ic);background:#141a29;border:1px solid #ffffff40;border-radius:50%}
+.studioActions{width:min(92vw,584px);position:absolute;bottom:max(3.5vh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:grid;gap:clamp(8px,1.4vh,15px)}
+#rotateTip{display:flex;gap:9px;justify-content:center;align-items:center;font-size:15px;text-shadow:0 2px 4px #030814;color:#eff4ff}
+#models{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-radius:8px;background:#0d111be6;box-shadow:0 2px 12px #06091333;border:1px solid #cddafa47;padding:3px;gap:2px}
+#models button{font:italic 800 clamp(18px,2.6vh,26px) Tall;height:calc(var(--key)*.88);border-radius:5px;color:#d9deee}
+#models [aria-pressed=true]{color:var(--lime);background:#343b42;box-shadow:inset 0 0 0 1px var(--lime)}
+.studioRow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.studioRow button{min-height:var(--key);font-size:clamp(20px,3vh,30px)}
+#testBrake[aria-pressed=true]{color:#fff;border-color:#ff6c58;background:#ab2036}
+@media(orientation:landscape) and (max-height:610px){
+ #studio{--key:44px;--margin:max(3vw,env(safe-area-inset-left))}
+ #modelName{font-size:34px}#make{font-size:14px}
+ .studioActions{width:min(94vw,950px);grid-template-columns:1.25fr 1fr;gap:12px;align-items:stretch}
+ #rotateTip{position:absolute;right:0;bottom:calc(100% + 13px);font-size:13px}
+ #models button{height:38px}.studioRow button{font-size:18px}
+}
+@media(orientation:portrait) and (max-height:660px){
+ .studioActions{gap:6px;bottom:max(2vh,env(safe-area-inset-bottom))}
+ #rotateTip{display:none}
+}

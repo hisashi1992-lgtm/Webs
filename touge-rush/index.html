@@ -50,7 +50,20 @@
  </div>
  <div id="call"></div><div id="flash"></div>
 </div>
+<section id="studio" aria-label="3D garage" hidden>
+ <div id="turntable"></div>
+ <header><div class="eyebrow"><i class="speed"></i> 3D GARAGE</div>
+ <h2 id="modelName" aria-live="polite"></h2><div id="make"></div></header>
+ <button id="dismissStudio" aria-label="關閉車房"><svg><use href="#close"/></svg></button>
+ <div class="studioActions">
+  <div id="rotateTip"><svg viewBox="0 0 32 22"><path d="M10 4C-3 6-2 15 9 17M22 4C35 6 34 15 21 17L24 13M21 17L26 19M16 1V12"/></svg>Drag to rotate</div>
+  <div id="models" aria-label="Cars"></div>
+  <div class="studioRow"><button class="secondary" id="testBrake">BRAKE LIGHTS</button>
+  <button class="primary" id="useCar">USE CAR</button></div>
+ </div>
+</section>
 <nav id="tools">
+ <button id="inspect" aria-label="3D Garage" title="3D 車房">3D</button>
  <button id="how" aria-label="玩法" title="玩法"><svg><use href="#help"/></svg></button>
  <button id="sound" aria-label="音效" title="音效"><svg><use href="#vol"/></svg></button>
  <button id="screen" aria-label="全螢幕" title="全螢幕"><svg><use href="#expand"/></svg></button>
