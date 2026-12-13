@@ -39,11 +39,28 @@ function car(){
  $('chassis').textContent=t.model
  const img=$('hero'),url='./assets/'+(t.id?t.key+'.webp':'grid.webp?v=2')
  img.alt=t.title+' '+t.model
- if(img.getAttribute('src')!==url){
-  img.classList.remove('arrive');img.style.opacity='0'
-  img.onload=()=>{img.style.opacity='';img.classList.add('arrive')}
-  img.src=url
+ if(img.dataset.car===t.key&&(!img.complete||img.naturalWidth))return
+ img.dataset.car=t.key
+ img.classList.remove('arrive')
+ // The first request can finish before the module runs. Check that result too.
+ let retries=0
+ const retry=()=>{
+  if(img.dataset.car!==t.key)return
+  if(retries>=2){
+   img.style.opacity='1'
+   return
+  }
+  const attempt=++retries
+  setTimeout(()=>{
+   if(img.onerror!==retry||img.naturalWidth)return
+   img.src=url+(url.includes('?')?'&':'?')+'retry='+attempt
+  },attempt*350)
  }
+ img.onerror=retry
+ img.onload=()=>{img.style.opacity='';img.classList.add('arrive')}
+ if(img.getAttribute('src')!==url){
+  img.style.opacity='0';img.src=url
+ }else if(img.complete&&!img.naturalWidth)retry()
 }
 function lapCount(n){
  const value=preferences.laps=clamp(Math.round(Number(n))||1,1,30)
