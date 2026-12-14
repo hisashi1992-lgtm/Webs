@@ -1,11 +1,13 @@
 import * as T from 'three';
+import {Z0,H,TOP} from './ocean.js';
+import {figureRenderer} from './figures.js';
 import {seaShader,scenery,harbour} from './harbour.js';
-import {tiles,atlas} from './art.js';
+import {tiles,atlas,ATLAS_H} from './art.js';
 // A batch is a list of affine transforms of a single unit quad.
 // Each face encodes the centre, right and down spans, atlas tile, tint and opacity.
 export class Batch {
- constructor(){this.faces=[];this.len=0}
- clear(){this.len=0}
+ constructor(gpuPeople=false){this.faces=[];this.len=0;this.gpuPeople=gpuPeople;this.parts=new Map()}
+ clear(){this.len=0;for(const list of this.parts.values())list.n=0}
  q(x,y,z,a,b,c,d,e,f,tex='white',col=0xffffff,alpha=1){
   let p=this.faces[this.len++]??=new Array(14);
   p[0]=x;p[1]=y;p[2]=z;p[3]=a;p[4]=b;p[5]=c;p[6]=d;p[7]=e;p[8]=f;
@@ -22,8 +24,8 @@ export class Batch {
  sprite(x,y,z,w,h,yaw,...rest){this.q(x,y,z,w*Math.cos(yaw),0,w*Math.sin(yaw),0,-h,0,...rest)}
 }
 export function makeCamera(){let c=new T.PerspectiveCamera(64,1,.055,280);c.rotation.order='YXZ';return c}
-export function renderer(el,back){
- const bg=scenery();
+export function renderer(el,back,island){
+ const bg=scenery(island);
  let gl=el.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'high-performance'});
  if(!gl)return {...software(el),ocean:harbour(back.getContext("2d",{alpha:false}),bg)};
  back.hidden=true;
@@ -31,6 +33,7 @@ export function renderer(el,back){
  gpu.setClearColor(0,0);gpu.setPixelRatio(1);
  const scene=new T.Scene(),map=new T.CanvasTexture(atlas.canvas);
  map.flipY=false;map.anisotropy=Math.min(4,gpu.capabilities.getMaxAnisotropy());
+ const drawPeople=figureRenderer(scene,map);
  const sky=new T.CanvasTexture(bg.sky),wave=new T.CanvasTexture(bg.wave);
  for(let tex of [sky,wave]){
   tex.flipY=false;tex.wrapS=T.RepeatWrapping;
@@ -41,30 +44,48 @@ export function renderer(el,back){
  const surface=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:waterUniforms,
  vertexShader:'void main(){gl_Position=vec4(position.xy,1.,1.);}',fragmentShader:seaShader,depthWrite:false}));
  surface.frustumCulled=false;surface.renderOrder=1;scene.add(surface);
+ // A reduced-resolution planar reflection is only drawn in the new district.
+ const mirror=makeCamera(),reflection=new T.WebGLRenderTarget(2,2);
+ const polish={value:null},plane={value:-100},pass={value:0},display={value:new T.Vector2()};
  const proto=new T.PlaneGeometry(),mat=[0,1].map(mode=>new T.ShaderMaterial({
- uniforms:{sheet:{value:map}},transparent:!!mode,depthWrite:!mode,side:T.DoubleSide,forceSinglePass:true,
+ uniforms:{sheet:{value:map},polish,plane,pass,display},transparent:!!mode,depthWrite:!mode,side:T.DoubleSide,forceSinglePass:true,
  vertexShader:`
  attribute vec4 sheetRect;
  attribute vec4 tint;
  varying vec2 vUV;
  varying vec4 vTint;
  varying float depth;
+ varying vec3 world;
  void main(){
   vUV=sheetRect.xy+vec2(uv.x,1.-uv.y)*sheetRect.zw;
   vTint=tint;
-  vec4 pos=modelViewMatrix*instanceMatrix*vec4(position,1.);
+  world=(instanceMatrix*vec4(position,1.)).xyz;
+  vec4 pos=modelViewMatrix*vec4(world,1.);
   depth=-pos.z;
   gl_Position=projectionMatrix*pos;
  }`,
  fragmentShader:`
- uniform sampler2D sheet;
+ uniform sampler2D sheet,polish;
+ uniform float plane,pass;
+ uniform vec2 display;
  varying vec2 vUV;
  varying vec4 vTint;
  varying float depth;
+ varying vec3 world;
  void main(){
+  if(pass>.5&&world.y<plane+.04)discard;
   vec4 col=texture2D(sheet,vUV)*vTint;
   if(col.a < ${mode?'0.012':'0.42'})discard;
   col.rgb=mix(col.rgb,vec3(.43,.35,.54),min(.92,depth*.0034+smoothstep(104.,144.,depth)*.4));
+  if(plane>-.5&&pass<.5&&abs(world.y-plane)<.0025&&vTint.w>.99){
+   vec2 uv=gl_FragCoord.xy/display;
+   uv.y=1.-uv.y;
+   vec2 sm=vec2(.0019,.005);
+   vec4 c=texture2D(polish,uv)*.4;
+   c+=.15*(texture2D(polish,uv+sm)+texture2D(polish,uv-sm)+texture2D(polish,uv+vec2(sm.x,-sm.y))+texture2D(polish,uv+vec2(-sm.x,sm.y)));
+   float amount=(plane<1.? .24:plane>6.? .145:.31)*smoothstep(.0,3.,depth);
+   col.rgb=mix(col.rgb,c.rgb,amount*c.a);
+  }
   gl_FragColor=col;
  }`
  }));
@@ -94,22 +115,41 @@ export function renderer(el,back){
  let a=p[9];
  m.set(p[3],-p[6],0,p[0],p[4],-p[7],0,p[1],p[5],-p[8],0,p[2],0,0,0,1);
  mesh.setMatrixAt(n,m);
- if(a===tiles.white)attrs.sheetRect.setXYZW(n,(a.x+2)/4096,(a.y+2)/2048,0,0);else attrs.sheetRect.setXYZW(n,(a.x+.5)/4096,(a.y+.5)/2048,(a.w-1)/4096,(a.h-1)/2048);
+ if(a===tiles.white)attrs.sheetRect.setXYZW(n,(a.x+2)/4096,(a.y+2)/ATLAS_H,0,0);else attrs.sheetRect.setXYZW(n,(a.x+.5)/4096,(a.y+.5)/ATLAS_H,(a.w-1)/4096,(a.h-1)/ATLAS_H);
  attrs.tint.setXYZW(n++,p[10]/255,p[11]/255,p[12]/255,p[13])
  }
  mesh.instanceMatrix.needsUpdate=attrs.sheetRect.needsUpdate=attrs.tint.needsUpdate=true;
  if(!live)mesh.computeBoundingSphere()
  }}
- return {name:'Three.js · WebGL 2',ocean(w,h,f,yaw,pitch,t){waterUniforms.frame.value.set(w,h,f,t);waterUniforms.angles.value.set(yaw,pitch)},resize(w,h){gpu.setSize(w,h,false)},draw(cam,groups,actors){
+ return {name:'Three.js · WebGL 2',ocean(w,h,f,yaw,pitch,t){waterUniforms.frame.value.set(w,h,f,t);waterUniforms.angles.value.set(yaw,pitch)},resize(w,h){
+  gpu.setSize(w,h,false);display.value.set(w,h);
+  let k=Math.min(.42,516/Math.max(w,h));
+  reflection.setSize(Math.max(1,Math.round(k*w)),Math.max(1,Math.round(k*h)))
+ },draw(cam,groups,actors,reflect){
  for(let [batch,pair] of cache)if(batch!==actors&&!groups.includes(batch)){dispose(pair);cache.delete(batch)}
  for(let b of groups)submit(b,false);submit(actors,true);
- gpu.render(scene,cam);return gpu.info.render.calls+' draws'
+ drawPeople(actors);
+ const {x,y,z}=cam.position,d=Z0-z;
+ let extra=0;
+ plane.value=-100;
+ if(reflect&&d>=-25&&d<135){
+  if(x>10&&x<64&&d<.05)plane.value=.024;
+  if(x>10&&x<64&&d>9.57&&d<79.04)plane.value=H;
+  if(y>TOP+1&&d>=91)plane.value=TOP;
+ }
+ if(plane.value>0){
+  mirror.copy(cam);mirror.position.y=2*plane.value-y;mirror.rotation.x*=-1;
+  pass.value=1;polish.value=null;surface.visible=false;
+  gpu.setRenderTarget(reflection);gpu.render(scene,mirror);extra=gpu.info.render.calls;
+  gpu.setRenderTarget(null);pass.value=0;polish.value=reflection.texture;surface.visible=true
+ }
+ gpu.render(scene,cam);return (gpu.info.render.calls+extra)+' draws'
  }}
 }
 // A small perspective-correct software rasterizer for devices lacking WebGL 2.
 // Cache the depth and colour of static geometry when the camera stops.
 export function software(el){
- const ctx=el.getContext('2d'),tex=atlas.getImageData(0,0,4096,2048).data;
+ const ctx=el.getContext('2d'),tex=atlas.getImageData(0,0,4096,ATLAS_H).data;
  let w,h,frame,rgba,zbuf,staticZ,still,lastKey,lastGroups=[],f;
  const m=new T.Matrix4(),near=.055,pool=Array.from({length:10},()=>new Float64Array(5));
  let left,right,faceCount;

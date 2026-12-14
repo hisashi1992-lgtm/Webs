@@ -1,4 +1,5 @@
 import {K,CLOCK,ROAD,TERMINUS,buildings,bayX,ground,destinations,blocked} from './places.js';
+import {hcStops,onRoof,Z0,CX,roofStart,roofEnd,beltMotion} from './ocean.js';
 import {Vector3} from 'three';
 import {clamp,textures,rect,circle,poly,line,TAU} from './art.js';
 import {makeCamera,renderer,Batch} from './engine.js';
@@ -6,21 +7,27 @@ import {districts,traffic,boats,signals,crossAt,location,move,greenAt,bounds,pie
 import {crowd,audio} from './life.js';
 
 const $=id=>document.getElementById(id);
-const spawn=([name,hint,x,z,yaw,pitch])=>({x,z,yaw,pitch,speed:0});
-const player=spawn(destinations[0]);
+function spawn(stop){
+ const [,,x,z,yaw,pitch,roof=false]=stop;
+ const inset=stop===hcStops[0]?clamp(11.5*innerHeight/innerWidth-17.6,0,8):0;
+ return {x,z:z+inset,yaw,pitch:pitch-inset*.007,roof,speed:0}
+}
+const initial=new URLSearchParams(window.location.search).get('start');
+const player=spawn(hcStops[0]);
 const start={...player},cam=makeCamera(),sound=audio(),opts=['quality','sens','voice','hints','debug'],inputs=new Set(),panel=$('panel');
 let auto=false,active=false,muted=false,allowResume=false,pause=false,t=0,last=0,accum=0,fps=0,windowFrames=0,w,h,scale=1,step=0;
 const p=player,city=$('city'),back=$('harbour'),stick=$('stick'),stats=$('stats');
 const userPos='vh-night-position-2',preferences='vh-night-controls-1';
 function save(){
  try{
- localStorage.setItem(userPos,JSON.stringify({x:p.x,z:p.z,yaw:p.yaw,pitch:p.pitch}));
+ localStorage.setItem(userPos,JSON.stringify({x:p.x,z:p.z,yaw:p.yaw,pitch:p.pitch,roof:p.roof}));
  localStorage.setItem(preferences,JSON.stringify(Object.fromEntries([...opts.map(id=>[id,$(id).type==='checkbox'?$(id).checked:$(id).value]),['muted',muted]])))
  }catch{}
 }
 try{
  let pos=JSON.parse(localStorage.getItem(userPos)),o=JSON.parse(localStorage.getItem(preferences));
- if(pos&&pos.z>=bounds[0]&&pos.z<=bounds[1]&&pos.x>=(onPier(pos.z)?-10.11:.48)&&pos.x<=ROAD+15.95&&!blocked(pos.x,pos.z)&&isFinite(pos.yaw)&&Math.abs(pos.pitch)<1.4)Object.assign(p,pos);
+ if(!initial&&pos&&(!pos.roof||onRoof(pos.x,pos.z,true))&&pos.z>=bounds[0]&&pos.z<=bounds[1]&&pos.x>=(pos.roof&&onRoof(pos.x,pos.z,true)?CX-48:onPier(pos.z)?-10.11:.48)&&pos.x<=ROAD+15.95&&!blocked(pos.x,pos.z,pos.roof)&&isFinite(pos.yaw)&&Math.abs(pos.pitch)<1.4)Object.assign(p,pos);
+ if(initial&&destinations[(+initial+9)%10])Object.assign(p,spawn(destinations[(+initial+9)%10]));
  if(o){muted=o.muted;for(let id of opts)if(o[id]!=null)$(id)[$(id).type==='checkbox'?'checked':'value']=o[id]}
 }catch{}
 let joystick=[0,0],look,dragId,runId;
@@ -39,7 +46,7 @@ function travel(i){
 }
 destinations.forEach(([name,hint],i)=>{
  const el=document.createElement('button');
- el.innerHTML='<b>0'+(i+1)+'</b><span><strong>'+name+'</strong><small>'+hint+'</small></span>';
+ el.innerHTML='<b>'+(i===9?'0':String(i+1).padStart(2,'0'))+'</b><span><strong>'+name+'</strong><small>'+hint+'</small></span>';
  el.onclick=()=>travel(i);$('spots').appendChild(el)
 });
 $('go').onclick=$('radar').onclick=()=>pauseGame(places);
@@ -77,9 +84,9 @@ $('run').onpointerdown=e=>{unlock();$('run').setPointerCapture(e.pointerId);runI
 $('run').onlostpointercapture=()=>{runId=null;$('run').classList.remove('active')};
 window.addEventListener('keydown',e=>{
  if(e.altKey||e.metaKey||e.ctrlKey||e.repeat)return;
- if(pause){if(e.code==='KeyP'||e.code==='KeyG')resume();else if(places.open&&/^Digit[1-7]$/.test(e.code))travel(+e.code[5]-1);return}
+ if(pause){if(e.code==='KeyP'||e.code==='KeyG')resume();else if(places.open&&/^Digit[0-9]$/.test(e.code))travel((+e.code[5]+9)%10);return}
  if(e.code==='KeyG'){pauseGame(places);return}
- if(/^Digit[1-7]$/.test(e.code)){travel(+e.code[5]-1);return}
+ if(/^Digit[0-9]$/.test(e.code)){travel((+e.code[5]+9)%10);return}
  let c=e.code;
  if(c==='KeyP'||c==='Escape'){pauseGame();return}
  if(c==='KeyR'){unlock();auto=!auto}
@@ -141,6 +148,15 @@ function radar(){
  let z=k-p.z;
  if(Math.abs(z)<62){rect(c,'#747884',-10.8,z-16,12,32);circle(c,'#19263a',-5.35,z,3.15);circle(c,'#ffc247',-5.35,z,2.4)}
  }
+ const origin=Z0-p.z;
+ rect(c,'#373644',10,origin-roofStart,54,roofStart);
+ rect(c,'#b89566',CX-11,origin-79,22,64);
+ rect(c,'#728a77',CX-48,origin-roofEnd,69,roofEnd-roofStart);
+ for(const [d,n,r] of [[0,24,12],[79,30,8]]){
+  rect(c,'#846a56',CX-r,origin-d-.4*n,2*r,n*.4);
+  for(let i=0;i<n;i+=3)rect(c,'#ffe4ab',CX-r,origin-d-.4*i,2*r,.45)
+ }
+ for(let [,,x,z] of hcStops){circle(c,'#1d2335',x,z-p.z,3);circle(c,'#ffbf56',x,z-p.z,1.9)}
  c.restore();c.save();c.translate(180,180);
  c.rotate(.14);
  poly(c,'#ffffff38',0,0,-53,-83,53,-83);
@@ -158,8 +174,13 @@ function showSpeech(line,a){
  el.hidden=pos.z>1||pos.z<0||Math.abs(pos.x)>.88||Math.abs(pos.y)>.85||Math.hypot(a.x-p.x,a.z-p.z)>16;
  if(!el.hidden){el.style.left=clamp(innerWidth*(.5+pos.x*.5),99,innerWidth-99)+'px';el.style.top=((.5-pos.y*.5)*innerHeight)+'px'}
 }
-function main(){
- textures();const draw=renderer(city,back),cpu=draw.name.includes('CPU'),ocean=draw.ocean,sections=districts(),cars=traffic(),walkers=crowd(),live=new Batch();
+async function main(){
+ const images={};
+ await Promise.all([['faces','visitors.webp'],['shops','boutiques.webp'],['island','skyline.webp']].map(async ([key,url])=>{
+  const img=new Image();img.src=url;
+  try{await img.decode();images[key]=img}catch{console.warn('Texture fallback',url)}
+ }));
+ textures(images);const draw=renderer(city,back,images.island),cpu=draw.name.includes('CPU'),ocean=draw.ocean,sections=districts(),cars=traffic(),walkers=crowd(),live=new Batch(!cpu);
  let inMotion=false,idle=0,view='';
  function resize(){
  let quality=$('quality').value,cap=quality==='high'?(cpu?1800000:3800000):quality==='eco'?620000:cpu?1310000:2340000;
@@ -178,8 +199,9 @@ function main(){
  if(delta<($('quality').value==='eco'?.031:.015))return;
  last=now;
  const dt=Math.min(.15,delta);t+=dt;accum+=delta;windowFrames++;
+ const ride=beltMotion(p.x,p.z);if(ride)move(p,0,ride*dt);
  let moved=walk(dt),km=Math.min(40,Math.round(moved/dt*3.6));
- cam.position.set(p.x,1.66+ground(p.x,p.z)+Math.sin(step)*Math.min(.029,moved*.75),p.z);cam.rotation.set(p.pitch,-p.yaw,0,'YXZ');cam.updateMatrixWorld();
+ cam.position.set(p.x,1.66+ground(p.x,p.z,p.roof)+Math.sin(step)*Math.min(.029,moved*.75),p.z);cam.rotation.set(p.pitch,-p.yaw,0,'YXZ');cam.updateMatrixWorld();
  if(cpu&&$('quality').value==='auto'){
  const key=[p.x,p.z,p.pitch,p.yaw].join(',');
  if(view!==key){view=key;idle=0;if(!inMotion&&t>.12){inMotion=true;resize()}}
@@ -190,10 +212,11 @@ function main(){
  sound.tick(p,t,moved);
  let started=performance.now();
  ocean(w,h,cam.projectionMatrix.elements[5]*h*.5,p.yaw,p.pitch,t);
- let calls=draw.draw(cam,blocks,live);
+ const quality=$('quality').value;
+ let calls=draw.draw(cam,blocks,live,quality==='high'||quality==='auto'&&scale>.84);
  let ms=performance.now()-started;
  if(km!==previousKm){$('km').textContent=km;for(let i=0;i<ticks.length;i++)ticks[i].classList.toggle('on',i===0||km>i*2);previousKm=km}
- if(t-stamp>.065){radar();stamp=t;$('where').textContent=location(p.z,p.x)}
+ if(t-stamp>.065){radar();stamp=t;$('where').textContent=location(p.z,p.x,p.roof)}
  if(t-lastSave>4){lastSave=t;save()}
  if(accum>=1.3){
  fps=windowFrames/accum;
@@ -209,4 +232,4 @@ function main(){
  }
  last=performance.now()-18;frame(performance.now());$('loader').remove()
 }
-try{main()}catch(e){$('loader').textContent='載入失敗 · '+e.message;console.error(e)}
+main().catch(e=>{$('loader').textContent='載入失敗 · '+e.message;console.error(e)})

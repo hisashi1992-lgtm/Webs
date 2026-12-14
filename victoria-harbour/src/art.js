@@ -2,7 +2,8 @@
 export const TAU=Math.PI*2, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 export function seed(i){return ()=>((i=Math.imul(1664525,i)+1013904223>>>0)/4294967296)}
 export function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d',{willReadFrequently:true})}
-export const atlas=canvas(4096,2048), tiles={};
+export const ATLAS_H=2048,atlas=canvas(4096,ATLAS_H), tiles={};
+import {terminalArt} from './terminalArt.js';
 let ax=2,ay=2,rh=0;
 import {districtArt} from './districtArt.js';
 const queue=[];
@@ -120,7 +121,7 @@ function signs(){
  tile('cab',180,92,c=>{label(c,'#fffbeb','的 士',90,26,42,156);label(c,'#fffbeb','TAXI',90,70,35)});
  tile('street',320,112,c=>{rect(c,'#f0f1e4',0,0,320,112);rect(c,'#152637',4,4,312,104);label(c,'#fff','Salisbury Road',160,30,32,300);label(c,'#fff','梳 士 巴 利 道',160,81,37,296)});
 }
-export function textures(){
+export function textures(images={}){
  streets();signs();const r=seed(785);
  tile('pier',444,96,(c)=>{
  rect(c,'#124438',0,0,444,96);c.strokeStyle='#e0db94';c.lineWidth=4;c.strokeRect(3,3,438,90);
@@ -171,7 +172,7 @@ export function textures(){
  line(c,col,8,...(j?[25,71,45,50,65,75]:[41,74,44,52,52,52,55,74]));
  line(c,col,6,...(j?[25,52,35,36,49,34,61,46,73,43]:[34,54,34,34,60,34,60,54]));
  });
- districtArt();
+ districtArt();terminalArt(images);
  // Tallest first keeps atlasing compact as new shopfronts are added.
  queue.sort((a,b)=>b[2]-a[2]).forEach(entry=>pack(...entry));
  queue.length=0;

@@ -1,11 +1,13 @@
 import {K,TERMINUS,CLOCK,ROAD,features,blocked} from './places.js';
+import {onRoof,oceanPlace,CX,Z0,roofStart} from './ocean.js';
 import {Batch} from './engine.js';
 import {seed,shops,clamp,TAU} from './art.js';
 const steel=0x1c2132,chrome=0xac95a5,gold=0xffbb67;
 const mod=(x,n)=>(x%n+n)%n;
 export const bounds=[-735,255],crossAt=z=>Math.round((z+11)/64)*64-11;
 export const greenAt=t=>t%20>=10&&t%20<18;
-export function location(z,x=2){
+export function location(z,x=2,roof=false){
+ const hc=oceanPlace(x,z,roof);if(hc)return hc;
  if(x>=70)return '梳士巴利道';
  if(Math.abs(z-K)<80){
   if(x>61)return '尖東站';
@@ -169,7 +171,7 @@ function section(i,near){
  let v=z0+k*16+10;
  if(z0<64||z0>=224||k===0&&i!==4)lamp(b,.52,v);
  let a=z0+k*16+2;
- if(Math.abs(a-K)<76||Math.abs(a-TERMINUS)<48||Math.abs(a-CLOCK)<40)continue;
+ if((a<-640&&a>-694)||Math.abs(a-K)<76||Math.abs(a-TERMINUS)<48||Math.abs(a-CLOCK)<40)continue;
  b.box(6.73,.29,a,1.12,.58,2.83,0x474253,0x393547,0x5d6262);
  b.box(6.73,1.79,a,.23,3.1,.27,0x2a1f2a,0x322133);
  b.front(6.73,4.53,a,5.65,5.1,'tree');b.side(6.73,4.53,a,5.4,5.1,'tree');
@@ -325,6 +327,8 @@ export function traffic(){
 export function move(p,dx,dz){
  const x=p.x,z=p.z;
  function hit(a,c){
+ if(p.roof)return blocked(a,c,true);
+ if(z>Z0-roofStart&&c<=Z0-roofStart&&Math.abs(a-CX)<7.55)return false;
  if(a<.48&&!onPier(c))return true;
  if(a<.48){
 
@@ -337,14 +341,15 @@ export function move(p,dx,dz){
 
  if(blocked(a,c))return true;
  const tree=Math.round((c-2)/16)*16+2;
- if(Math.abs(a-6.73)<.81&&Math.abs(c-tree)<1.74&&Math.abs(tree-K)>=76&&Math.abs(tree-TERMINUS)>=48&&Math.abs(tree-CLOCK)>=40)return true;
+ if(!(tree<-640&&tree>-694)&&Math.abs(a-6.73)<.81&&Math.abs(c-tree)<1.74&&Math.abs(tree-K)>=76&&Math.abs(tree-TERMINUS)>=48&&Math.abs(tree-CLOCK)>=40)return true;
  const l=Math.round((c-10)/16)*16+10;
  if(a>.12&&a<.9&&Math.abs(c-l)<.4&&(l<64||l>=224||mod(l,32)===10&&Math.floor(l/32)!==4))return true;
  if(a<1.93&&Math.abs(mod(c+11,32)-16)<1.54&&!onPier(c))return true;
  if(Math.abs(c-crossAt(c)-2.13)<.46&&(Math.abs(a-ROAD-7.12)<.5||Math.abs(a-ROAD-14.88)<.5))return true;
  return false
  }
- let u=clamp(x+dx,onPier(z)?-10.11:.48,ROAD+15.95),v=clamp(z+dz,...bounds);
+ let u=clamp(x+dx,p.roof?CX-48:onPier(z)?-10.11:.48,ROAD+15.95),v=clamp(z+dz,...bounds);
  if(!hit(u,z))p.x=u;if(!hit(p.x,v))p.z=v;
+ p.roof=onRoof(p.x,p.z,p.roof);
  return Math.hypot(p.x-x,p.z-z)
 }

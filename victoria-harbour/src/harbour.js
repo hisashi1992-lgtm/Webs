@@ -1,7 +1,7 @@
 import {seed,canvas,glow,circle,line,poly,rect,label,grad,noise,TAU,clamp} from './art.js';
 const W=6144,H=1024,K=W/TAU;
 const at=a=>W/2+a*K;
-function panorama(){
+function panorama(island){
  const c=canvas(W,H),r=seed(127);
  const sky=c.createLinearGradient(0,H,0,0);
  for(let [p,k] of [[0,'#ff9d66'],[.095,'#fc7e79'],[.18,'#ba6896'],[.3,'#6859a2'],[.48,'#283e82'],[.72,'#112450'],[1,'#101637']])sky.addColorStop(p,k);
@@ -83,16 +83,30 @@ function panorama(){
  let l=r()<.65?'#ffdb86':neon[r()*6|0];rect(c,l,x,H-4-r()*4,2,2);if(r()<.18)glow(c,l+'90',x,H-6,10)
  }
  rect(c,'#17192e',0,H-3,W,3);noise(c,6,r);
+ if(island){
+  // Blend a Hong Kong Island panorama into the original sky. The water shader
+  // samples the exact same panorama for reflections on both render paths.
+  const w=2360,h=561,strip=canvas(w,h);
+  strip.drawImage(island,0,0,island.width,island.height*.875,0,0,w,h);
+  strip.globalCompositeOperation='destination-in';
+  for(const [x,y] of [[w,0],[0,h]]){
+   const fade=strip.createLinearGradient(0,0,x,y);
+   fade.addColorStop(0,'transparent');fade.addColorStop(x?.084:.32,'#fff');
+   if(x){fade.addColorStop(.914,'#fff');fade.addColorStop(1,'transparent')}
+   rect(strip,fade,0,0,w,h)
+  }
+  c.drawImage(strip.canvas,Math.round(at(-1.43)-w/2),H-h)
+ }
  return c.canvas
 }
 // Generate the distant skyline and a small, seamless ripples tile only once.
-export function scenery(){
+export function scenery(island){
  const r=seed(412),wave=canvas(512,512);
  for(let i=0;i<3200;i++){
   const x=r()*512,y=r()*512,w=r()*22+1;
   for(let u of [x,x-512])poly(wave,r()<.35?'#c6ecff55':'#080e2d88',u,y,u+w/2,y-1-r()*2,u+w,y,u+.6*w,y+2)
  }
- return {sky:panorama(),wave:wave.canvas}
+ return {sky:panorama(island),wave:wave.canvas}
 }
 export const seaShader=`
 uniform sampler2D panorama;

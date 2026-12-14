@@ -1,6 +1,8 @@
 // World units are metres. +X is inland, +Z runs east along the water.
 // Distances are approximate, projected onto a straight promenade.
 import {clamp,TAU} from './art.js';
+import {oceanHeight,oceanBlocked,hcStops} from './ocean.js';
+import {oceanBatches} from './terminal.js';
 import {Batch} from './engine.js';
 
 export const K=144, TERMINUS=-496, CLOCK=-432, ROAD=64;
@@ -12,7 +14,8 @@ export const destinations=[
  ['天星碼頭','巴士總站 · 候車月台',10,-456,.52,.08],
  ['星光行','屈臣氏 · 麥當勞',42.42,-491.86,1.571,.157],
  ['霓虹街景','梳士巴利道',67,-.45,0,.04],
- ['K11 MUSEA 中庭','地下 · 金色吊飾',25.65,145.7,1.458,.238]
+ ['K11 MUSEA 中庭','地下 · 金色吊飾',25.65,145.7,1.458,.238],
+ ...hcStops
 ];
 const bronze=0x84624c,shadow=0x2e2130,ivory=0xeee0c3,light=0xffdd8a,brass=0xcf9a5c,metal=0x313446;
 export const bayX=i=>12.6+i*5.9;
@@ -20,10 +23,10 @@ export const parked=[[0,-500],[1,-488],[3,-505],[4,-491],[5,-511]];
 export const buildings=[
  [24,61,-80,32,'art',20],
  [27,62,-240,-108,'centre',24],
- [25,63,-386,-266,'centre',18],
- [22,62,-691,-574,'art',28]
+ [25,63,-386,-266,'centre',18]
 ];
-export function ground(x,z){
+export function ground(x,z,roof=false){
+ if(z<=-554)return oceanHeight(x,z,roof);
  if(x>=22&&x<=61&&Math.abs(z-K)<=11)return rise;
  if(near(z,TERMINUS,24.5)){
   for(let i=0;i<6;i++)if(near(x,bayX(i),1.18))return .123
@@ -37,7 +40,8 @@ export function ground(x,z){
  return (i+f*f*(3-2*f))*rise/steps
 }
 const near=(a,b,half)=>Math.abs(a-b)<half;
-export function blocked(x,z){
+export function blocked(x,z,roof=false){
+ if(z< -540&&oceanBlocked(x,z,roof))return true;
  const dz=Math.abs(z-K);
  if(dz<80.32){
   if(x>21.68&&x<61.32){
@@ -383,9 +387,9 @@ export function features(){
   const [,,a,b]=site;
   data.push([(a+b)/2,(b-a)/2+132,batch=>landmark(batch,site)])
  }
- const cache=new Map();
+ const cache=new Map(),getOcean=oceanBatches(Batch);
  return (x,z)=>{
-  let batches=[];
+  let batches=getOcean(x,z);
   for(let [v,r,build] of data){
    if(Math.abs(z-v)>=r){cache.delete(build);continue}
    if(!cache.has(build)){let b=new Batch();build(b);cache.set(build,b)}

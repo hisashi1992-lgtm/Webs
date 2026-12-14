@@ -77,3 +77,10 @@ dialog{touch-action:pan-y}
 @media(max-width:1050px){#help .mapHint{display:none}}
 @media(max-width:580px){#place{font-size:0;gap:2px}#place .divider{display:none}.logo{display:none}nav{gap:4px}h1{font-size:18px}#where{letter-spacing:.01em}}
 @media(max-height:510px){#spots{grid-template-columns:repeat(2,minmax(0,1fr))}#spots button{gap:6px;padding:4px}#spots b{font-size:18px}#spots small{font-size:11px}}
+#places{max-height:92dvh;overflow:auto;overscroll-behavior:contain}
+#places .panelhead{position:sticky;top:-22px;z-index:1;background:#151b30;padding:12px 0;margin:-12px 0 8px}
+#spots button:nth-child(n+8){border-color:#dea86965;background:linear-gradient(105deg,#69483980,#49364854)}
+#spots button:nth-child(n+8):hover{background:#794937}
+#spots button{height:clamp(49px,7vh,60px)}
+#spots{gap:5px}
+@media(max-height:540px){#places{width:min(720px,96%);padding:12px 18px}#spots{grid-template-columns:1fr 1fr}#places .panelhead{top:-12px}#places p{margin:10px 0 0}}
