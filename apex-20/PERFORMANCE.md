@@ -6,16 +6,18 @@ The following comparison uses the same host and harness for the version at 10ca5
 
 | Scenario | Before p50 / p95 | Updated p50 / p95 | Calls before → after | Updated triangles |
 | --- | --- | --- | --- | --- |
-| Standing start | 13.76 / 18.49 | 13.30 / 16.79 | 78 → 74 | 28,674 |
-| DRS pass | 12.22 / 15.67 | 11.55 / 15.76 | 59 → 55 | 23,948 |
-| Wet night | 13.01 / 16.43 | 12.65 / 17.37 | 51 → 47 | 20,394 |
-| Pit service | 12.67 / 17.28 | 13.17 / 17.16 | 71 → 68 | 26,890 |
+| Standing start | 13.77 / 22.83 | 12.46 / 16.34 | 78 → 74 | 28,586 |
+| DRS pass | 11.91 / 15.17 | 11.23 / 13.92 | 59 → 55 | 23,860 |
+| Wet night | 12.68 / 16.77 | 11.51 / 14.16 | 51 → 47 | 20,306 |
+| Pit service | 12.18 / 15.14 | 11.68 / 13.66 | 71 → 69 | 26,386 |
 
-Frame times vary between runs. Pit service costs an extra 0.50 ms at the median and the wet p95 rose by 0.94 ms in this sample. In a separate single run, the optional onboard camera measured 15.08, 13.00, 14.06 and 13.68 ms at the median, respectively. The near car covers more screen pixels in this view. No physical Android frame rate has been measured.
+Frame times vary between runs. For example, the three updated wet p95 samples ranged from 13.28 to 16.88 ms. The pit case covers the approach, a full tyre change and the exit. In a separate single run, the optional onboard camera measured 14.09, 11.79, 12.74 and 12.43 ms at the median, respectively. The near car covers more screen pixels in this view. No physical Android frame rate has been measured.
 
-The Yas Marina WebGL scene graph used 288 geometries, 5,322,394 geometry bytes (previously 5,468,042) and the same six maps estimated at 19.75 MB. The contact shadows now share one instanced batch. The wheel sidewall decals are skipped when the camera cannot see them. The software geometry buffers fell from 7.94 MB to 6.91 MB. WASM linear memory reached 28.70 MB by the pit case in both versions. Effect sprites are generated locally and are outside the map estimate.
+The Yas Marina WebGL scene graph used 288 geometries, 5,250,154 geometry bytes (previously 5,468,042) and the same six maps estimated at 19.75 MB. The cars' contact shadows now share one instanced batch. The wheel sidewall decals are skipped when the camera cannot see them. The software geometry buffers fell from 7.94 MB to 6.74 MB. WASM linear memory by the pit case fell from 28.70 MB to 24.51 MB in chase view. The separate onboard run reached 28.70 MB. Effect sprites are generated locally and are outside the map estimate.
 
-There are no additional downloaded image or sound assets. HTML, CSS and production JS total 208,978 bytes with individual gzip level 9 compression, up 7,820 bytes. The software benchmark is repeatable with the following commands, using a local copy of the previous version in the comparison directory.
+Compared with c7063776, indexing the wheel faces and sharing the mechanic mesh reduced the Yas Marina geometry buffers by 72,240 bytes on WebGL and 166,044 bytes on the software renderer. Four crew members use one instanced WebGL draw, plus one draw for the four contact shadows. The software renderer uses four clones of one geometry and the same shadow mesh. Spray now uses a single 192 × 80 RGBA sprite for both tyres of each visible rival. It replaces three to six separate mist draws per car, with a clear centre for the rain light. The new sprite takes 61,440 raw bytes and is only generated for wet races.
+
+There are no additional downloaded image or sound assets. HTML, CSS and production JS total 209,358 bytes with individual Node 24 gzip level 9 compression, up 8,200 bytes from 10ca509c and 380 bytes from c7063776. The software benchmark is repeatable with the following commands, using a local copy of the previous version in the comparison directory.
 
 ```sh
 EFFECTS=1 node --expose-gc bench.mjs ../previous

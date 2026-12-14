@@ -39,7 +39,7 @@ Your first pass through each sector shows the sector time. Subsequent passes bri
 
 The garage picker draws small SVG car profiles locally. Track lighting uses vertex colours, baked rubber marks and a pair of dry and wet road textures. Rain flashes, brake lights and projected glows use small reusable sprites. The game keeps the still starting grid on screen during the countdown and updates audio, rain and instruments independently.
 
-At night, the location of each floodlight determines the road lighting and the intensity of the finish on the car. The lights on the gantry follow the countdown. Rain streaks respond to speed and steering. A small procedural plume draws spray at the wheels. Crew suits and the service bay use team colours.
+At night, the location of each floodlight determines the road lighting and the intensity of the finish on the car. The lights on the gantry follow the countdown. Rain streaks respond to speed and steering. Spray follows the rear wheels of nearby rivals while leaving the central rain light visible. Both trails use a single generated sprite. Crew suits and the service bay use team colours. Four mechanics share one mesh and move with the wheels during tyre changes.
 
 The player and 19 rivals run a fixed 90 Hz simulation with interpolated rendering. Race results and collision checks use the full field regardless of visibility. Nearby traffic is indexed in wrapping 32 m bins. Rivals look ahead for closing speeds, steer around occupied lanes and can pit for repairs or worn tyres.
 

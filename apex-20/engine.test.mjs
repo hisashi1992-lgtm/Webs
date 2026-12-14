@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import * as T from 'three/src/Three.js'
 import {RaceClock,MAX_STEPS,STEP,Quality,lod,Traffic} from './engine.js'
-import {setTrack,point,LEN,pitIn,delta,circuit,sectors} from './track.js'
+import {setTrack,point,LEN,pitIn,pitBox,delta,circuit,sectors} from './track.js'
 import {Race} from './race.js'
-import {buildTrack} from './world.js'
+import {buildTrack,crew} from './world.js'
 import {formula,rearLivery} from './car.js'
 import {behind} from './onboard.js'
 
@@ -95,10 +95,45 @@ const hero=formula(m,0xe00012)
 assert(hero.children[0].geometry.attributes.normal.array.every(Number.isFinite))
 const uv=hero.userData.rotors[0].children[1].geometry.attributes.uv
 const before=uv.getX(0)
+const treads=hero.userData.rotors.map(wheel=>wheel.children[0].geometry.attributes.color)
+const soft=treads.map(color=>color.array.slice())
 hero.userData.compound('Hard')
 assert.notEqual(uv.getX(0),before)
+for(const [i,color] of treads.entries()){
+ // Exactly two closed shoulder rings, two vertices per sample at 36 angles.
+ assert.equal(color.array.filter((v,j)=>j%3===1&&v!==soft[i][j]).length,2*2*36)
+}
 hero.userData.compound('Soft')
 assert.equal(uv.getX(0),before)
+for(const [i,color] of treads.entries())assert.deepEqual(color.array,soft[i])
+
+// WebGL instances and the software clones must place each gun on the
+// same wheel, including across the lap seam and while swapping compounds.
+const gpuTeam=crew(m),cpuTeam=crew({...m,paint:null})
+const batch=gpuTeam.team.children[0],matrix=new T.Matrix4(),tip=new T.Vector3()
+assert(batch.isInstancedMesh&&batch.count===4)
+assert.equal(new Set(cpuTeam.team.children.slice(0,4).map(o=>o.geometry)).size,1)
+for(const stop of [2.2,1.88,1.1,.31,0]){
+ const service={p:{s:pitBox-LEN},pit:'stop',box:true,stop,time:2.2-stop}
+ gpuTeam.update(service);cpuTeam.update(service)
+ assert(gpuTeam.team.visible&&cpuTeam.team.visible)
+ for(let i=0;i<4;i++){
+   const obj=cpuTeam.team.children[i]
+   obj.updateMatrix();batch.getMatrixAt(i,matrix)
+   assert(matrix.elements.every((v,k)=>Math.abs(v-obj.matrix.elements[k])<1e-6))
+   assert(matrix.determinant()>.99)
+   tip.set(-.606,.427,0).applyMatrix4(matrix)
+   const [x,,z]=hero.userData.rotors[i].userData.center
+   assert(Math.abs(tip.z-z)<1e-5&&Math.sign(tip.x)===Math.sign(x))
+   if(stop>.25&&stop<1.95){
+     const target=(z<0?1.089:1.117)+(stop===1.1?.405:0)
+     assert(Math.abs(Math.abs(tip.x)-target)<.035)
+     assert(Math.abs(tip.y+.05-(.394+.12+.037))<.03)
+   }
+ }
+}
+gpuTeam.update({box:false,p:{s:pitBox}})
+assert(!gpuTeam.team.visible)
 for(let i=0;i<4;i++){
  setTrack(i)
  const launch=new Race()

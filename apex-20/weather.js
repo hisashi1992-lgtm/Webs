@@ -1,5 +1,5 @@
 import {Vector3} from 'three/src/Three.js'
-import {clamp,delta,point} from './track.js'
+import {clamp,delta} from './track.js'
 import {random} from './materials.js'
 
 // A single translucent plume, drawn in perspective from the contact patch.
@@ -23,12 +23,32 @@ function plume(rand){
  g.strokeStyle='#e8f5ff38';g.lineWidth=.83;g.stroke()
  return c
 }
+// One paired spray sprite. Start at the contact patches and fan out behind
+// the tyres, with a gap in the middle for the diffuser light. It is generated
+// only for a wet race, then reused across teams, tracks and camera switches.
+function wake(){
+ const c=document.createElement('canvas')
+ const w=c.width=192,h=c.height=80,g=c.getContext('2d')
+ const image=g.createImageData(w,h),rand=random(713)
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const t=y/(h-1),dx=Math.abs((x+.5)/w-.5)*4.8
+   const edge=dx-.88-.58*t*t
+   const core=Math.exp(-1.7*(edge/(.17+t*.7))**2)
+   const haze=Math.exp(-2*(edge/(.3+t*1.24))**2)
+   const strand=.64+.43*rand()+.13*Math.cos(8*edge/(t+.16)+t*3)
+   const alpha=Math.sin(t*Math.PI)**1.42*strand*(87*core+46*haze)
+   const i=(y*w+x)*4
+   image.data[i]=198;image.data[i+1]=222;image.data[i+2]=246;image.data[i+3]=alpha
+ }
+ g.putImageData(image,0,0)
+ return c
+}
 export class Rain{
  constructor(){
    const rand=this.rand=random(896)
-   this.plume=plume(rand)
+   this.plume=plume(rand);this.wake=wake()
    this.drops=Array.from({length:220},()=>({x:rand(),y:rand(),d:rand()}))
-   this.proj=new Vector3();this.anchor={}
+   this.proj=new Vector3()
  }
  draw(view,r,dt){
    const g=view.fx,w=g.canvas.width,h=g.canvas.height,quality=view.renderer.quality
@@ -59,19 +79,19 @@ export class Rain{
      if(c===r.p||c.v<38||!view.field[c.id].mark.visible)continue
      const gap=delta(c.s-r.p.s)
      if(gap<3.6||gap>46)continue
-     const q=point(c.s-1.85,c.x,this.anchor)
-     screen.set(q.x,q.y+.13,q.z).applyMatrix4(cam.matrixWorldInverse)
+     // Use the interpolated car transform so spray follows steering and banking.
+     const mark=view.field[c.id].mark
+     screen.set(0,.085,1.84).applyQuaternion(mark.quaternion).add(mark.position)
+       .applyMatrix4(cam.matrixWorldInverse)
      if(screen.z>=-1.48)continue
      const unit=focal/-screen.z
      const x=w*.5+screen.x*unit,y=h*.5-screen.y*unit
-     if(x< -unit*2||x>w+unit*2)continue
-     // Keep the rear wing and red light readable in traffic.
-     g.globalAlpha=intensity*clamp((c.v-36)/105,0,1)*.82
-     for(let j=0;j<Math.ceil(6*weight);j++){
-       const side=j%2?1:-1,u=(r.time*2.7+j*.19+c.id*.21)%1
-       const size=unit*(1.05+1.58*u)
-       g.drawImage(view.mist,x+side*unit*(.81+u*.46)-size*.5,y+unit*u*.32-size*.54,size,size*.76)
-     }
+     if(x< -unit*2.6||x>w+unit*2.6||y< -unit*1.3||y>h+unit)continue
+     const phase=r.time*12+c.id*3.7,wind=Math.sin(phase)
+     const span=unit*(4.48+.16*wind),height=unit*(1.34+.14*Math.sin(phase*1.61))
+     const opacity=intensity*clamp((c.v-36)/105,0,1)*(.46+.47*weight)
+     g.globalAlpha=opacity*clamp((46-gap)*.16,0,1)
+     g.drawImage(this.wake,x-span*.5+unit*wind*.044,y-height*.5,span,height)
    }
    if(!r.spin&&!r.pit){
      const car=view.player,speedWave=Math.sin(r.time*37)

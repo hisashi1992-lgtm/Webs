@@ -1,6 +1,6 @@
 import {pack,stream} from './stream.js'
 import * as T from 'three/src/Three.js'
-import {Batch,group,add,white,tint} from './mesh.js'
+import {Batch,group,add,white,tint,fleet} from './mesh.js'
 import {random,UV} from './materials.js'
 import {LEN,WIDTH,point,line,wrap,seed,circuit,corners,pitIn,pitBox,pitWidth,zones,zone,delta,clamp} from './track.js'
 const P=Math.PI,metal=0x444257,concrete=0xbbb2ba,ink=0x191c32
@@ -474,69 +474,87 @@ export function buildTrack(m,paint=0xcf1425,software=null){
   }
  }}
 }
-// Four compact, closed-visor mechanics. Each suit and tool is one batch.
-function mechanic(m,x,paint,trim){
+// The left pair faces the other way. Rotate one shared model so that the
+// stance and tool line up with the axle on either side, without a mirror scale.
+function mechanic(m,paint,trim){
+ const segments=m.paint?7:5
  const b=new Batch(),black=0x131521,cloth=tint(paint,.83)
- function section(rows,n=9){
+ function section(rows,n){
   let old
   for(const [y,cx,w,d,c,visor] of rows){
     const first=b.data.length/8
-    for(let i=0;i<=n;i++){
+    for(let i=0;i<n;i++){
      const a=i*P*2/n,u=Math.cos(a),v=Math.sin(a)
      let shade=tint(c,.87+.14*v+.17*Math.sin(3*a))
      if(visor&&u>.14)shade=tint(visor,.9+.33*v)
-     const j=b.v([-x*(cx+w*u),y,d*v],shade)
-     if(i&&old!==undefined)b.idx.push(old+i-1,j-1,j,old+i-1,j,old+i)
+     const j=b.v([-(cx+w*u),y,d*v],shade)
+     if(old!==undefined){
+       const k=(i+1)%n
+       if(w)b.idx.push(old+i,j,first+k)
+       b.idx.push(old+i,first+k,old+k)
+     }
     }
     old=first
   }
  }
  section([[.31,-.035,.113,.154,black],[.424,.001,.133,.162,black],[.453,.004,.137,.165,trim],
-   [.474,.011,.138,.164,cloth],[.682,.066,.164,.21,paint],[.749,.078,.159,.2,paint],[.794,.095,.083,.132,black]],8)
+   [.474,.011,.138,.164,cloth],[.682,.066,.164,.21,paint],[.749,.078,.159,.2,paint],[.794,.095,.083,.132,black]],m.paint?8:6)
  section([[.758,.128,.103,.108,black],[.795,.135,.16,.147,black],[.847,.14,.179,.156,paint],
    [.862,.14,.182,.162,trim,0x0b101b],[.956,.128,.186,.164,paint,0x263957],[.97,.127,.174,.158,white,0x8ec5df],
-   [.988,.123,.173,.158,black],[1.049,.127,.144,.135,paint],[1.088,.122,.079,.084,paint],[1.098,.123,0,0,trim]],12)
+   [.988,.123,.173,.158,black],[1.049,.127,.144,.135,paint],[1.088,.122,.079,.084,paint],[1.098,.123,0,0,trim]],m.paint?12:10)
  for(const j of [-1,1]){
-   const f=j*x>0?.31:.16
-   const knee=[-f*x,.238,j*.206],ankle=[x*.13,.09,j*.193]
+   const f=j>0?.31:.16
+   const knee=[-f,.238,j*.206],ankle=[.13,.09,j*.193]
    b.rod([0,.41,j*.106],knee,.105,cloth,6,.087)
    b.rod(knee,ankle,.087,tint(paint,.54),6,.064)
-   b.rod([-(f-.03)*x,.272,j*.207],[-(f+.04)*x,.218,j*.207],.095,black,6)
-   b.box(.147*x,.065,j*.193,.252,.11,.14,black)
-   b.box(.146*x,.017,j*.193,.246,.024,.141,0x505462)
-   const shoulder=[-.085*x,.684,.193*j],elbow=[-.132*x,.499,.254*j],hand=[-.42*x,.405,.074*j]
-   b.rod(shoulder,elbow,.098,cloth,7,.077)
-   b.rod(elbow,hand,.08,paint,7,.055)
-   b.rod([-.289*x,.447,.151*j],[-.326*x,.437,.133*j],.072,trim,6)
-   b.rod([-.363*x,.425,.11*j],hand,.064,black,6)
-   b.rod(hand,[-.464*x,.417,.044*j],.065,black,6)
-   b.rod([-.076*x,.72,.191*j],[-.106*x,.642,.229*j],.076,trim,7)
-   b.box(-.057*x,.927,.152*j,.077,.082,.031,black)
-   b.box(-.055*x,.939,.169*j,.04,.032,.009,trim)
+   b.rod([-(f-.03),.272,j*.207],[-(f+.04),.218,j*.207],.095,black,6)
+   b.box(.147,.065,j*.193,.252,.11,.14,black)
+   b.box(.146,.017,j*.193,.246,.024,.141,0x505462)
+   const shoulder=[-.085,.684,.193*j],elbow=[-.132,.499,.254*j],hand=[-.42,.405,.074*j]
+   b.rod(shoulder,elbow,.098,cloth,segments,.077)
+   b.rod(elbow,hand,.08,paint,segments,.055)
+   b.rod([-.289,.447,.151*j],[-.326,.437,.133*j],.072,trim,segments)
+   b.rod([-.363,.425,.11*j],hand,.064,black,segments)
+   b.rod(hand,[-.464,.417,.044*j],.065,black,segments)
+   b.rod([-.076,.72,.191*j],[-.106,.642,.229*j],.076,trim,segments)
+   b.box(-.057,.927,.152*j,.077,.082,.031,black)
+   b.box(-.055,.939,.169*j,.04,.032,.009,trim)
  }
- b.rod([-.33*x,.427,0],[-.508*x,.427,0],.062,metal,7)
- b.rod([-.508*x,.427,0],[-.606*x,.427,0],.047,0xb6b8bd,7)
- b.rod([-.388*x,.425,0],[-.31*x,.286,0],.03,black,4)
+ b.rod([-.33,.427,0],[-.508,.427,0],.062,metal,7)
+ b.rod([-.508,.427,0],[-.606,.427,0],.047,0xb6b8bd,7)
+ b.rod([-.388,.425,0],[-.31,.286,0],.03,black,4)
  return b.mesh(m.plain)
 }
 export function crew(m,paint=0xe71016,trim=0xffdc32){
- const team=new T.Group(),people=[]
- for(const x of [-1,1]){
-   const original=mechanic(m,x,paint,trim)
-   for(const z of [-1.772,1.67]){
-     const obj=z<0?original:original.clone()
-     team.add(obj);people.push({x,z,obj})
-   }
+ const team=new T.Group(),people=[],model=mechanic(m,paint,trim)
+ const shadows=new Batch()
+ const batch=m.paint?fleet(model,m.plain,4):null
+ if(batch)team.add(batch)
+ for(const x of [-1,1])for(const z of [-1.772,1.67]){
+   const obj=batch?new T.Object3D():model.clone()
+   obj.rotation.set(0,x<0?P:0,0,'ZYX')
+   if(!batch)team.add(obj)
+   people.push({x,z,obj})
+   const a=x*2
+   shadows.quad([a-.62,.004,z+.51],[a+.62,.004,z+.51],[a+.62,.004,z-.51],[a-.62,.004,z-.51],white,UV.shadow)
  }
+ // One flat quad per mechanic, kept on the ground while the wheel gun rises.
+ const shade=shadows.mesh(m.alpha)
+ shade.renderOrder=1;team.add(shade)
  const p=point(pitBox,16.9);team.position.set(p.x,p.y+.05,p.z);team.rotation.y=p.yaw
  return {team,update(r){
    team.visible=Math.abs(delta(r.p.s-pitBox))<68&&!!r.box
    if(!team.visible)return
    const k=r.pit==='stop'?clamp(Math.min(2.2-r.stop,r.stop)*4,0,1):0
    const swap=r.pit==='stop'?Math.sin(P*clamp((2.2-r.stop-.39)/1.37,0,1)):0
+   const reach=2.46-.799*k+.405*swap
+   shade.scale.x=reach*.5
+   let i=0
    for(const {x,z,obj} of people){
-     obj.position.set(x*(2.46-.752*k+.407*swap),.042*k+.011*k*Math.sin(r.time*18),z)
-     obj.rotation.z=x*(k*.086-.051*swap)
+     obj.position.set(x*reach,.029*k+.005*k*Math.sin(r.time*18),z)
+     obj.rotation.z=-x*.106*k
+     if(batch){obj.updateMatrix();batch.setMatrixAt(i++,obj.matrix)}
    }
+   if(batch)batch.instanceMatrix.needsUpdate=true
  }}
 }

@@ -109,34 +109,51 @@ function wheels(b,d,side,z,front,high,trim,close,gpu){
     const vtx=high?b.v(pos(profile[j],a),rubber(a,j),u+(U-u)*(.5+profile[j][0]),v+(V-v)*i/n)
       :b.v(pos(profile[j],a),tint(0x272937,light(a)*(j===0||j===cols-1?.52:1)))
     if(!i||!j)continue
-    b.idx.push(vtx-cols-1,vtx-cols,vtx,vtx-cols-1,vtx,vtx-1)
+    // The final outside row collapses to the hub. Only one triangle has area.
+    if(!high||j<cols-1)b.idx.push(vtx-cols-1,vtx-cols,vtx)
+    b.idx.push(vtx-cols-1,vtx,vtx-1)
    }
  }
- for(let i=1;i<=n;i++){
-   const a=i*2*PI/n,A=a-PI*2/n
-   if(!high){b.tri([x+side*w*.5,y,z],pos([.5,.34],a),pos([.5,.34],A),0x17151d);b.tri([x-side*w*.5,y,z],pos([-.5,.35],a),pos([-.5,.35],A),0x17151d)}
-   if(high){
-     for(let k of [-1,1]){
-      let line=k*(.5-.025)
-      if(!b.stripes)b.stripes=[]
-      b.stripes.push(b.data.length/8)
-      b.quad(pos([line,.359],A),pos([line-k*.025,.37],A),pos([line-k*.025,.37],a),pos([line,.359],a),tint(trim,.82),[.75,.11,.75,.11])
+ // Use indexed closed rings for the tyre shoulder and inner rim. The
+ // circumferential seams need no duplicate vertices on these solid colours.
+ const cap=x-side*w*.505
+ if(!high){
+   for(const sign of [-1,1]){
+     const centre=b.v([x+side*sign*w*.5,y,z],0x17151d)
+     for(let i=0;i<n;i++){
+       const j=b.v(pos(profile[sign>0?cols-1:0],i*2*PI/n),0x17151d)
+       b.idx.push(centre,j,i===0?centre+n:j-1)
      }
-     // Inner face, wheel nut and brake shroud visible in the onboard view.
-     const cap=x-side*w*.505
-     const inner=q=>[cap,y+.328*Math.cos(q),z+.328*Math.sin(q)]
-     b.tri([cap,y,z],inner(a),inner(A),tint(0x282735,.52+.38*Math.max(0,Math.cos(a))))
-     if(front){
-       const rim=q=>[cap-side*.002,y+.234*Math.cos(q),z+.234*Math.sin(q)]
-       const lip=q=>[cap-side*.003,y+.213*Math.cos(q),z+.213*Math.sin(q)]
-       b.quad(rim(A),lip(A),lip(a),rim(a),tint(0x555766,.81+.53*Math.cos(a)),[.75,.11,.75,.11])
-     }
-    }
+   }
+   return
  }
- if(high){
-   let X=x+side*w*.515
-   d.quad([X,y-r,z+side*r],[X,y-r,z-side*r],[X,y+r,z-side*r],[X,y+r,z+side*r],white,UV.wheel)
+ const solid=(pos,c)=>b.v(pos,c,.75,.11)
+ function ring(x,r,outer,tone,offset=0){
+   const start=b.data.length/8
+   for(let i=0;i<n;i++){
+     const a=i*2*PI/n,c=typeof tone==='function'?tone(a):tone
+     const j=solid([x,y+r*Math.cos(a),z+r*Math.sin(a)],c)
+     solid([x+offset,y+outer*Math.cos(a),z+outer*Math.sin(a)],c)
+     const k=i===n-1?start:j+2
+     b.idx.push(j,j+1,k+1,j,k+1,k)
+   }
  }
+ b.stripes=[]
+ for(const k of [-1,1]){
+   b.stripes.push(b.data.length/8)
+   ring(x+side*w*k*.475,.359,.37,tint(trim,.82),-side*w*k*.025)
+ }
+ b.stripeCount=n*2
+ // Inner face and brake shroud in the onboard view.
+ const centre=solid([cap,y,z],tint(0x282735,.62))
+ for(let i=0;i<n;i++){
+   const a=i*2*PI/n
+   const j=solid([cap,y+.328*Math.cos(a),z+.328*Math.sin(a)],tint(0x282735,.52+.38*Math.max(0,Math.cos(a))))
+   b.idx.push(centre,j,i===0?centre+n:j-1)
+ }
+ if(front)ring(cap-side*.002,.234,.213,a=>tint(0x555766,.81+.53*Math.cos(a)),-side*.001)
+ const X=x+side*w*.515
+ d.quad([X,y-r,z+side*r],[X,y-r,z-side*r],[X,y+r,z-side*r],[X,y+r,z+side*r],white,UV.wheel)
 }
 export function formula(m,col,level=0,tyre='Soft',driver=teams[0].drivers[0]){
  const team=teams[driver.team],kit=kits[driver.team]
@@ -317,7 +334,7 @@ export function formula(m,col,level=0,tyre='Soft',driver=teams[0].drivers[0]){
      const axle=group(m,{plain:rubber[j],alpha:rims[j]})
      if(m.trim)axle.children[0].material=m.trim
      const tread=axle.children[0].geometry,cover=axle.children[1].geometry
-     strips.push({tread,cover,indices:rubber[j].stripes})
+     strips.push({tread,cover,indices:rubber[j].stripes,count:rubber[j].stripeCount})
      axle.position.set(...center);axle.userData.center=center
      axle.rotation.order='YXZ'
      car.add(axle);car.userData.rotors.push(axle)
@@ -329,9 +346,9 @@ export function formula(m,col,level=0,tyre='Soft',driver=teams[0].drivers[0]){
      car.userData.tyre=next
      const hard=next==='Hard',[u,v,r,t]=hard?UV.hardWheel:UV.wheel
      edge.setHex(tint(hard?0xeeeeee:0xf52031,.82))
-     for(const {tread,cover,indices} of strips){
+     for(const {tread,cover,indices,count} of strips){
        const a=tread.attributes.color,uv=cover.attributes.uv
-       for(const first of indices)for(let i=first;i<first+4;i++)a.setXYZ(i,edge.r,edge.g,edge.b)
+       for(const first of indices)for(let i=first;i<first+count;i++)a.setXYZ(i,edge.r,edge.g,edge.b)
        a.needsUpdate=true
        uv.setXY(0,u,v);uv.setXY(1,r,v);uv.setXY(2,r,t);uv.setXY(3,u,t);uv.needsUpdate=true
        const src=cover.userData.source

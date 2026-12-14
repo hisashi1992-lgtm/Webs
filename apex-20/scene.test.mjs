@@ -15,6 +15,34 @@ renderer.gpu={setSize(){},renderLists:{dispose(){}}}
 renderer.render=()=>{}
 view.paintSky=()=>{}
 view.effects=()=>{}
+// Exercise wet effects independently from the WebGL driver. Count only
+// rival wakes, excluding the separate player plumes and projected lights.
+function checkSpray(race){
+ const [p,rival]=[race.p,race.cars[8]]
+ const initial=JSON.stringify(race.cars)
+ const oldP=p.v,oldV=rival.v
+ p.v=rival.v=190
+ view.draw(race,.016)
+ const rain=view.rainFX,original=view.fx
+ let calls=0
+ view.fx={canvas:original.canvas,beginPath(){},moveTo(){},lineTo(){},stroke(){},
+   drawImage(sprite,...box){
+     assert(box.every(Number.isFinite))
+     if(sprite===rain.wake)calls++
+   }}
+ for(const level of [0,1,2,3]){
+   renderer.quality.level=level;calls=0
+   rain.draw(view,race,.016)
+   assert.equal(calls,1)
+   assert.equal(view.fx.globalAlpha,1)
+ }
+ renderer.quality.level=2
+ calls=0;view.field[rival.id].mark.visible=false
+ rain.draw(view,race,.016);assert.equal(calls,0)
+ view.fx=original
+ p.v=oldP;rival.v=oldV
+ assert.equal(JSON.stringify(race.cars),initial)
+}
 const previous=[]
 for(let index=0;index<8;index++){
  const i=index%4
@@ -26,6 +54,7 @@ for(let index=0;index<8;index++){
  const skin=view.player.children[0].material.map
  assert.deepEqual([skin.image.width,skin.image.height],[1024,512])
  assert.equal(view.cockpit.material.map,skin)
+ if(race.rain)checkSpray(race)
  const initialState=JSON.stringify(race.cars)
  const exterior=view.player.children[0]
  const lamps=view.track.illumination

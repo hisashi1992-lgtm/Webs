@@ -67,10 +67,6 @@ export class View{
   this.scene=new T.Scene();this.camera=new T.PerspectiveCamera(52,1,.25,500)
   this.sky=document.getElementById('sky').getContext('2d',{alpha:false})
   this.fx=document.getElementById('fx').getContext('2d')
-  this.mist=document.createElement('canvas');this.mist.width=this.mist.height=64
-  let g=this.mist.getContext('2d'),spray=g.createRadialGradient(32,32,0,32,32,31)
-  spray.addColorStop(0,'#e8f6ff48');spray.addColorStop(.5,'#dceeff1a');spray.addColorStop(1,'#d5eaff00')
-  g.fillStyle=spray;g.fillRect(0,0,64,64)
   this.startCount=0
   this.headlight=flare();this.tail=flare(true);this.reflection=flare(true,true)
   this.loc={};this.ahead={};this.behind={};this.bot={};this.shake=0;this.open=0;this.particles=Array.from({length:96},()=>({x:0,y:0,vx:0,vy:0,life:0}));this.cursor=0
