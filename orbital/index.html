@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+    <title>Orbital · Earth Sandbox</title>
+    <meta
+      name="description"
+      content="Spin the globe, explore 40 miniature cities and guide a handful of settlers from a timber village to a neon skyline."
+    />
+    <meta name="theme-color" content="#050b15" />
+    <link rel="icon" href="./logo.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="preload" href="./maps/earth.webp" as="image" />
+  </head>
+  <body>
+    <main id="app">
+      <canvas id="stars"></canvas>
+      <div id="halo"></div>
+      <canvas id="view" aria-label="Interactive Earth and city"></canvas>
+      <div id="markers"></div>
+      <div id="cloudveil"></div>
+      <div class="shade"></div>
+      <header>
+        <div id="logo"><img src="logo.svg" alt="" />ORBITAL</div>
+        <div class="glass" id="clock">
+          <button id="pause" aria-label="Pause simulation"></button
+          ><button id="days" title="World events" aria-label="World events">
+            <span id="day">Day 1</span><i id="alert"></i>
+          </button>
+          <button id="speed" title="Change simulation speed"></button>
+        </div>
+        <div class="utils">
+          <button class="glass" id="volume" title="Sound"></button
+          ><button class="glass" id="settings" title="Game menu" data-i="settings"></button
+          ><button class="glass" id="full" title="Fullscreen" data-i="maximize"></button>
+        </div>
+      </header>
+      <section id="country" class="glass">
+        <button id="choose">
+          <img id="flag" alt="" /><span id="name"></span><i data-i="chevron-down"></i>
+        </button>
+        <button id="detail" aria-label="Country details">
+          <span class="line"
+            ><i data-i="users-round"></i><span>Population</span><strong id="population"></strong
+          ></span>
+          <span class="line"
+            ><i data-i="wind"></i><span>Pollution</span><strong id="pollution"></strong
+          ></span>
+          <span class="line"><i id="temperIcon"></i><span>Culture</span><strong id="culture"></strong></span>
+          <span id="war"></span>
+        </button>
+        <button id="enter"></button>
+      </section>
+      <nav id="lenses" class="glass" aria-label="City camera">
+        <button id="places" data-i="map-pin"></button>
+        <button id="dragMode"></button>
+        <button id="street"></button>
+      </nav>
+      <aside>
+        <button class="glass" id="focus" title="Center selected location" data-i="locate-fixed"></button>
+        <div class="glass" id="zoom">
+          <button id="closer" title="Zoom in" data-i="plus"></button
+          ><button id="farther" title="Zoom out" data-i="minus"></button>
+        </div>
+        <button class="glass" id="earth" title="Globe view" data-i="earth"></button>
+      </aside>
+      <div id="dock">
+        <button id="statusLine"></button>
+        <div id="prompt"></div>
+        <div id="tools" class="glass"></div>
+      </div>
+      <div role="status" id="toast"></div>
+      <section id="pop" class="glass" hidden></section>
+      <dialog class="glass" id="dialog"></dialog>
+      <div id="loading">
+        <img src="logo.svg" alt="" />
+        <div>Loading Earth…</div>
+      </div>
+    </main>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
