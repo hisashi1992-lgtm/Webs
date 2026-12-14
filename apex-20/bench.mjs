@@ -32,8 +32,15 @@ const pct=(list,f)=>+list.sort((a,b)=>a-b)[Math.floor((list.length-1)*f)].toFixe
 const n=Number(process.env.FRAMES)||180
 let r=new Race(false,3,44),start=performance.now()
 await view.init(r)
-// Exclude DOM, Canvas2D compositing and display for a repeatable CPU raster benchmark.
-view.renderer.ctx.putImageData=()=>{};view.paintSky=()=>{};view.effects=()=>{}
+// Keep the sky and final screen presentation out of the timed loop.
+view.renderer.ctx.putImageData=()=>{};view.paintSky=()=>{}
+const effects=!!process.env.EFFECTS
+if(!effects)view.effects=()=>{}
+if(process.env.ONBOARD)view.onboard=true
+function draw(r,dt){
+ view.draw(r,dt,1)
+ if(effects)view.fx.getImageData(0,0,1,1)
+}
 console.log('load ms',Math.round(performance.now()-start),view.renderer.canvas.width,view.renderer.canvas.height)
 for(const test of ['grid','pass','wet night','pit']){
  const rain=test==='wet night'
@@ -48,12 +55,14 @@ for(const test of ['grid','pass','wet night','pit']){
   r.box=true;r.pit='entry';r.pitAt=pitIn;r.pitX=3;r.next='Hard';r.damage=15
  }
  view.reset(r)
- for(let j=0;j<8;j++)view.draw(r,.016,1)
+ for(let j=0;j<8;j++)draw(r,.016)
  const times=[],tris=[],calls=[]
  for(let i=0;i<n;i++){
+   // Discard deferred drawing commands held by the headless canvas backend.
+   if(effects&&i%8===0)view.fx.canvas.width=innerWidth
    const a=performance.now()
    for(let j=0;j<3;j++)r.step(1/90,{steer:0,brake:false})
-   view.draw(r,1/30,1)
+   draw(r,1/30)
    times.push(performance.now()-a);calls.push(view.renderer.calls);tris.push(view.renderer.tris)
  }
  if(test==='pit'&&n>=180)assert.equal(r.stops,1)

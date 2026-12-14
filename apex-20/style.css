@@ -744,3 +744,24 @@ input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{appearance:non
 .proximity svg{width:86%;height:70%;filter:drop-shadow(0 1px 2px #5b1501)}
 #nearLeft{left:env(safe-area-inset-left,0px)}
 #nearRight{right:env(safe-area-inset-right,0px);transform:translateY(-50%) scaleX(-1)}
+
+/* Camera selection leaves the pedal and steering zones untouched. */
+#cam[aria-pressed=true]{color:#a6ffeb;border-color:#62ffe7a8;background:linear-gradient(145deg,#20403c,#091923)}
+@media(orientation:landscape) and (max-width:845px){
+ .playing #settingsTop{gap:5px}
+ #topStats{left:46%}
+ #topStats div,#clock{padding-inline:.45em}
+}
+@media(orientation:landscape) and (max-width:660px){
+ #clock{display:none}
+ #topStats{left:44%}
+}
+@media(orientation:landscape) and (max-width:505px){
+ .playing #settingsTop{display:grid;grid-template-columns:repeat(2,var(--tool))}
+ #topStats{left:51%}
+ #mapPanel{top:calc(var(--top) + 2 * var(--tool) + 9px);width:88px}
+}
+@media(orientation:portrait) and (max-width:365px){
+ .playing #settingsTop{gap:4px}
+ #crew{padding-inline:.55em;gap:.4em}
+}

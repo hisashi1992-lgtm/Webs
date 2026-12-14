@@ -4,9 +4,9 @@ const FULL=[0,0,1,1],lin=Array.from({length:256},(_,i)=>new T.Color().setRGB(i/2
 export function tint(c,b){return Math.min(255,(c>>16)*b|0)<<16|Math.min(255,((c>>8)&255)*b|0)<<8|Math.min(255,(c&255)*b|0)}
 export const add=(p,x,y,z)=>[p[0]+x,p[1]+y,p[2]+z]
 export class Batch{
- constructor(){this.data=[];this.idx=[]}
- v(a,c,u=0,v=0){const n=this.data.length/8;this.data.push(...a,c>>16,(c>>8)&255,c&255,u,v);return n}
- quad(a,b,c,d,color,uv=FULL){
+ constructor(uv=FULL){this.data=[];this.idx=[];this.uv=uv}
+ v(a,c,u=this.uv[0],v=this.uv[1]){const n=this.data.length/8;this.data.push(...a,c>>16,(c>>8)&255,c&255,u,v);return n}
+ quad(a,b,c,d,color,uv=this.uv){
   let grad=Array.isArray(color),[u,v,r,t]=uv
   let n=this.v(a,grad?color[0]:color,u,v);this.v(b,grad?color[1]:color,r,v);this.v(c,grad?color[2]:color,r,t);this.v(d,grad?color[3]:color,u,t)
   this.idx.push(n,n+1,n+2,n,n+2,n+3)
@@ -24,12 +24,15 @@ export class Batch{
  rod(a,b,r,c,n=5,r2=r){
    let ax=new T.Vector3(...b).sub(new T.Vector3(...a)).normalize()
    let U=new T.Vector3(Math.abs(ax.y)>.96?1:0,Math.abs(ax.y)>.96?0:1,0).cross(ax).normalize(),V=ax.clone().cross(U)
-   let l,h
-   for(let i=0;i<=n;i++){
-    let A=i/n*6.2831853,q=U.clone().multiplyScalar(Math.cos(A)).addScaledVector(V,Math.sin(A))
-    let s=add(a,q.x*r,q.y*r,q.z*r),t=add(b,q.x*r2,q.y*r2,q.z*r2)
-    if(i)this.quad(l,s,t,h,tint(c,.89+.28*q.y-.16*q.x))
-    l=s;h=t
+   // Adjacent faces share each tube edge, including the final seam.
+   const first=this.data.length/8
+   for(let i=0;i<n;i++){
+     const A=i/n*2*Math.PI,q=U.clone().multiplyScalar(Math.cos(A)).addScaledVector(V,Math.sin(A))
+     const shade=tint(c,.89+.28*q.y-.16*q.x)
+     const k=this.v(add(a,q.x*r,q.y*r,q.z*r),shade)
+     this.v(add(b,q.x*r2,q.y*r2,q.z*r2),shade)
+     const j=i===n-1?first:k+2
+     this.idx.push(k,j,j+1,k,j+1,k+1)
    }
  }
  mesh(m){

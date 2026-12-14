@@ -25,6 +25,35 @@ for(let index=0;index<8;index++){
  assert(view.player.children[0].material.isMeshStandardMaterial)
  const skin=view.player.children[0].material.map
  assert.deepEqual([skin.image.width,skin.image.height],[1024,512])
+ assert.equal(view.cockpit.material.map,skin)
+ const initialState=JSON.stringify(race.cars)
+ const exterior=view.player.children[0]
+ const lamps=view.track.illumination
+ for(const d of [-20,0,123,LEN-1,LEN+104]){
+   const intensity=lamps(d,2)
+   assert(intensity>=0&&intensity<=1)
+   assert.equal(intensity,lamps(d+LEN,2))
+ }
+ // Switching, resizing and automatically showing service use a single view.
+ for(const [width,height] of [[390,844],[844,390]]){
+   globalThis.innerWidth=width;globalThis.innerHeight=height;view.resize()
+   for(const [requested,spin,pit,expected] of [
+     [false,0,'',false],[true,0,'',true],[true,1,'',false],
+     [true,0,'stop',false],[true,0,'exit',true],[false,0,'',false]
+   ]){
+     view.onboard=requested;race.spin=spin;race.pit=pit
+     view.draw(race,.016)
+     assert.equal(view.onCar,expected)
+     assert.equal(view.cockpit.visible,expected)
+     assert.equal(exterior.visible,!expected)
+     assert.equal(view.player.userData.rotors.filter(w=>w.visible).length,expected?2:4)
+     assert(view.camera.matrixWorld.elements.every(Number.isFinite))
+     assert(view.shadows.isInstancedMesh)
+     assert.equal(view.shadows.count,view.field.filter(f=>f.mark.visible).length)
+     assert(view.shadows.instanceMatrix.array.every(Number.isFinite))
+   }
+ }
+ assert.equal(JSON.stringify(race.cars),initialState)
  const shader={vertexShader:'#include <color_vertex>'}
  view.instances[0].material.onBeforeCompile(shader)
  assert(shader.vertexShader.includes('vColor.ggg * wingPaint'))
@@ -59,11 +88,16 @@ for(let index=0;index<8;index++){
  let buffers=0,texels=0,pages=0
  for(const g of geometry){
    assert(!g.userData.source)
+   const count=g.attributes.position.count
+   assert(g.index.array.every(j=>j<count))
+   for(const attr of Object.values(g.attributes))assert(attr.array.every(Number.isFinite))
    for(const a of [...Object.values(g.attributes),g.index])buffers+=a?.array.byteLength||0
  }
  for(const map of maps)texels+=map.image.width*map.image.height*4*(map.generateMipmaps?4/3:1)
  for(const c of view.track.chunks)for(const page of [c.foliage,c.fences])pages+=page.data.byteLength+page.index.byteLength
  const stats={geometry:geometry.size,textures:maps.size,bytes:buffers,mapEstimate:Math.round(texels),pages}
+ assert.equal(stats.textures,6)
+ if(i===0)assert(stats.bytes<5468042)
  if(i<index)assert.deepEqual(stats,previous[i])
  previous[i]=stats
  console.log(circuit.title,JSON.stringify(stats))

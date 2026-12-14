@@ -110,6 +110,7 @@ function gauge(){
  const revs=state==='grid'?5.95+.68*Math.sin((3.15-gridTime)*13):rpm
  const lit=clamp(Math.round((revs-3.7)*1.74),0,16)
  readout.classList.toggle('shift',lit>=15&&gear<8)
+ view.shiftLights=lit
  if(lit===lastLED)return
  lastLED=lit
  const ctx=$('rpm').getContext('2d')
@@ -251,17 +252,17 @@ async function start(){
  }
  label('pausedTrack',circuit.title+'  ·  '+driver.name+' #'+driver.number)
  state='grid';towerTime=0;mapTime=0;lit=0;gridTime=3.15;last=0;clock.remainder=0;msgTime=0;profile.clear()
- release();toggleCrew(false);tyres('Soft');panel('');show('home',false);show('hud',true);show('pause',true)
+ release();toggleCrew(false);tyres('Soft');panel('');show('home',false);show('hud',true);show('pause',true);show('cam',true)
  document.body.classList.add('playing')
  show('stage',true);show('startLights',true);show('msg',false)
  for(let l of $('startLights').children)l.classList.remove('on')
- view.reset(race);view.resize();updateHUD()
+ view.startCount=0;view.reset(race);view.resize();updateHUD()
  if(audio.enabled){audio.start();audio.mute(false)}
  view.draw(race,1/60);audio.update(race,true)
  if(document.hidden||lost)pause()
 }
 function home(){
- profile.clear();state='home';$('home').inert=false;panel('');release();toggleCrew(false);show('home',true);show('stage',false);show('hud',false);show('pause',false)
+ profile.clear();state='home';$('home').inert=false;panel('');release();toggleCrew(false);show('home',true);show('stage',false);show('hud',false);show('pause',false);show('cam',false)
  document.body.classList.remove('playing');audio.mute(true);conditions(rain)
 }
 function pause(){
@@ -292,6 +293,12 @@ on('help',()=>{state='help';panel('instructions')})
 on('closeHelp',()=>{panel('');state='home'})
 on('start',start);on('restart',start);on('again',start);on('resume',resume);on('leave',home);on('homeBtn',home)
 on('dry',()=>conditions(false));on('rain',()=>conditions(true));on('pause',pause)
+on('cam',()=>{
+ if(!view||lost||!['grid','race'].includes(state))return
+ view.onboard=!view.onboard
+ press('cam',view.onboard)
+ if(state==='grid')view.draw(race,0)
+})
 on('volume',()=>{
  audio.enabled=!audio.enabled
  if(audio.enabled)audio.start()
@@ -345,6 +352,7 @@ addEventListener('keydown',e=>{
  if(e.repeat)return
  if(e.code==='KeyE'||e.code==='ShiftLeft')$('drs').click()
  if(e.code==='KeyC')$('crew').click()
+ if(e.code==='KeyV')$('cam').click()
  if(e.code==='KeyM')$('volume').click()
 })
 addEventListener('keyup',e=>{if(keys[e.code])change(keys[e.code],e.code,false)})
@@ -382,13 +390,14 @@ function events(){
 function frame(now){
  if(state==='race'||state==='grid'){
   const raw=last?(now-last)*.001:1/60,dt=clamp(raw,0,.14);last=now
-  let alpha=1
+  let alpha=1,signalChanged=false
+  const previousLED=lastLED
   if(state==='race')view.renderer.adapt(raw)
   if(state==='grid'){
    gridTime-=dt
    let n=clamp(Math.floor((3.15-gridTime)/.48),0,5)
-   if(n!==lit){lit=n;audio.tone(450,.14,.22);Array.from($('startLights').children).forEach((l,i)=>l.classList.toggle('on',i<lit))}
-   if(gridTime<=0){state='race';show('startLights',false);audio.tone(988,.42,.28);message('Go!','good',1.14)}
+   if(n!==lit){signalChanged=true;view.startCount=lit=n;audio.tone(450,.14,.22);Array.from($('startLights').children).forEach((l,i)=>l.classList.toggle('on',i<lit))}
+   if(gridTime<=0){view.startCount=0;state='race';show('startLights',false);audio.tone(988,.42,.28);message('Go!','good',1.14)}
   }else{
    alpha=clock.tick(dt,race,input)
    events()
@@ -399,7 +408,7 @@ function frame(now){
   // Reuse the still grid image during the lights. Only the rain, sound
   // and HUD need updates until launch. A resize redraws the whole scene.
   if(state==='grid'){
-    if(race.rain)view.effects(race,dt,view.player)
+    if(race.rain||signalChanged||view.onCar&&lastLED!==previousLED)view.effects(race,dt,view.player)
   }else{
     view.draw(race,dt,alpha);profile.sample(view,raw,now)
   }

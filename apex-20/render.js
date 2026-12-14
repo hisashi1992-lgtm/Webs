@@ -10,6 +10,7 @@ export class Renderer{
    this.canvas=canvas
    this.vp=new T.Matrix4();this.frustum=new T.Frustum();this.mx=new T.Matrix4()
    this.meshes=new Map();this.maps=new Map()
+   this.center=new T.Vector3()
    this.drawList=[];this.scale=1;this.quality=new Quality()
  }
  async init(){
@@ -60,8 +61,11 @@ export class Renderer{
    if(saved){
      if(g.userData.revision){
        if(g.userData.revision!==saved.revision){
-        new Float32Array(this.cpu.memory.buffer,saved.v,g.userData.source.length).set(g.userData.source)
-        new Uint32Array(this.cpu.memory.buffer,saved.i,g.index.count).set(g.index.array)
+        saved.count=g.userData.activeCount??saved.count
+        const source=g.userData.source
+        const n=Math.min(g.index.count,g.drawRange.count)
+        new Float32Array(this.cpu.memory.buffer,saved.v,saved.count*8).set(source.subarray(0,saved.count*8))
+        new Uint32Array(this.cpu.memory.buffer,saved.i,n).set(g.index.array.subarray(0,n))
         saved.revision=g.userData.revision;saved.n=Math.min(g.index.count,g.drawRange.count)
        }
        return saved
@@ -95,7 +99,7 @@ export class Renderer{
    const v=this.alloc(arr.byteLength),i=this.alloc(idx.length*4)
    new Float32Array(this.cpu.memory.buffer,v,arr.length).set(arr)
    new Uint32Array(this.cpu.memory.buffer,i,idx.length).set(idx)
-   saved={v,count,i,revision:g.userData.revision,n:Math.min(idx.length,g.drawRange.count),tex,map:m?.id,version:0};this.meshes.set(id,saved)
+   saved={v,count:g.userData.activeCount??count,i,revision:g.userData.revision,n:Math.min(idx.length,g.drawRange.count),tex,map:m?.id,version:0};this.meshes.set(id,saved)
    return g.attributes.color.version?this.upload(mesh):saved
  }
  render(scene,camera){
@@ -105,8 +109,13 @@ export class Renderer{
    this.vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
    this.frustum.setFromProjectionMatrix(this.vp)
    this.drawList.length=0
-   scene.traverseVisible(m=>{if(m.isMesh&&(!m.frustumCulled||this.frustum.intersectsObject(m)))this.drawList.push(m)})
-   this.drawList.sort((a,b)=>a.renderOrder-b.renderOrder||a.geometry.boundingSphere.center.distanceToSquared(camera.position)-b.geometry.boundingSphere.center.distanceToSquared(camera.position))
+   // Measure each visible centre in world space once before sorting.
+   scene.traverseVisible(m=>{
+     if(!m.isMesh||(m.frustumCulled&&!this.frustum.intersectsObject(m)))return
+     m.userData.depth=this.center.copy(m.geometry.boundingSphere.center).applyMatrix4(m.matrixWorld).distanceToSquared(camera.position)
+     this.drawList.push(m)
+   })
+   this.drawList.sort((a,b)=>a.renderOrder-b.renderOrder||a.userData.depth-b.userData.depth)
    cpu.start(w,h,scene.fog.color.getHex(),scene.fog.far,this.base)
    this.tris=0;this.calls=this.drawList.length
    for(const m of this.drawList){

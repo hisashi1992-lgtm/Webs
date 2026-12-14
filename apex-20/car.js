@@ -2,65 +2,62 @@ import {teams,drivers} from './grid.js'
 import * as T from 'three/src/Three.js'
 import {Batch,tint,group,white} from './mesh.js'
 import {UV,tile} from './materials.js'
-import {kits,panelUV,wingBox} from './livery.js'
+import {kits,panelUV,wingBox,gripUV} from './livery.js'
 const PI=Math.PI, black=0x191720,graphite=0x383643
 function reflect(color,shine){
  const mix=(c,hi)=>Math.min(255,c+(hi-c)*shine)|0
  return (mix(color>>16,239)<<16)|(mix(color>>8&255,245)<<8)|mix(color&255,255)
 }
 // Longitudinal sections [z, bottom, top, radiusX, centerX] with superellipse cross-sections.
-function project(b,key,right){
- const part=key==='nose'?key:key+(right?'R':'')
- const [u,v,r,t]=panelUV[part],a=b.data
- for(let k=a.length-32;k<a.length;k+=8){
-  const x=a[k],y=a[k+1],z=a[k+2]
-  const s=key==='nose'?(.5+x/.59):key==='cover'?z/2.2:(z+.836)/2.436
-  const h=key==='nose'?(z+2.89)/1.94:key==='cover'?(y-.18)/.865:(y-.136)/.487
-  a[k+6]=u+(r-u)*Math.min(1,Math.max(0,s))
-  a[k+7]=v+(t-v)*Math.min(1,Math.max(0,h))
- }
-}
+// Split only at mirrored UV seams and the unpainted end of the nose.
 function body(b,rows,c,n,round=.7,metal=false,panel=''){
- let last,lastColor
- for(let [z,y0,y1,w,x=0,col=c] of rows){
-   const ring=[],colors=[]
-   for(let j=0;j<=n;j++){
-    let a=j/n*PI*2,s=Math.sin(a),t=Math.cos(a)
-    let px=Math.sign(s)*Math.abs(s)**round,py=Math.sign(t)*Math.abs(t)**round
-    ring.push([x+px*w,(y0+y1)*.5+py*(y1-y0)*.5,z])
-    let light=.61+.38*t-.22*s+.41*Math.pow(Math.max(0,t*.78-s*.625),12)+.32*Math.pow(Math.max(0,t*.82+s*.572),24)
-    let shade=tint(col,light)
-    if(metal){
-      // A cool sky reflection above the beltline and narrow strip highlights.
-      const shine=.29*Math.pow(Math.max(0,t*.825-s*.565),18)+.49*Math.pow(Math.max(0,t*.54+s*.842),26)+.11*Math.max(0,t)
-      shade=reflect(shade,shine)
-    }
-    colors.push(shade)
-    if(last&&j){
-     if(metal){
-      const start=b.data.length/8
-      if(!b.glints)b.glints=[]
-      for(let i=0;i<4;i++){
-       const q=a-(i<2?PI*2/n:0)
-       b.glints.push(start+i,Math.sin(q),Math.cos(q))
-      }
-     }
-     const mapped=metal&&panel&&(panel!=='nose'||z<=-.62)
-     const shades=[lastColor[j-1],colors[j-1],colors[j],lastColor[j]]
-     b.quad(last[j-1],ring[j-1],ring[j],last[j],shades)
-     if(mapped){
-       project(b,panel,panel==='pod'?x>0:j<=n/2)
-       // Apply the same surface lighting to every paint hue.
-       for(let i=0;i<4;i++){
-         const k=b.data.length-32+i*8+3
-         const light=Math.min(255,Math.round(166+86*Math.cos(a-(i<2?2*PI/n:0))-22*s))
-         b.data[k]=b.data[k+1]=b.data[k+2]=light
+ if(metal&&!b.glints)b.glints=[]
+ const angle=Array.from({length:n+1},(_,j)=>{
+   const s=Math.sin(2*PI*j/n),t=Math.cos(2*PI*j/n)
+   const light=.61+.38*t-.22*s+.41*Math.pow(Math.max(0,t*.78-s*.625),12)+.32*Math.pow(Math.max(0,t*.82+s*.572),24)
+   const shine=metal?.29*Math.pow(Math.max(0,t*.825-s*.565),18)+.49*Math.pow(Math.max(0,t*.54+s*.842),26)+.11*Math.max(0,t):0
+   return {s,t,px:Math.sign(s)*Math.abs(s)**round,py:Math.sign(t)*Math.abs(t)**round,light,shine}
+ })
+ function strip(j0,j1,first,last,key){
+   const [u,v,U,V]=key?panelUV[key]:[0,0,0,0]
+   const width=j1-j0+1
+   for(let row=first;row<=last;row++){
+     const [z,y0,y1,w,cx=0,col=c]=rows[row]
+     for(let j=j0;j<=j1;j++){
+       const {s,t,px,py,light,shine}=angle[j]
+       const x=cx+px*w,y=(y0+y1)*.5+py*(y1-y0)*.5
+       let shade,tx=0,ty=0
+       if(key){
+         const a=panel==='nose'?.5+x/.59:panel==='cover'?z/2.2:(z+.836)/2.436
+         const h=panel==='nose'?(z+2.89)/1.94:panel==='cover'?(y-.18)/.865:(y-.136)/.487
+         tx=u+(U-u)*Math.min(1,Math.max(0,a))
+         ty=v+(V-v)*Math.min(1,Math.max(0,h))
+         shade=0x010101*Math.min(255,Math.round(166+86*t-22*s))
+       }else{
+         shade=tint(col,light)
+         if(metal)shade=reflect(shade,shine)
+       }
+       const id=b.v([x,y,z],shade,tx,ty)
+       if(metal)b.glints.push(id,s,t)
+       if(row>first&&j>j0){
+         const prev=id-width
+         b.idx.push(prev-1,id-1,id,prev-1,id,prev)
        }
      }
-    }
    }
-   last=ring;lastColor=colors
  }
+ const end=rows.length-1
+ if(!metal&&n<=7){
+   // The closed lower arc is hidden by the floor at medium distance.
+   strip(0,Math.ceil(n*.35),0,end,'')
+   strip(Math.floor(n*.65),n,0,end,'')
+ }else if(!metal||!panel)strip(0,n,0,end,'')
+ else if(panel==='cover'){
+   strip(0,n/2,0,end,'coverR');strip(n/2,n,0,end,'cover')
+ }else if(panel==='nose'){
+   const cut=rows.findIndex(row=>row[0]>=-.62)
+   strip(0,n,0,cut,'nose');strip(0,n,cut,end,'')
+ }else strip(0,n,0,end,rows[0][4]>0?'podR':'pod')
 }
 // Only the player's curved panels need moving highlights. No environment map or
 // second scene pass. Update when the heading changes by more than a degree.
@@ -68,16 +65,19 @@ function polish(mesh,glints){
  const attr=mesh.geometry.attributes.color,base=attr.array.slice()
  mesh.geometry.userData.glints=glints
  attr.setUsage(T.DynamicDrawUsage)
- let last=Infinity
- return (angle)=>{
-  if(Math.abs(last-angle)<.021)return
-  last=angle
+ let last=Infinity,exposure=-1
+ return (angle,pool=1)=>{
+  const band=Math.round(pool*9)
+  if(Math.abs(last-angle)<.024&&exposure===band)return
+  last=angle;exposure=band
+  const ambient=.74+.26*pool
   const side=.68*Math.cos(angle+.48),top=Math.sqrt(1-side*side)
   for(let i=0;i<glints.length;i+=3){
    const index=glints[i],x=glints[i+1],y=glints[i+2],light=Math.max(0,x*side+y*top)
-   const level=.42*light**36+.095*light**7
+   const l2=light*light,l4=l2*l2,l8=l4*l4,l16=l8*l8
+   const level=(.42*l16*l16*l4+.095*l8)*(.5+.5*pool)
    const k=3*index
-   attr.setXYZ(index,base[k]+(1-base[k])*level,base[k+1]+(.88-base[k+1])*level,base[k+2]+(.78-base[k+2])*level)
+   attr.setXYZ(index,base[k]*ambient+(1-base[k])*level,base[k+1]*ambient+(.88-base[k+1])*level,base[k+2]*ambient+(.78-base[k+2])*level)
   }
   attr.needsUpdate=true
  }
@@ -102,12 +102,14 @@ function wheels(b,d,side,z,front,high,trim,close,gpu){
  // The tyre profile shares vertices between adjacent quads. Keep coloured
  // tyre rings separate for quick compound changes at the pit stop.
  const cols=profile.length-(high?0:1)
+ const [u,v,U,V]=gripUV
  for(let i=0;i<=n;i++){
    const a=i*2*PI/n
    for(let j=0;j<cols;j++){
-    const v=b.v(pos(profile[j],a),high?rubber(a,j):tint(0x302d35,light(a)))
+    const vtx=high?b.v(pos(profile[j],a),rubber(a,j),u+(U-u)*(.5+profile[j][0]),v+(V-v)*i/n)
+      :b.v(pos(profile[j],a),tint(0x272937,light(a)*(j===0||j===cols-1?.52:1)))
     if(!i||!j)continue
-    b.idx.push(v-cols-1,v-cols,v,v-cols-1,v,v-1)
+    b.idx.push(vtx-cols-1,vtx-cols,vtx,vtx-cols-1,vtx,vtx-1)
    }
  }
  for(let i=1;i<=n;i++){
@@ -118,9 +120,17 @@ function wheels(b,d,side,z,front,high,trim,close,gpu){
       let line=k*(.5-.025)
       if(!b.stripes)b.stripes=[]
       b.stripes.push(b.data.length/8)
-      b.quad(pos([line,.359],A),pos([line-k*.025,.37],A),pos([line-k*.025,.37],a),pos([line,.359],a),tint(trim,.82))
+      b.quad(pos([line,.359],A),pos([line-k*.025,.37],A),pos([line-k*.025,.37],a),pos([line,.359],a),tint(trim,.82),[.75,.11,.75,.11])
      }
-     b.tri([x-side*w*.49,y,z],pos([-.495,.338],a),pos([-.495,.338],A),black)
+     // Inner face, wheel nut and brake shroud visible in the onboard view.
+     const cap=x-side*w*.505
+     const inner=q=>[cap,y+.328*Math.cos(q),z+.328*Math.sin(q)]
+     b.tri([cap,y,z],inner(a),inner(A),tint(0x282735,.52+.38*Math.max(0,Math.cos(a))))
+     if(front){
+       const rim=q=>[cap-side*.002,y+.234*Math.cos(q),z+.234*Math.sin(q)]
+       const lip=q=>[cap-side*.003,y+.213*Math.cos(q),z+.213*Math.sin(q)]
+       b.quad(rim(A),lip(A),lip(a),rim(a),tint(0x555766,.81+.53*Math.cos(a)),[.75,.11,.75,.11])
+     }
     }
  }
  if(high){
@@ -134,7 +144,7 @@ export function formula(m,col,level=0,tyre='Soft',driver=teams[0].drivers[0]){
  const template=level!==0&&col===0xff0000
  const accent=template?0x0000ff:team.trim,cover=template?0x00ff00:kit[6]
  const wingColor=template?0x00ffff:kit[7]
- const high=level===0,mid=level<=1,close=level===.5
+ const high=level===0,mid=level<1,close=level===.5
  let b=new Batch(),d=new Batch(),a=new Batch(),carbon=high?new Batch():b
  const rubber=[],rims=[]
  const wheelCenters=[]
@@ -142,7 +152,8 @@ export function formula(m,col,level=0,tyre='Soft',driver=teams[0].drivers[0]){
  // Floor, longitudinal skid blocks, diffuser tunnels
  carbon.box(0,.134,.24,1.775,.084,3.83,0x33313d)
  b.box(0,.187,1.98,1.23,.12,.87,0x0e0e16)
- for(let k=-3;k<=3;k++)b.box(k*.171,.16,2.29,.019,.205,.38,graphite)
+ if(mid)for(let k=-3;k<=3;k++)b.box(k*.171,.16,2.29,.019,.205,.38,graphite)
+ else for(let k=-2;k<=2;k++)lampPanel(b,k*.193,.16,2.48,.014,.099,graphite)
  body(b,[[-2.88,.15,.16,.08],[-2.78,.142,.249,.135],[-2.5,.21,.32,.158],[-1.88,.302,.493,.194],[-1.19,.249,.595,.237],[-.62,.18,.637,.288],[.14,.13,.66,.36],[.94,.15,.53,.324],[1.86,.2,.35,.178],[2.1,.2,.21,.13]],col,high?24:close?16:7,.72,high,'nose')
  // Coke-bottle rear body, dorsal fin, air inlet
  body(b,[[.016,.38,.75,.165],[.21,.36,.956,.248],[.47,.32,.91,.285],[.85,.28,.765,.27],[1.4,.2,.57,.2],[1.89,.21,.445,.176],[2.1,.19,.37,.16]],cover,high?24:close?16:7,.87,high,'cover')
@@ -171,9 +182,9 @@ export function formula(m,col,level=0,tyre='Soft',driver=teams[0].drivers[0]){
  for(const s of [-1,1]){
    // Sidepods, undercut cooling inlets, edge vanes
    body(b,[[-.755,.34,.46,.215,s*.535,deep],[-.62,.286,.574,.291,s*.53],[-.22,.23,.604,.322,s*.543],[.31,.18,.56,.31,s*.534],[.79,.174,.43,.284,s*.505],[1.34,.16,.32,.16,s*.431],[1.73,.153,.189,.095,s*.316]],col,high?20:close?12:6,.62,high,'pod')
-   b.box(s*.89,.19,.169,.027,.082,2.4,deep)
-   b.box(s*.534,.42,-.76,.406,.104,.024,black)
-   b.box(s*.45,.53,1.952,.043,.47,.1,black)
+   if(mid)b.box(s*.89,.19,.169,.027,.082,2.4,deep)
+   if(mid)b.box(s*.534,.42,-.76,.406,.104,.024,black)
+   if(mid)b.box(s*.45,.53,1.952,.043,.47,.1,black)
    if(high){
      const edge=team.id===10&&s>0?white:accent
      b.quad([s*.78,.54,.287],[s*.81,.512,.287],[s*.649,.345,1.10],[s*.604,.391,1.10],edge)
@@ -194,7 +205,7 @@ export function formula(m,col,level=0,tyre='Soft',driver=teams[0].drivers[0]){
     const i=wheelCenters.length
     if(high){
      wheelCenters.push([s*(z<0?.924:.902),.394,z])
-     rubber.push(new Batch());rims.push(new Batch())
+     rubber.push(new Batch([.75,.11,.75,.11]));rims.push(new Batch())
     }
     wheels(high?rubber[i]:b,high?rims[i]:a,s,z,z<0,high,trim,close,!!m.paint)
     for(const h of mid?[.227,.45]:[.29]){
@@ -213,15 +224,16 @@ export function formula(m,col,level=0,tyre='Soft',driver=teams[0].drivers[0]){
     b.quad([s*.092,h,z],[s*1.092,h+.014,z+.137],[s*1.092,h+.057,z+.275],[s*.092,h+.034,z+.135],j===0||j===3?col:graphite)
    }
    b.quad([s*1.089,.071,-2.8],[s*1.095,.073,-2.147],[s*1.088,.393,-2.203],[s*1.089,.267,-2.661],high?white:col,high?plateUV(panelUV.front):undefined)
-   b.box(s*.171,.553,2.128,.036,.65,.135,0x24232c)
+   if(mid)b.box(s*.171,.553,2.128,.036,.65,.135,0x24232c)
+   else lampPanel(b,s*.171,.554,2.20,.022,.319,0x24232c)
    // Rear end plates with a cutaway lower edge
    b.quad([s*.598,.465,2.045],[s*.606,.62,2.472],[s*.603,1.004,2.485],[s*.596,.959,2.036],high?white:col,high?plateUV(panelUV.end):undefined)
-   b.box(s*.585,.774,2.457,.034,.192,.024,0xff282c)
+   if(mid)b.box(s*.585,.774,2.457,.034,.192,.024,0xff282c)
  }
  b.box(0,.713,2.234,1.205,.065,.425,graphite)
- b.box(0,.62,2.256,1.139,.049,.284,black)
+ if(mid)b.box(0,.62,2.256,1.139,.049,.284,black)
  b.box(0,.448,2.24,.178,.172,.32,0x17151d)
- b.box(0,.438,2.407,.119,.082,.025,0x07080f)
+ if(mid)b.box(0,.438,2.407,.119,.082,.025,0x07080f)
  b.box(0,.268,2.437,.083,.097,.029,0xef121e)
  if(high){
   // Channel the carbon diffuser into the trailing edge, with silver strakes.
@@ -256,7 +268,7 @@ export function formula(m,col,level=0,tyre='Soft',driver=teams[0].drivers[0]){
   }
  }else{
   b.box(0,.865,2.338,1.168,.218,.177,wingColor)
-  b.box(0,.932,2.436,1.099,.035,.016,accent)
+  lampPanel(b,0,.932,2.439,.55,.018,accent)
  }
  if(close){
    body(b,[[-.73,.58,.64,.18],[-.34,.56,.83,.19],[-.22,.56,.75,.15]],graphite,10)
@@ -303,6 +315,7 @@ export function formula(m,col,level=0,tyre='Soft',driver=teams[0].drivers[0]){
        for(let k=0;k<vertices.length;k+=8)for(let n=0;n<3;n++)vertices[k+n]-=center[n]
      }
      const axle=group(m,{plain:rubber[j],alpha:rims[j]})
+     if(m.trim)axle.children[0].material=m.trim
      const tread=axle.children[0].geometry,cover=axle.children[1].geometry
      strips.push({tread,cover,indices:rubber[j].stripes})
      axle.position.set(...center);axle.userData.center=center
@@ -355,11 +368,60 @@ export function shadow(m){
  }
  let sh=a.mesh(m.alpha);sh.renderOrder=1;return sh
 }
-export function rearLivery(m,number){
- const i=drivers.findIndex(d=>d.number===number)
+// The near rival's existing wing draw also carries its sponsor strips,
+// number tabs and four hub covers. Only the flap vertices move during DRS.
+export function rearLivery(m,driver){
+ const i=drivers.findIndex(d=>d.number===driver.number)
  const b=new Batch()
- b.quad([-.573,-.105,.107],[.573,-.105,.107],[.573,.105,.107],[-.573,.105,.107],white,tile(...wingBox(i)))
- return b.mesh(m.decal)
+ const [u,v,r,t]=tile(...wingBox(i))
+ b.quad([-.573,.76,2.445],[.573,.76,2.445],[.573,.97,2.445],[-.573,.97,2.445],white,[u,v,r,t])
+ const wheels=[]
+ for(const s of [-1,1]){
+   const side=(a,c)=>s<0?[a,v,c,t]:[c,v,a,t]
+   b.quad([s*.864,.329,-.543],[s*.854,.272,.389],[s*.854,.479,.389],[s*.864,.541,-.543],0xedebfc,side(u,u+(r-u)*.76))
+   b.quad([s*.27,.65,.226],[s*.282,.606,.413],[s*.282,.764,.413],[s*.27,.816,.226],white,side(u+(r-u)*.82,r))
+   for(const z of [-1.772,1.67]){
+     const x=s*(z<0?1.091:1.119),n=b.v([x,.394,z],white)
+     wheels.push(n)
+     for(let j=0;j<=14;j++){
+       const a=j*Math.PI/7
+       const k=b.v([x,.394+.347*Math.cos(a),z+.347*Math.sin(a)],white)
+       if(j)b.idx.push(n,k-1,k)
+     }
+   }
+ }
+ const mesh=b.mesh(m.decal),g=mesh.geometry
+ let opened=false,compound
+ mesh.userData.update=c=>{
+   if(opened===c.drs&&compound===c.tyre)return
+   const source=g.userData.source
+   if(opened!==c.drs){
+     opened=c.drs
+     const a=g.attributes.position
+     for(let j=0;j<4;j++){
+       const y=opened?(j<2?.883:.954):j<2?.76:.97,z=opened?(j<2?2.51:2.31):2.445
+       a.setY(j,y);a.setZ(j,z)
+       if(source){source[j*8+1]=y;source[j*8+2]=z}
+     }
+     a.needsUpdate=true
+   }
+   if(compound!==c.tyre){
+     compound=c.tyre
+     const [l,b,r,t]=compound==='Hard'?UV.hardWheel:UV.wheel
+     const uv=g.attributes.uv
+     for(const start of wheels)for(let j=-1;j<=14;j++){
+       const a=j*Math.PI/7,i=start+1+j
+       const U=(r+l)*.5+(j<0?0:.48*(r-l)*Math.sin(a))
+       const V=(t+b)*.5+(j<0?0:.48*(t-b)*Math.cos(a))
+       uv.setXY(i,U,V)
+       if(source){source[i*8+6]=U;source[i*8+7]=V}
+     }
+     uv.needsUpdate=true
+   }
+   if(source)g.userData.revision=(g.userData.revision||0)+1
+ }
+ mesh.userData.update(driver)
+ return mesh
 }
 export function farCar(c){
  const b=new Batch()

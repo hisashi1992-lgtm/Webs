@@ -1,5 +1,28 @@
 # APEX 20 performance notes
 
+## Onboard camera, spray and pit crew
+
+The following comparison uses the same host and harness for the version at 10ca509c and the new chase view. Each of three runs per build includes 180 frames per scenario at 701 × 324 after eight warmup frames. Build order was reversed for the second pair. These tests also include the 844 × 390 effects canvas with a pixel read to flush commands. Each frame advances three 90 Hz simulation ticks. The sky, final presentation, DOM, audio, browser scheduling and GPU time are excluded. The numbers are medians of each run's p50 and p95 in milliseconds.
+
+| Scenario | Before p50 / p95 | Updated p50 / p95 | Calls before → after | Updated triangles |
+| --- | --- | --- | --- | --- |
+| Standing start | 13.76 / 18.49 | 13.30 / 16.79 | 78 → 74 | 28,674 |
+| DRS pass | 12.22 / 15.67 | 11.55 / 15.76 | 59 → 55 | 23,948 |
+| Wet night | 13.01 / 16.43 | 12.65 / 17.37 | 51 → 47 | 20,394 |
+| Pit service | 12.67 / 17.28 | 13.17 / 17.16 | 71 → 68 | 26,890 |
+
+Frame times vary between runs. Pit service costs an extra 0.50 ms at the median and the wet p95 rose by 0.94 ms in this sample. In a separate single run, the optional onboard camera measured 15.08, 13.00, 14.06 and 13.68 ms at the median, respectively. The near car covers more screen pixels in this view. No physical Android frame rate has been measured.
+
+The Yas Marina WebGL scene graph used 288 geometries, 5,322,394 geometry bytes (previously 5,468,042) and the same six maps estimated at 19.75 MB. The contact shadows now share one instanced batch. The wheel sidewall decals are skipped when the camera cannot see them. The software geometry buffers fell from 7.94 MB to 6.91 MB. WASM linear memory reached 28.70 MB by the pit case in both versions. Effect sprites are generated locally and are outside the map estimate.
+
+There are no additional downloaded image or sound assets. HTML, CSS and production JS total 208,978 bytes with individual gzip level 9 compression, up 7,820 bytes. The software benchmark is repeatable with the following commands, using a local copy of the previous version in the comparison directory.
+
+```sh
+EFFECTS=1 node --expose-gc bench.mjs ../previous
+EFFECTS=1 node --expose-gc bench.mjs
+EFFECTS=1 ONBOARD=1 node --expose-gc bench.mjs
+```
+
 ## Lighting and instrument update
 
 Three 180-frame software runs per version at 701 × 324 compared the new race scene and the version at bd17e2ba on the same host. Each entry reports the median across runs of the per-run p50 and p95 frame times in milliseconds. The simulation runs three 90 Hz steps per measured frame. The standing start covers acceleration away from the grid. These measurements exclude audio, HUD, rain and glow compositing, sky, canvas presentation, browser scheduling and GPU time.

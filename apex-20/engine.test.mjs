@@ -4,7 +4,8 @@ import {RaceClock,MAX_STEPS,STEP,Quality,lod,Traffic} from './engine.js'
 import {setTrack,point,LEN,pitIn,delta,circuit,sectors} from './track.js'
 import {Race} from './race.js'
 import {buildTrack} from './world.js'
-import {formula} from './car.js'
+import {formula,rearLivery} from './car.js'
+import {behind} from './onboard.js'
 
 let reference
 for(const rate of [30,60,90,120]){
@@ -48,6 +49,18 @@ right.s+=14
 assert.equal(close.alongside,0)
 close.pit='stop'
 assert.equal(close.alongside,0)
+const slots=[{},{}]
+const player={s:2,x:0},chaser={s:LEN-4,x:2},outer={s:LEN-28,x:3}
+const other={s:LEN-17,x:-3},ahead={s:6,x:-3}
+const mirrors={p:player,cars:[outer,other,ahead,chaser,player]}
+behind(mirrors,slots)
+assert.equal(slots[0].car,other)
+assert.equal(slots[1].car,chaser)
+assert.equal(slots[1].distance,6)
+chaser.pit='entry';other.finish=1
+behind(mirrors,slots)
+assert.equal(slots[0].car,null)
+assert.equal(slots[1].car,outer)
 const traffic=new Traffic(LEN),grid=[{s:-1},{s:1},{s:200}]
 traffic.rebuild(grid)
 assert.deepEqual(traffic.around(grid[0]),[grid[1]])
@@ -69,6 +82,15 @@ assert(bot.wear<.1)
 console.log('Frame pacing, LOD, adaptive quality, wrapped traffic, manual pedals and AI service passed.')
 const m=Object.fromEntries(['plain','alpha','carbon','track','decal','road'].map(k=>[k,new T.MeshBasicMaterial()]))
 m.paint=new T.MeshStandardMaterial()
+const rival=new Race().cars[0],plate=rearLivery(m,rival)
+const pos=plate.geometry.attributes.position,uvPlate=plate.geometry.attributes.uv
+const closed=pos.array.slice(),tyreU=uvPlate.getX(12)
+rival.drs=true;plate.userData.update(rival)
+assert.notDeepEqual(closed.slice(0,12),pos.array.slice(0,12))
+assert.deepEqual(closed.slice(12),pos.array.slice(12))
+rival.drs=false;rival.tyre='Hard';plate.userData.update(rival)
+assert.deepEqual(pos.array,closed)
+assert.notEqual(tyreU,uvPlate.getX(12))
 const hero=formula(m,0xe00012)
 assert(hero.children[0].geometry.attributes.normal.array.every(Number.isFinite))
 const uv=hero.userData.rotors[0].children[1].geometry.attributes.uv

@@ -71,9 +71,10 @@ function light(b,a,p,x){
  let s=Math.sign(x)
  b.rod(xyz(p,x,0),xyz(p,x,16),.142,0x66637a,5,.084)
  b.rod(xyz(p,x,15),xyz(p,x-s*1.33,16),.092,metal,4)
- vert(b,p,x-1*s,3.9,15.84,1.48,ink)
- for(let j=0;j<2;j++)vert(b,p,x-s,3.76,16+j*.61,.49,hot,undefined,-.04)
- vert(a,p,x-s,9.9,12.4,8.6,white,UV.glow,-.17)
+ vert(b,p,x-s,3.98,15.84,1.48,ink)
+ for(let j=0;j<2;j++)vert(b,p,x-s,3.76,16+j*.61,.49,[0xbed5ec,0xbed5ec,hot,hot],undefined,-.04)
+ for(let j=-1;j<=1;j++)vert(b,p,x-s+j*.94,.075,15.92,1.35,metal,undefined,-.06)
+ vert(a,p,x-s,8.8,12.8,7.65,0xb3daff,UV.glow,-.17)
  return xyz(p,x-s,16.55,-.17)
 }
 function stand(b,d,s,x,count,free){
@@ -94,13 +95,27 @@ function stand(b,d,s,x,count,free){
    b.rod(xyz(p,x,0),xyz(p,x,15.7),.13,0xe9e3db,5)
    const L=xyz(p,x-sign*4,16),R=xyz(q,x-sign*4,16),L2=xyz(p,sideX+3*sign,14),R2=xyz(q,sideX+3*sign,14)
    const M=xyz(point(s+(i+.5)*20),x+5*sign,22+rnd()*2)
-   b.tri(L,R,M,0x999eba);b.tri(L,L2,M,0x676c8e);b.tri(R,R2,M,0xb4b1c2);b.tri(L2,R2,M,0x514b62)
-   b.rod(L,R,.18,hot,5)
+   const tent=(a,bp,edge,peak)=>{
+     const k=b.v(a,edge);b.v(bp,edge);b.v(M,peak)
+     b.idx.push(k,k+1,k+2)
+   }
+   tent(L,R,0xa8bdce,0x3f475f);tent(L,L2,0x727995,0x32354a)
+   tent(R,R2,0x8590ac,0x3c445d);tent(L2,R2,0x4d5772,0x232a40)
+   // Tension ribs and a recessed line of lights under each canopy.
+   for(const t of [.25,.5,.75]){
+     const tip=L.map((v,k)=>v*(1-t)+R[k]*t)
+     const end=M.map((v,k)=>v*.92+tip[k]*.08)
+     b.quad(add(tip,0,-.18,0),tip,M,add(end,0,-.12,0),[0x47546e,0x8e9eb7,0x435069,0x2c3047])
+   }
+   b.rod(L,R,.14,0x546384,4)
+   const S=xyz(p,x+sign*.25,15.2),T=xyz(q,x+sign*.25,15.2)
+   b.quad(S,T,add(T,0,.21,0),add(S,0,.21,0),[0x49556d,0x49556d,0xffebcd,0xffebcd])
+   b.quad(add(S,0,.21,0),add(T,0,.21,0),add(T,0,.29,0),add(S,0,.29,0),hot)
    const A=add(L,0,-.34,0),B=add(R,0,-.34,0)
    b.quad(A,B,R,L,[0x435567,0x435567,0x98e8f0,0x98e8f0])
-   b.quad(add(A,0,-.08,0),add(B,0,-.08,0),B,A,0xc3ffff)
+   b.quad(add(A,0,-.1,0),add(B,0,-.1,0),B,A,0xc3ffff)
    b.rod(xyz(p,x,12),L,.11,0xefe2e4,5)
-   b.rod(xyz(p,x,12),M,.09,0xfaf3e3,5)
+   b.rod(xyz(p,x,12),M,.09,0xfaf3e3,4)
    side(d,p,q,x,1,1.95,white,UV.ads[i%3])
    b.rod(xyz(p,x,3.1),xyz(q,x,3.1),.074,hot,4)
  }
@@ -133,7 +148,7 @@ function bridge(b,d,s,uv){
  for(const x of [-8,8])vert(d,p,x,5.1,6.61,1.35,white,UV.ads[0],-.05)
  b.rod(xyz(p,-10.9,5.98),xyz(p,10.9,5.98),.077,turq,4)
  if(s===6){
-  vert(b,p,0,4.6,4.45,1.49,0x16141e,undefined,-.09)
+  vert(b,p,0,4.6,4.45,1.49,0x101221,undefined,-.09)
   for(let n=0;n<5;n++)for(let j=0;j<2;j++)vert(b,p,(n-2)*.83,.49,4.62+j*.606,.475,0x550b19,undefined,-.11)
  }
 }
@@ -190,11 +205,33 @@ function yacht(b,p,x){
  }
  b.rod(xyz(p,x,1),xyz(p,x,9),.078,hot,4);b.tri(xyz(p,x,8),xyz(p,x,5),xyz(p,x,6,-3),0xffce97)
 }
+// One-metre light table. The road and the paint sample the same fixtures.
+// Baking the lobes here also handles the non-uniform spacing in the pit lane.
+function lighting(){
+ const left=new Float32Array(LEN),right=new Float32Array(LEN)
+ function lamp(s,x){
+   const target=x<0?left:right
+   for(let j=-38;j<=38;j++){
+     const k=wrap(s+j),l=Math.exp(-j*j/275)
+     target[k]=Math.max(l,target[k])
+   }
+ }
+ function sample(array,d){
+   const i=d|0
+   return array[i]+(d-i)*(array[(i+1)%LEN]-array[i])
+ }
+ function illumination(s,x){
+   const d=wrap(s),a=sample(left,d),b=sample(right,d)
+   return Math.min(1,(a+b)*.78+clamp(x/23,-.45,.45)*(b-a))
+ }
+ return {left,right,lamp,illumination}
+}
 function roadSection(road,p,s,scale){
- const v=s*scale
- road.v(xyz(p,-WIDTH,0),white,0,v)
- road.v(xyz(p,line[wrap(s)|0],0),white,.5,v)
- road.v(xyz(p,WIDTH,0),white,1,v)
+ const v=s*scale,centre=line[wrap(s)|0]
+ // Additional inner lanes keep wet light pools separate from the dry line.
+ for(const x of [-1,-.56,0,.56,1]){
+   road.v(xyz(p,x*WIDTH+centre*(1-Math.abs(x)),0),white,.5+.5*x,v)
+ }
 }
 export function buildTrack(m,paint=0xcf1425,software=null){
  rnd=random(seed)
@@ -216,7 +253,7 @@ export function buildTrack(m,paint=0xcf1425,software=null){
  const bridges=yas?[6,421,1190,1515,2220,2700,3350,3840,4700]:
     [6,...circuit.zones.map(z=>z[0]-56),...corners.filter((s,i)=>i%4===0).map(s=>s-81)]
  const peak=corners.filter(s=>{for(let i=-56;i<=56;i+=8)if(Math.abs(point(s+i).k)>.009)return true;return false})
- const world=new T.Group(),chunks=[],step=96
+ const world=new T.Group(),chunks=[],step=96,lights=lighting()
  for(let start=0;start<LEN;start+=step){
   let end=Math.min(start+step,LEN)
   if(LEN-start<5)break
@@ -228,12 +265,11 @@ export function buildTrack(m,paint=0xcf1425,software=null){
    let next=Math.min(end,s+4),p=point(s),q=point(next)
    // Split at the moving racing line. The colour interpolation spans
    // whole lamp intervals and wraps exactly at the start/finish seam.
-   // Index each three-vertex cross-section once, including chunk boundaries.
    const V=Math.round(LEN/23)/LEN
    if(s===start)roadSection(road,p,s,V)
-   const L=road.data.length/8-3
+   const L=road.data.length/8-5
    roadSection(road,q,next,V)
-   road.idx.push(L,L+1,L+4,L,L+4,L+3,L+1,L+2,L+5,L+1,L+5,L+4)
+   for(let n=L;n<L+4;n++)road.idx.push(n,n+1,n+6,n,n+6,n+5)
    for(let sideSign of [-1,1]){
     const z=sideSign
     let pit=z>0&&(s>pitIn-22||s<222),wall=pit?Math.min(pitWidth(wrap(next)),pitWidth(s)):0
@@ -288,9 +324,11 @@ export function buildTrack(m,paint=0xcf1425,software=null){
     let p=point(s)
     const straight=s>LEN-245||s<224
     const isStand=straight||stands.some(a=>s>=a-21&&s<a+102)
-    if(!straight||s%96===0)lamps.push(light(b,a,p,-13.28))
-    if(straight&&s%96===0)lamps.push(light(b,a,point(s+25),20.5))
-    if(!straight&&s%96===0)lamps.push(light(b,a,point(s+23),13.24))
+    if(!straight||s%96===0){lights.lamp(s,-13.28);lamps.push(light(b,a,p,-13.28))}
+    if(s%96===0){
+      const d=s+(straight?25:23),x=straight?20.5:13.24
+      lights.lamp(d,x);lamps.push(light(b,a,point(d),x))
+    }
     if(!straight&&!isStand){
       if(yas&&s>320&&s<4200&&s%96===0)tower(b,d,p,-115-rnd()*35,26+rnd()*34,16+rnd()*15,free)
       for(let k=0;k<4;k++){
@@ -348,8 +386,24 @@ export function buildTrack(m,paint=0xcf1425,software=null){
     for(let x of [11.15,20.05])b.rod(xyz(point(pitIn+58),x,0),xyz(point(pitIn+58),x,6),.13,ink,5)
   })
   at(pitBox,()=>{
-   stripe(b,point(pitBox-4),point(pitBox+4),15.4,18.94,.045,tint(paint,.8))
-   stripe(b,point(pitBox+2.8),point(pitBox+2.94),15.33,18.98,.049,0xffd724)
+   const start=point(pitBox-4),end=point(pitBox+4)
+   stripe(b,start,end,14.6,19.2,.038,[0x333344,0x45485d,0x252938,0x292939])
+   for(const x of [-1,1]){
+     stripe(b,start,end,16.9+2.1*x,16.9+2.3*x,.041,paint)
+     stripe(b,start,end,16.9+1.97*x,16.9+2.04*x,.043,white)
+     for(const axle of [-1.67,1.77]){
+       const s=pitBox+axle
+       stripe(b,point(s-.7),point(s+.7),16.9+1.63*x,16.9+2.26*x,.044,tint(paint,.78))
+       for(const dz of [-.44,.44])stripe(b,point(s+dz),point(s+dz+.054),16.9+.61*x,16.9+1.41*x,.045,0xffd45f)
+       stripe(b,point(s-.38),point(s+.38),16.9+1.38*x,16.9+1.42*x,.045,0xffd45f)
+     }
+     for(let i=0;i<3;i++){
+       const s=pitBox-3.82+i*.33
+       b.quad(xyz(point(s),16.9+x*.359,.046),xyz(point(s+.143),16.9+x*.36,.046),
+         xyz(point(s+.325),16.9,.046),xyz(point(s+.182),16.9,.046),white)
+     }
+   }
+   stripe(b,point(pitBox+2.8),point(pitBox+2.94),14.87,18.96,.049,0xffd724)
    side(d,point(pitBox-7),point(pitBox+7),19.91,3.34,1.98,white,UV.team)
   })
   if(yas)at(4350,()=>marina(b,d,free))
@@ -385,28 +439,28 @@ export function buildTrack(m,paint=0xcf1425,software=null){
  world.updateMatrixWorld(true)
  world.traverse(o=>{o.matrixAutoUpdate=false;o.matrixWorldAutoUpdate=false})
  let climate
- return {world,chunks,light(night,rain){
+ return {world,chunks,illumination:lights.illumination,light(night,rain){
   const next=Number(night)+2*Number(rain)
   if(next===climate)return
   climate=next
   // Static per-vertex light pools cost no extra render pass. The fallback
   // reads the very same colours from the versioned attribute on upload.
-  const color=new T.Color(),periods=Math.round(LEN/96)
+  const color=new T.Color(),meters=LEN/Math.round(LEN/23)
   for(const {base} of chunks){
    const road=base.children.find(c=>c.material===m.road||c.material===m.wet)
    if(!road)continue
    const {color:rgb,uv}=road.geometry.attributes
-   const k=periods*2*Math.PI/Math.round(LEN/23)
    for(let j=0;j<rgb.count;j++){
-    const x=uv.getX(j)*2-1,phase=uv.getY(j)*k
-    const left=(.5+.5*Math.cos(phase*2))**2
-    const right=(.5+.5*Math.sin(phase))**3
-    const l=left*(1-x)*.5,r=right*(1+x)*.5
-    const level=night?(rain?.51:.63)+.27*(l+r):rain?.77:.92
-    const edge=x*x
-    const base=level-.115*edge+.03*Math.sin(phase*2.0)
-    color.setRGB(clamp(base+.23*r*edge+(night?0:.04),0,1),
-                 clamp(base+.07+.07*l,0,1),clamp(base+(night?.17:.02)+.13*l*edge,0,1),T.SRGBColorSpace)
+    const x=uv.getX(j)*2-1,s=wrap(Math.round(uv.getY(j)*meters))
+    const l=lights.left[s]*(1-x)*.5,r=lights.right[s]*(1+x)*.5
+    const under=yas?clamp(Math.min(s-4278,4317-s)/8,0,1):0
+    const edge=x*x,outer=Math.abs(x)>.7
+    const light=(l+r)*(outer?.63:1.1)
+    const level=night?(rain?.41:.51)+(rain?.55:.44)*light:rain?.76:.95
+    const base=level-.10*edge+.022*Math.cos(2*P*s*37/LEN)
+    const warm=r*(rain?.2:.12),cool=l*(rain?.25:.12)
+    color.setRGB(clamp(base+warm+(night?0:.049)+under*.28,0,1.24),
+                 clamp(base+.056+.04*l-under*.10,0,1.2),clamp(base+(night?.155:.035)+cool+under*.31,0,1.35),T.SRGBColorSpace)
     rgb.setXYZ(j,color.r,color.g,color.b)
    }
    rgb.needsUpdate=true
@@ -420,28 +474,69 @@ export function buildTrack(m,paint=0xcf1425,software=null){
   }
  }}
 }
-export function crew(m,paint=0xe71016){
- let team=new T.Group(),people=[]
- for(let x of [-1,1])for(let z of [-1.77,1.67]){
-   let b=new Batch()
-   b.box(0,.566,0,.36,.54,.396,0xe71016)
-   b.box(0,.985,0,.318,.334,.339,tint(paint,1.21))
-   b.box(-.137*x,.993,0,.068,.128,.354,0x211727)
-   for(let j of [-1,1]){
-    b.rod([0,.56,.14*j],[-.33*x,.26,.14*j],.11,tint(paint,.77))
-    b.rod([-.33*x,.26,.14*j],[.1*x,.09,.14*j],.099,tint(paint,.77))
-    b.rod([0,.75,.22*j],[-.37*x,.47,.17*j],.088,paint)
-    b.box(-.417*x,.452,.163*j,.18,.105,.127,0x13131e)
-   }
-   b.rod([-.36*x,.425,0],[-.6*x,.425,0],.085,metal)
-   let obj=b.mesh(m.plain);team.add(obj);people.push({x,z,obj})
+// Four compact, closed-visor mechanics. Each suit and tool is one batch.
+function mechanic(m,x,paint,trim){
+ const b=new Batch(),black=0x131521,cloth=tint(paint,.83)
+ function section(rows,n=9){
+  let old
+  for(const [y,cx,w,d,c,visor] of rows){
+    const first=b.data.length/8
+    for(let i=0;i<=n;i++){
+     const a=i*P*2/n,u=Math.cos(a),v=Math.sin(a)
+     let shade=tint(c,.87+.14*v+.17*Math.sin(3*a))
+     if(visor&&u>.14)shade=tint(visor,.9+.33*v)
+     const j=b.v([-x*(cx+w*u),y,d*v],shade)
+     if(i&&old!==undefined)b.idx.push(old+i-1,j-1,j,old+i-1,j,old+i)
+    }
+    old=first
+  }
  }
- let p=point(pitBox,16.9);team.position.set(p.x,p.y+.05,p.z);team.rotation.y=p.yaw
+ section([[.31,-.035,.113,.154,black],[.424,.001,.133,.162,black],[.453,.004,.137,.165,trim],
+   [.474,.011,.138,.164,cloth],[.682,.066,.164,.21,paint],[.749,.078,.159,.2,paint],[.794,.095,.083,.132,black]],8)
+ section([[.758,.128,.103,.108,black],[.795,.135,.16,.147,black],[.847,.14,.179,.156,paint],
+   [.862,.14,.182,.162,trim,0x0b101b],[.956,.128,.186,.164,paint,0x263957],[.97,.127,.174,.158,white,0x8ec5df],
+   [.988,.123,.173,.158,black],[1.049,.127,.144,.135,paint],[1.088,.122,.079,.084,paint],[1.098,.123,0,0,trim]],12)
+ for(const j of [-1,1]){
+   const f=j*x>0?.31:.16
+   const knee=[-f*x,.238,j*.206],ankle=[x*.13,.09,j*.193]
+   b.rod([0,.41,j*.106],knee,.105,cloth,6,.087)
+   b.rod(knee,ankle,.087,tint(paint,.54),6,.064)
+   b.rod([-(f-.03)*x,.272,j*.207],[-(f+.04)*x,.218,j*.207],.095,black,6)
+   b.box(.147*x,.065,j*.193,.252,.11,.14,black)
+   b.box(.146*x,.017,j*.193,.246,.024,.141,0x505462)
+   const shoulder=[-.085*x,.684,.193*j],elbow=[-.132*x,.499,.254*j],hand=[-.42*x,.405,.074*j]
+   b.rod(shoulder,elbow,.098,cloth,7,.077)
+   b.rod(elbow,hand,.08,paint,7,.055)
+   b.rod([-.289*x,.447,.151*j],[-.326*x,.437,.133*j],.072,trim,6)
+   b.rod([-.363*x,.425,.11*j],hand,.064,black,6)
+   b.rod(hand,[-.464*x,.417,.044*j],.065,black,6)
+   b.rod([-.076*x,.72,.191*j],[-.106*x,.642,.229*j],.076,trim,7)
+   b.box(-.057*x,.927,.152*j,.077,.082,.031,black)
+   b.box(-.055*x,.939,.169*j,.04,.032,.009,trim)
+ }
+ b.rod([-.33*x,.427,0],[-.508*x,.427,0],.062,metal,7)
+ b.rod([-.508*x,.427,0],[-.606*x,.427,0],.047,0xb6b8bd,7)
+ b.rod([-.388*x,.425,0],[-.31*x,.286,0],.03,black,4)
+ return b.mesh(m.plain)
+}
+export function crew(m,paint=0xe71016,trim=0xffdc32){
+ const team=new T.Group(),people=[]
+ for(const x of [-1,1]){
+   const original=mechanic(m,x,paint,trim)
+   for(const z of [-1.772,1.67]){
+     const obj=z<0?original:original.clone()
+     team.add(obj);people.push({x,z,obj})
+   }
+ }
+ const p=point(pitBox,16.9);team.position.set(p.x,p.y+.05,p.z);team.rotation.y=p.yaw
  return {team,update(r){
    team.visible=Math.abs(delta(r.p.s-pitBox))<68&&!!r.box
-   for(let {x,z,obj} of people){
-     let k=r.pit==='stop'?Math.min(1,(2.2-r.stop)*4,r.stop*4):0
-     obj.position.set(x*(2.45-.77*k),.035*k*Math.sin(r.time*18),z)
+   if(!team.visible)return
+   const k=r.pit==='stop'?clamp(Math.min(2.2-r.stop,r.stop)*4,0,1):0
+   const swap=r.pit==='stop'?Math.sin(P*clamp((2.2-r.stop-.39)/1.37,0,1)):0
+   for(const {x,z,obj} of people){
+     obj.position.set(x*(2.46-.752*k+.407*swap),.042*k+.011*k*Math.sin(r.time*18),z)
+     obj.rotation.z=x*(k*.086-.051*swap)
    }
  }}
 }

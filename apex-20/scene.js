@@ -1,3 +1,5 @@
+import {Rain} from './weather.js'
+import {onboard,Mirrors} from './onboard.js'
 import {kits} from './livery.js'
 import {teams} from './grid.js'
 import {lod} from './engine.js'
@@ -33,7 +35,7 @@ function flare(red=false,reflection=false){
  return c
 }
 const PI=Math.PI,rad=PI/180
-const screenPos=new T.Vector3(),temp=new T.Object3D()
+const screenPos=new T.Vector3(),temp=new T.Object3D(),inverse=new T.Quaternion()
 function pose(obj,c,loc,spin=0,steer=0,lift=0){
  obj.position.set(loc.x,loc.y+.037+lift,loc.z)
  obj.rotation.set(Math.atan(loc.grade),loc.yaw+spin-steer,-loc.bank,'YXZ')
@@ -60,6 +62,8 @@ function buildFleet(materials){
 export class View{
  constructor(){
   this.renderer=new Renderer(document.getElementById('view'))
+  this.onboard=false;this.onCar=false
+  this.mirrors=new Mirrors();this.shiftLights=0
   this.scene=new T.Scene();this.camera=new T.PerspectiveCamera(52,1,.25,500)
   this.sky=document.getElementById('sky').getContext('2d',{alpha:false})
   this.fx=document.getElementById('fx').getContext('2d')
@@ -67,6 +71,7 @@ export class View{
   let g=this.mist.getContext('2d'),spray=g.createRadialGradient(32,32,0,32,32,31)
   spray.addColorStop(0,'#e8f6ff48');spray.addColorStop(.5,'#dceeff1a');spray.addColorStop(1,'#d5eaff00')
   g.fillStyle=spray;g.fillRect(0,0,64,64)
+  this.startCount=0
   this.headlight=flare();this.tail=flare(true);this.reflection=flare(true,true)
   this.loc={};this.ahead={};this.behind={};this.bot={};this.shake=0;this.open=0;this.particles=Array.from({length:96},()=>({x:0,y:0,vx:0,vy:0,life:0}));this.cursor=0
   this.lens=new T.Frustum();this.combined=new T.Matrix4();this.ball=new T.Sphere(new T.Vector3(),3.45)
@@ -89,9 +94,12 @@ export class View{
    this.accelerated=!!this.renderer.gpu
    const m=this.m=await materials(r.p,this.accelerated)
    this.track=buildTrack(m,r.p.color,!this.accelerated);this.scene.add(this.track.world)
-   this.mechanic=crew(m,r.p.color);this.scene.add(this.mechanic.team)
+   this.mechanic=crew(m,r.p.color,teams[r.p.team].trim);this.scene.add(this.mechanic.team)
    this.player=formula(m,r.p.color,0,'Soft',r.p)
-   this.scene.add(this.player)
+   this.cockpit=onboard(m,r.p)
+   this.cockpit.visible=false
+   this.player.add(this.cockpit);this.scene.add(this.player)
+   this.onCar=false
    if(this.accelerated){
     this.sun=new T.DirectionalLight(0xfff4d9,2.05);this.sun.position.set(4,9,-2)
     this.fill=new T.HemisphereLight(0xd4e5ff,0x514865,1.08)
@@ -101,15 +109,17 @@ export class View{
 
    }
    const sh=shadow(m),models=new Map()
+   this.shadows=this.accelerated?fleet(sh,m.alpha,r.cars.length):null
+   if(this.shadows){this.shadows.renderOrder=1;this.scene.add(this.shadows)}
    this.field=r.cars.map(c=>{
-     const mark=sh.clone()
+     const mark=this.shadows?new T.Object3D():sh.clone()
      const f={mark,color:new T.Color(c.color),level:2,cover:new T.Color(kits[c.team][6]),
               flash:new T.Color(teams[c.team].trim),wing:new T.Color(kits[c.team][7])}
-     this.scene.add(mark)
+     if(!this.shadows)this.scene.add(mark)
      if(c!==r.p){
-       const plate=rearLivery(m,c.number)
+       const plate=rearLivery(m,c)
        f.mount=new T.Group();f.mount.add(plate);this.scene.add(f.mount)
-       plate.position.set(0,.865,2.338);f.plate=plate
+       f.plate=plate
        if(!this.accelerated){
          if(!models.has(c.color))models.set(c.color,[formula(m,c.color,.5,'Soft',c),formula(m,c.color,1,'Soft',c),farCar(c.color).mesh(m.plain)])
          f.models=models.get(c.color).map(o=>o.clone())
@@ -134,6 +144,7 @@ export class View{
   if(this.sun){this.sun.color.setHex(r.night?0xe1ecff:0xffefcc);this.sun.intensity=r.night?1.45:2.2}
   document.body.classList.toggle("night",r.night)
   this.previousWet=r.rain
+  if(r.rain&&!this.rainFX)this.rainFX=new Rain()
   this.track.light(r.night,r.rain)
   this.track.world.traverse(c=>{if(c.material===this.m.wet||c.material===this.m.road)c.material=r.rain?this.m.wet:this.m.road})
   document.body.classList.toggle('rain',r.rain)
@@ -155,7 +166,7 @@ export class View{
    this.boost=mix(this.boost,r.drs?1:0,1-Math.exp(-dt*4.7))
    const dist=7.15+.57*boost+Math.max(0,1.07-ar)*3.9
    const dest=point(s+clamp(p.v*.022,2.5,8),0,this.ahead)
-   const yaw=loc.yaw+Math.atan2(Math.sin(dest.yaw-loc.yaw),Math.cos(dest.yaw-loc.yaw))*.39
+   let yaw=loc.yaw+Math.atan2(Math.sin(dest.yaw-loc.yaw),Math.cos(dest.yaw-loc.yaw))*.39
    const height=clamp(2.82-(ar-1.4)*.34,2.57,3.1)+.24*boost
    const shake=r.flash*clamp(p.v/160,.24,1)
    const diff=clamp(this.camX-p.x,-1.5,1.5)
@@ -172,7 +183,6 @@ export class View{
    let pitch=.207+(ar<1?.018:0)
    cam.rotation.set(-pitch+Math.atan(loc.grade),yaw+adjust-.026*r.steer+shake*(Math.random()-.5)*.021,clamp(loc.k*p.v/530,-.011,.011)+r.steer*.009,'YXZ')
    let fov=clamp(54+(1.68-ar)*4,52,63)+3.6*boost+this.boost*2
-   if(Math.abs(fov-cam.fov)>.02){cam.fov=fov;cam.updateProjectionMatrix()}
    this.track.show(s,loc,this.far,p.v,quality)
    this.mechanic.update(r)
    const car=this.player
@@ -180,7 +190,12 @@ export class View{
    let steer=clamp(p.vx/(Math.max(60,p.v)/3.6)*.55,-.15,.15)+r.slip*.047
    if(r.pit)steer=0
    pose(car,p,loc,r.spinYaw,steer,pit?.12*Math.min(1,r.stop*4,(2.2-r.stop)*4):0)
-   car.userData.polish?.(loc.yaw+r.spinYaw)
+   // Vary the clearcoat with the actual nearby floodlights in track space.
+   const pool=r.night?this.track.illumination(s,x):1
+   if(this.accelerated){
+     this.m.paint.envMapIntensity=.78+pool*.53
+     this.m.trim.color.setScalar(.62+pool*.47)
+   }else if(!this.onboard||pit||r.spin)car.userData.polish(loc.yaw+r.spinYaw,pool)
    car.rotation.z=-loc.bank+clamp(-loc.k*p.v/210,-.035,.035)+r.steer*.026
    this.open=mix(this.open,r.drs?1:0,1-Math.exp(-dt*10))
    car.userData.wing.rotation.x=-1.43*this.open
@@ -193,6 +208,35 @@ export class View{
      wheel.position.set(wx+Math.sign(wx)*swap*.405,wy-travel,wz)
      wheel.children[1].rotation.x=-s/.382
      wheel.rotation.y=wz<0?-r.steer*(.3-.17*boost):0
+   }
+   // One pass in either camera. Show the exterior automatically during a
+   // spin or tyre service, keeping the selected view for the restart.
+   const onboard=this.onboard&&!r.spin&&!pit
+   if(this.onCar!==onboard){
+     for(const spark of this.particles)spark.life=0
+     this.onCar=onboard
+     for(const mesh of car.children){
+       const front=mesh.userData.center?.[2]<0
+       if(mesh!==car.userData.rear)mesh.visible=mesh===this.cockpit?onboard:!onboard||front
+     }
+   }
+   if(onboard){
+     car.userData.rear.visible=false
+     yaw=car.rotation.y
+     const portrait=clamp((1.28-ar)/.86,0,1)
+     fov=61+portrait*30+boost*3+this.boost*1.6
+     pitch=.197-.073*portrait
+     cam.position.set(0,1.386+.08*portrait,.295+.17*portrait).applyQuaternion(car.quaternion).add(car.position)
+     cam.rotation.set(car.rotation.x-pitch,yaw,car.rotation.z,'YXZ')
+   }
+   if(Math.abs(fov-cam.fov)>.02){cam.fov=fov;cam.updateProjectionMatrix()}
+   // The outside wheel art faces away from a centred camera. Keep it for
+   // steering, lateral camera motion and spins when that side becomes visible.
+   screenPos.copy(cam.position).sub(car.position).applyQuaternion(inverse.copy(car.quaternion).invert())
+   for(const wheel of car.userData.rotors){
+     const {x,z}=wheel.position,angle=wheel.rotation.y
+     const side=(screenPos.x-x)*Math.cos(angle)-(screenPos.z-z)*Math.sin(angle)
+     wheel.children[1].visible=Math.sign(x)*side>(z<0?.17:.22)
    }
    cam.updateMatrixWorld()
    this.combined.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
@@ -228,10 +272,19 @@ export class View{
     }else pose(f.models[tier],c,a,0,drift)
     if(f.mount.visible){
       pose(f.mount,c,a,0,drift)
-      f.plate.rotation.x=c.drs?-1.17:0
-      f.plate.position.z=c.drs?2.445:2.338
+      f.plate.userData.update(c)
     }
     if(f.mark.visible)pose(f.mark,c,a,0,drift)
+   }
+   if(this.shadows){
+     const sh=this.shadows
+     sh.count=0
+     for(const field of this.field){
+       if(!field.mark.visible)continue
+       field.mark.updateMatrix()
+       sh.setMatrixAt(sh.count++,field.mark.matrix)
+     }
+     sh.instanceMatrix.needsUpdate=true
    }
    if(this.accelerated)for(let g of this.instances){
     g.visible=!!g.count
@@ -262,31 +315,22 @@ export class View{
  effects(r,dt,car){
    const ctx=this.fx,w=ctx.canvas.width,h=ctx.canvas.height,detail=this.renderer.quality.effects
    ctx.clearRect(0,0,w,h)
-   if(r.rain){
-    ctx.strokeStyle='rgba(206,232,255,.45)';ctx.lineWidth=1.15;ctx.beginPath()
-    for(let j=0;j<Math.min(235,w*.18)*detail;j++){
-     let x=Math.random()*w,y=Math.random()*h
-     ctx.moveTo(x,y);ctx.lineTo(x+(x-w*.53)*(.02+r.p.v*.00018),y+5+Math.random()*16)
-    }
-    ctx.stroke()
-   }
-   if(r.rain&&r.p.v>60){
-  
-     for(let c of r.cars){
-      if(c===r.p)continue
-      let gap=delta(c.s-r.p.s)
-      if(gap<3||gap>45)continue
-      const q=point(c.s-1.83,c.x,this.bot)
-      screenPos.set(q.x,q.y+.25,q.z).project(this.camera)
-      let sx=(screenPos.x+1)*w*.5,sy=(1-screenPos.y)*h*.5,size=h/(gap+6)
-      for(let j=0;j<9*detail;j++){
-        let dir=j%2?1:-1
-        let u=(r.time*2.4+j*.138)%1,k=size*(.62+u*.9)
-        ctx.drawImage(this.mist,sx+dir*size*(.72+u*.6)-k*.5,sy+size*u*.26-k*.38,k,k*.7)
-      }
+   if(this.onCar)this.mirrors.draw(this,r)
+   if(r.rain)this.rainFX.draw(this,r,dt)
+   ctx.globalCompositeOperation='lighter'
+   // The physical start gantry follows the five timing lamps on the HUD.
+   if(this.startCount){
+     const P=point(5.87,0,this.bot)
+     for(let j=0;j<this.startCount;j++){
+       const x=(j-2)*.83
+       screenPos.set(P.x-P.fz*x,P.y+5.16-x*P.bank,P.z+P.fx*x).project(this.camera)
+       const sx=(screenPos.x+1)*w*.5,sy=(1-screenPos.y)*h*.5
+       const q=h*this.camera.projectionMatrix.elements[5]/(this.onCar?168:182)
+       ctx.drawImage(this.tail,sx-2.5*q,sy-3*q,q*5,q*6)
+       ctx.fillStyle='#ff3931'
+       ctx.fillRect(sx-.218*q,sy-.50*q,q*.436,q)
      }
    }
-   ctx.globalCompositeOperation='lighter'
    if(r.night){
      for(const chunk of this.track.chunks){
       if(!chunk.base.visible)continue
@@ -317,15 +361,15 @@ export class View{
      screenPos.project(this.camera)
      if(screenPos.z>=1||screenPos.z<0||Math.abs(screenPos.x)>1.06)continue
      const x=(screenPos.x+1)*w/2,y=(1-screenPos.y)*h/2
-     const scale=h*((1-screenPos.z)*2+1/this.camera.far)
-     const size=scale*(r.rain?.47:.34)
+     const scale=h*((1-screenPos.z)*2+1/this.camera.far)*this.camera.projectionMatrix.elements[5]*.5
+     const size=scale*(r.rain?.52:.36)
      ctx.globalAlpha=r.rain?.98:.80
      ctx.drawImage(this.tail,x-size,y-size,size*2,size*2)
      if(!me){ctx.fillStyle='#ff402b';ctx.fillRect(x-.039*scale,y-.056*scale,.078*scale,.112*scale)}
      if(r.rain||me&&r.night){
-       ctx.globalAlpha=r.rain?.78:.24
+       ctx.globalAlpha=r.rain?.95:.24
        const ground=y+scale*(r.rain?.35:.27)
-       ctx.drawImage(this.reflection,x-size*.79,ground-size*.55,size*1.58,size*(r.rain?1.76:.77))
+       ctx.drawImage(this.reflection,x-size*.63,ground-size*.55,size*1.26,size*(r.rain?2.1:.77))
      }
      if(me&&detail>.55){
        for(let edge=-1;edge<=1;edge+=2){
@@ -336,7 +380,7 @@ export class View{
      }
    }
    ctx.globalAlpha=1
-   if(r.sparks||r.flash>.2){
+   if(!this.onCar&&(r.sparks||r.flash>.2)){
      for(let j=0;j<Math.min(11,dt*285)*detail;j++){
        let side=Math.random()<.5?-1:1
        screenPos.set(side*(.24+Math.random()*.52),.132,2.46).applyMatrix4(car.matrixWorld).project(this.camera)

@@ -21,6 +21,7 @@ function slot(chunks,key,material,software){
    const {data,index}=chunk[key],count=data.length/8
    if(software){
      geo.userData.source.set(data)
+     geo.userData.activeCount=count
      geo.userData.revision=(geo.userData.revision||0)+1
    }else{
      for(let i=0;i<count;i++){

@@ -201,6 +201,10 @@ export function drawPanel(g,t,part,x,y,w,h,num=0,opposite=false){
    rect(g,stripe,0,120,512,8)
    band(i===10?white:ink,417,0,512,0,512,128,386,128)
    if(num)text(g,String(num),458,65,String(num).length===1?39:79,73,i===10?ink:white,true,900)
+   // Thin rim highlight and a darker trailing edge on the wing.
+   const gloss=g.createLinearGradient(0,0,0,128)
+   for(const [at,c] of [[0,'#fbffff70'],[.11,'#d0e1ff2a'],[.35,'#ffffff02'],[.72,'#290f270d'],[.95,'#10091d66'],[1,'#10091d05']])gloss.addColorStop(at,c)
+   rect(g,gloss,0,0,512,128)
  }else if(part==='end'||part==='front'){
    const end=part==='end'
    bg(i===1||i===2||i===9||i===10?ink:i===7?blue:i===5?stripe:a)
@@ -235,6 +239,51 @@ export function drawPanel(g,t,part,x,y,w,h,num=0,opposite=false){
  g.restore()
 }
 
+// Detail inserts share the unoccupied areas of the paint sheet. Keep the
+// white texel at (768,456) for solid parts of the same draw.
+export const gripUV=[194/1024,2/512,446/1024,118/512]
+export const mirrorUV=[2/1024,2/512,189/1024,36/512]
+export const haloUV=[643/1024,72/512,861/1024,117/512]
+function inserts(g,t,number){
+ const x=192,y=392
+ let seed=193
+ const rand=()=>((seed=Math.imul(1664525,seed)+1013904223|0)>>>0)/4294967296
+ const grain=g.createImageData(256,120),data=grain.data
+ for(let i=0;i<256;i++){
+   const band=rand()*15+Math.sin(i*.39)*3+Math.sin(i*.12)*3
+   for(let j=0;j<120;j++){
+     const n=4*(256*j+i)
+     const v=227+band+rand()*14-(rand()<.018?rand()*32:0)
+     data[n]=v;data[n+1]=v;data[n+2]=v+3;data[n+3]=255
+   }
+ }
+ g.putImageData(grain,x,y)
+ // Stylised mirror glass. Reflected horizon, shoulder and guardrail.
+ const mirror=g.createLinearGradient(0,474,0,512)
+ for(const [s,c] of [[0,'#949ccc'],[.37,'#e6dcda'],[.39,'#1a2338'],[.55,'#191d2e'],[.64,'#687289'],[1,'#323950']])mirror.addColorStop(s,c)
+ rect(g,mirror,0,474,192,38)
+ poly(g,'#3b475d',0,479,115,490,0,494)
+ poly(g,'#84d9ea',0,497,119,491,0,504)
+ poly(g,'#d4d8f1',6,512,119,492,31,512)
+ poly(g,hex(t.color),159,512,172,493,192,486,192,512)
+ for(let n=0;n<8;n++){
+  const x=112-108*.72**n
+  rect(g,'#fffdd5',x,476+11*(1-.77**n),5*.79**n,2)
+  rect(g,'#151829',x,478+11*(1-.77**n),1,10*.77**n)
+ }
+ const col=hex(t.trim)
+ rect(g,'#10131c',640,392,224,51)
+ for(let i=0;i<224;i+=4)for(let j=0;j<50;j+=4){
+   rect(g,(i+j)%8?'#161b26':'#1c222c',640+i,392+j,4,3)
+ }
+ rect(g,col,640,393,224,3)
+ rect(g,'#ffffff89',641,396,222,1)
+ rect(g,'#05070c',640,438,224,5)
+ const title=t.id===0?'SCUDERIA FERRARI':t.title.toUpperCase()
+ text(g,title,735,417,145,20,white,true)
+ poly(g,col,819,398,860,398,860,435,809,435)
+ text(g,String(number),838,417,number<10?11:21,21,ink,true)
+}
 // One player atlas in GPU and software modes. The unused lower right is
 // a white swatch for the solid-colour pieces of the same body draw.
 const layout={
@@ -247,6 +296,7 @@ export const panelUV=Object.fromEntries(Object.entries(layout).map(([name,[x,y,w
  [name,[(x+2)/1024,1-(y+h-2)/512,(x+w-2)/1024,1-(y+2)/512]]))
 export function playerSheet(g,t,number){
  rect(g,white,0,0,1024,512)
+ inserts(g,t,number)
  for(const [key,box] of Object.entries(layout)){
    const other=key.endsWith('R')
    if(key==='shoulder'){
