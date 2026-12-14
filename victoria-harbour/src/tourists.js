@@ -1,14 +1,23 @@
 import {CX,Z0,H,oceanHeight,roofStart,gate} from './ocean.js';
 import {outfit,visitor} from './figures.js';
+import {track,walk} from './walking.js';
 import {seed,clamp} from './art.js';
 
 // Group poses are in world space. Photographers face a subject or the harbour.
-export function tourists(){
+export function terminalPeople(){
  const rand=seed(1956),list=[];
  function add(u,d,pose,angle,route=null){
   const id=list.length+80;
   let a=outfit({u,d,angle,pose,route,s:.92+rand()*.12,phase:rand()*6,offset:rand()*120,speed:.86+rand()*.57},id);
   if(a.look%2===0)a.s*=.955;
+  if(route){
+   if(route.escalator){
+    a.path=belt;a.offset=belt.duration*route.slot/6
+   }else{
+    const ends=[route.low,route.high].map(v=>route.axis==='d'?[CX+u,Z0-v]:[CX+v,Z0-d]);
+    a.path=track(ends,a.speed)
+   }
+  }
   list.push(a);return a
  }
  function pair(u,d,x,y,two=false){
@@ -26,14 +35,17 @@ export function tourists(){
  pair(-1.66,1.6,-2.38,4.1);
  pair(4.16,22,6.39,24.8);
  for(const [u,d,a] of [[-7.9,-4,2.8],[2.78,-3.6,3.4],[-6.14,-12.6,2.4],[12,-10,3.65],[-9.2,12.6,.27],[7.65,12.74,-.31]])add(u,d,'photo',a);
- for(let i=0;i<13;i++){
-  const u=[-7.46,-4.79,-1.31,1.25,2.59,4.7,7.62][i%7];
-  const actor=add(u,0,null,0,{axis:'d',low:-14,high:i%7===2||i%7===3?31:14.1});
+ // Stagger lanes so opposing walkers do not occupy the same line.
+ const lanes=[-7.92,-4.74,-1.31,1.25,2.59,4.7,7.62,-7.04,-4.09,-2.05,1.94,3.26,5.32];
+ for(const [i,u] of lanes.entries()){
+  const actor=add(u,0,null,0,{axis:'d',low:-14,high:Math.abs(u)<2.1?31:14.1});
   actor.offset=i*4.23+1.13
  }
- for(let j=0;j<6;j++)add(j%2?15:13,0,null,j%2?0:Math.PI,{escalator:true,offset:Math.floor(j/2)*3.57});
+ // Riders cross at the landings, beyond the ends of both handrails.
+ const belt=track([[CX+13,Z0+1,.63],[CX+13,Z0-10.82],[CX+15,Z0-10.82,.63],[CX+15,Z0+1]],1.12);
+ for(let j=0;j<6;j++)add(13,0,null,0,{escalator:true,slot:j});
  for(let i=0;i<27;i++){
-  let u=[-7.2,-5.94,-3.27,-1.31,1.38,3.11,6,7.33][i%8];
+  const u=((i*7)%27-13)*.59;
   add(u,0,null,0,{axis:'d',low:16.32,high:77.1})
  }
  for(let j=0;j<7;j++)add((j%2?1:-1)*9.18,19+j*8,'idle',j%2?1.57:-1.57);
@@ -45,33 +57,27 @@ export function tourists(){
  pair(-24.1,127.7,-23.89,132,true);
  pair(-8.69,128.2,-9.42,132);
  for(const [u,d,angle] of [[-44.11,114,-1.53],[-46.78,119,-1.42],[-46,109,-1.68],[-45.8,123.4,-1.24],[-46.46,101,-1.73],[-46,96,-2.37],[-40.1,132.18,-2.93],[-17,132,3.33],[-30,132.6,3.67],[-35.1,132,3.2],[-14,93,-.26]])add(u,d,'photo',angle);
- for(let i=0;i<14;i++)add(0,[97,99,108,110,115,120,128][i%7],null,0,{axis:'u',low:-36.52,high:15});
- return (b,p,t,dt)=>{
+ for(let i=0;i<14;i++)add(0,[97,99,108,110,115,120,128][i%7]+(i<7?-.35:.35),null,0,{axis:'u',low:-36.52,high:15});
+ return list
+}
+export function tourists(){
+ const list=terminalPeople();
+ return (b,p,t)=>{
   const pd=Z0-p.z;
   if(pd< -62||pd>172)return;
   let distance=Math.abs(pd-gate);
   const fx=Math.sin(p.yaw),fz=-Math.cos(p.yaw);
   for(const a of list){
-   let {u,d,route}=a;
-   if(route){
-    if(route.escalator){
-     let y=(t*.63+route.offset)%10.71-.48;d=u===13?y:9.71-y;
-    }else{
-     const span=route.high-route.low,dist=(a.offset+t*a.speed)%(2*span),pos=route.low+Math.min(dist,2*span);
-     let turn=Math.PI*(clamp((dist-span+.47)/.94)+clamp((dist-2*span+.47)/.94)+clamp((dist+.47)/.94)-1);
-     if(route.axis==='d'){d=pos;a.angle=Math.PI+turn}
-     else{u=pos;a.angle=Math.PI*.5+turn}
-     a.phase=t*a.speed*5.16+a.id
-    }
-   }
+   if(a.path)walk(a,t);
+   else{a.x=CX+a.u;a.z=Z0-a.d}
+   const u=a.x-CX,d=Z0-a.z;
    if(Math.abs(u)<3.32)distance=Math.min(distance,Math.abs(d-gate));
-   a.x=CX+u;a.z=Z0-d;
    const dx=a.x-p.x,dz=a.z-p.z,r2=dx*dx+dz*dz;
    if(r2>42*42||r2<.25||dx*fx+dz*fz<-.62)continue;
    if(d>=roofStart&&!p.roof&&pd>roofStart)continue;
    if(Math.abs(pd-d)>36||pd>17&&pd<75&&d<0)continue;
    a.base=oceanHeight(a.x,a.z,d>=roofStart);
-   visitor(b,a,Math.sqrt(r2),p.yaw,t)
+   visitor(b,a,Math.sqrt(r2),Math.atan2(dx,-dz),t)
   }
   // Sliding glass panels overlap their fixed sidelights when the player approaches.
   if(Math.abs(pd-gate)<44){

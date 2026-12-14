@@ -105,11 +105,88 @@ export function districtArt(){
   rect(c,'#009ca4',0,0,w,h);label(c,'white','watsons',146,44,68,248);label(c,'#fff','屈臣氏',388,46,56,190);
   poly(c,'#fc633e',0,h,0,64,40,h);rect(c,'#70fff0',0,h-5,512,5)
  });
- tile('mcd',512,96,(c,w,h)=>{
-  rect(c,'#2e2020',0,0,w,h);rect(c,'#cf1920',0,0,99,h);
-  c.lineWidth=10;c.strokeStyle='#ffcf24';c.beginPath();
-  c.moveTo(15,78);c.bezierCurveTo(18,-8,48,-8,49,72);c.bezierCurveTo(52,-8,80,-8,83,78);c.stroke();
-  label(c,'#fff8ee',"McDonald's",303,46,61,375,'bold')
+ tile('mcd',512,96,c=>{
+  rect(c,grad(c,96,'#444347','#272530','#28252f'),0,0,512,96);
+  rect(c,'#d62229',0,76,512,19);
+  rect(c,'#ff5947',0,76,512,3);
+  c.shadowBlur=8;c.shadowColor='#ffdcaa';
+  label(c,'#fffdf6',"McDonald's",289,40,54,381,'bold')
+ });
+ tile('arches',320,224,(c,w,h)=>{
+  rect(c,'#16131a',0,0,w,h);
+  for(let y=0;y<h;y+=8)rect(c,'#3d3941',0,y,w,2);
+  glow(c,'#ef8d273f',158,125,116);
+  c.shadowBlur=4;c.shadowColor='#ffa711';
+  for(const [size,col] of [[18,'#c6780d'],[15,'#ffca1e'],[10,'#ffdc3f']]){
+   c.strokeStyle=col;c.lineWidth=size;c.beginPath();
+   c.moveTo(85,187);c.bezierCurveTo(87,-16,157,-12,159,175);
+   c.bezierCurveTo(163,-12,231,-16,235,187);c.stroke()
+  }
+ });
+ tile('beauty',320,96,(c,w,h)=>{
+  rect(c,grad(c,h,'#196e72','#418b88','#245758'),0,0,w,h);
+  label(c,'#e9ffeb','@cosme',160,33,48,289,'500');
+  label(c,'#e5ffe9','S T O R E',160,76,31,202,'400')
+ });
+ tile('starBanner',128,448,(c,w,h)=>{
+  rect(c,grad(c,h,'#2b5c9a','#17326f','#2458bd','#0d2446'),0,0,w,h);
+  c.strokeStyle='#ffefd0';c.lineWidth=2;c.beginPath();c.arc(64,44,30,0,TAU);c.stroke();
+  label(c,'#fff7c8','HKD',64,44,23,52);
+  for(const [i,s] of ['香港','數字資產','交易所','HKD.com'].entries())label(c,'#fffdf8',s,64,113+i*35,25,110);
+  for(let i=0;i<7;i++)rect(c,'#d4e5ff',14,259+7*i,87+Math.sin(i*3)*15,2);
+  for(let i=0;i<7;i++){
+   const x=93+Math.cos(i*2)*45,y=335+i*13;
+   circle(c,'#fbc068',x,y,29);circle(c,'#986336',x,y,26);circle(c,'#d5954f',x,y,22);
+   label(c,'#ffde8d','$',x,y,28)
+  }
+  noise(c,12,rng)
+ });
+ tile('starWindow',384,384,(c,w,h)=>{
+  rect(c,'#cbb9a5',0,0,w,h);
+  for(let j=0;j<3;j++)for(let i=0;i<2;i++){
+   const x=i*192,y=j*128;
+   rect(c,'#87766d',x,y,192,6);
+   rect(c,'#302b31',x+3,y+7,186,92);
+   rect(c,grad(c,384,'#6f7789','#384555','#252432','#b39072'),x+7,y+13,177,79);
+   if(i+j===1)rect(c,'#fbd4919e',x+7,y+13,177,79);
+   for(let n=0;n<3;n++){
+    const u=x+7+n*59;
+    rect(c,'#22243242',u,y+13,57,rng()*58);
+    rect(c,'#252933',u,y+12,3,82);rect(c,'#c4bcb1',u+3,y+12,1,82);
+    rect(c,'#fff4cb',u+6,y+18+Math.floor(6*rng()),33,2)
+   }
+   rect(c,'#353539',x+6,y+39,178,4);rect(c,'#987f74',x+6,y+43,178,1);
+   rect(c,'#fae5bf',x,y+97,192,4);
+   rect(c,'#9f9086',x+59,y+102,1,26);
+   if(j===0)for(let a=0;a<3;a++){
+    const k=x+12+a*59;
+    rect(c,'#645856',k-1,y+72,45,32);rect(c,'#e1d2c0',k,y+72,41,26);
+    circle(c,'#524849',k+13,y+85,11);
+    for(let l=0;l<9;l++)rect(c,'#aba294',k+1,y+74+l*2.5,36,1)
+   }
+  }
+  noise(c,19,rng)
+ });
+ tile('pharmacy',448,224,(c,w,h)=>{
+  rect(c,grad(c,h,'#1e1a24','#5d4556','#3e3039'),0,0,w,h);
+  for(let i=0;i<5;i++){
+   let x=8+i*87;
+   rect(c,'#fff6cf',x,9,75,4);
+   rect(c,i%2?'#f8cacc':'#f5efd9',x,19,76,28);
+   label(c,i%2?'#c93d6a':'#205d70',i%2?'美肌':'健康',x+38,34,19,60);
+   for(let j=0;j<5;j++){
+    const y=74+j*28;
+    for(let k=0;k<8;k++){
+     const height=10+rng()*13,u=x+9.6*k;
+     rect(c,['#56cfc8','#eee3ce','#f69191','#f8fef6','#82a8cc'][rng()*5|0],u,y-height,8,height);
+     rect(c,'#422e474f',u,y-7,8,4)
+    }
+    rect(c,'#f4d49f',x,y,75,3);rect(c,'#ad183e',x+15,y,31,6)
+   }
+   rect(c,'#232c33',x-6,0,5,h);
+   poly(c,'#d6fdff20',x,42,x+33,7,x+74,113,x+74,192)
+  }
+  rect(c,'#483d40',0,h-22,w,22);noise(c,13,rng)
  });
  tile('rx',128,96,c=>{
   rect(c,'#009ba5',0,0,128,96);rect(c,'#fff',23,33,82,30);rect(c,'#fff',49,8,30,80)
@@ -137,6 +214,7 @@ export function districtArt(){
   for(const [j,col] of ['#ff811b','#118253','#d83926'].entries())rect(c,col,0,6+23*j,w,19);
   rect(c,'#fff9ed',103,0,178,80);label(c,'#d93728','7',192,32,67);label(c,'#007b61','ELEVEN',192,56,25)
  });
+ sign('arcade','←  海港城   HARBOUR CITY','#20232b','#fff5d5',448,96);
  sign('star','星 光 行   S T A R   H O U S E','#26373f','#ffd99b',512);
  sign('coffee','STARBUCKS   星巴克','#034d42','#fff1db');
  sign('cafe','大家樂   Café de Coral','#ec7722','#fff8db');

@@ -1,4 +1,5 @@
 import {K,TERMINUS,CLOCK,ROAD,features,blocked} from './places.js';
+import {stationName} from './forecourt.js';
 import {onRoof,oceanPlace,CX,Z0,roofStart} from './ocean.js';
 import {Batch} from './engine.js';
 import {seed,shops,clamp,TAU} from './art.js';
@@ -14,7 +15,10 @@ export function location(z,x=2,roof=false){
   if(x>21.5)return 'K11 MUSEA · 中庭';
   return x>12?'K11 MUSEA · 海旁入口':'星光大道 · K11 MUSEA'
  }
- if(Math.abs(z-TERMINUS)<48)return x>=42.3?'星光行':x>8?'尖沙咀碼頭巴士總站':'天星碼頭';
+ if(Math.abs(z-TERMINUS)<64){
+  const place=stationName(x,z);if(place)return place;
+  if(x<9&&Math.abs(z-TERMINUS)<24)return '天星碼頭'
+ }
  if(Math.abs(z-CLOCK)<43)return '尖沙咀鐘樓';
  return z>0?'星光大道':z>-95?'香港藝術館':z>-400?'文化中心海旁':z<-550?'海港城':'尖沙咀海旁'
 }
@@ -165,7 +169,17 @@ function section(i,near){
  }
  }
  let shopsAt=b.len;
- for(let k=0;k<4;k++)shop(b,i*4+k,z0+k*8+4,r,near);
+ for(let k=0;k<4;k++){
+  const centre=z0+k*8+4;
+  if(centre< -508&&centre> -592){
+   // Continue the low glazed frontage behind the arcade. A tower here
+   // obscures the harbour-side view past the flags.
+   b.side(17.7,2.38,centre,8.01,4.8,'glass',0xa4b0bd);
+   b.side(17.7,6.5,centre,8.01,3.52,'curtain',0x9fbed4);
+   b.box(17.69,8.34,centre,.35,.27,8.01,chrome,0xdccfbc);
+   b.box(17.69,4.74,centre,.33,.13,8.01,chrome,0xffe8bd)
+  }else shop(b,i*4+k,centre,r,near)
+ }
  for(let n=shopsAt;n<b.len;n++)b.faces[n][0]+=ROAD;
  for(let k=0;k<2;k++){
  let v=z0+k*16+10;

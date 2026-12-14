@@ -1,4 +1,5 @@
-import {K,CLOCK,ROAD,TERMINUS,buildings,bayX,ground,destinations,blocked} from './places.js';
+import {K,CLOCK,ROAD,TERMINUS,buildings,ground,destinations,blocked} from './places.js';
+import {house,stands,corner,bayX,depth,houseWidth} from './forecourt.js';
 import {hcStops,onRoof,Z0,CX,roofStart,roofEnd,beltMotion} from './ocean.js';
 import {Vector3} from 'three';
 import {clamp,textures,rect,circle,poly,line,TAU} from './art.js';
@@ -9,6 +10,10 @@ import {crowd,audio} from './life.js';
 const $=id=>document.getElementById(id);
 function spawn(stop){
  const [,,x,z,yaw,pitch,roof=false]=stop;
+ if(stop===corner&&innerWidth/innerHeight<.9){
+  const [px,pz]=house.point(-23.1,4.53);
+  return {x:px,z:pz,yaw,pitch,roof,speed:0}
+ }
  const inset=stop===hcStops[0]?clamp(11.5*innerHeight/innerWidth-17.6,0,8):0;
  return {x,z:z+inset,yaw,pitch:pitch-inset*.007,roof,speed:0}
 }
@@ -128,18 +133,23 @@ function radar(){
  rect(c,'#354050',81,-100,66,200);
  rect(c,'#b4b6b9',71.5,-100,7,200);
  for(let [x1,x2,z1,z2] of buildings)rect(c,'#2d3844',x1,z1-p.z,x2-x1,z2-z1);
- const m=K-p.z,v=TERMINUS-p.z;
+ const m=K-p.z;
  rect(c,'#2b3542',19,m-80,42,160);
  rect(c,'#9f8a76',13,m-7.8,53,15.6);
  rect(c,'#7e705f',22,m-11,39,22);
  for(let i=0;i<5;i++)for(let j of [13,62])rect(c,'#efd29f',j+i*.85,m-7.8,.4,15.6);
  rect(c,'#60cdc3',68,m-13,3,9);
- rect(c,'#323747',57,v-47,11,94);
+ c.save();house.map(c,p.z);
+ rect(c,'#323747',0,0,depth,houseWidth);
+ rect(c,'#323747',14,-36,4,36);
+ rect(c,'#88aaa7',-24,-10,38,3.5);
+ c.restore();c.save();stands.map(c,p.z);
  for(let i=0;i<6;i++){
-  rect(c,'#94c4ad',bayX(i)-1,v-23,2.2,43);circle(c,'#ffbf5c',bayX(i),v+20,1.14)
+  rect(c,'#94c4ad',bayX(i)-1,TERMINUS-23,2.2,43);circle(c,'#ffbf5c',bayX(i),TERMINUS+20,1.14)
  }
+ c.restore();
  rect(c,'#dfba77',12.5,CLOCK-p.z-3.5,7,7);
- for(let [x,z] of [[21,m],[69,m-9],[14,v+20],[55,v+2],[16,CLOCK-p.z]]){
+ for(let [x,z] of [[21,m],[69,m-9],[destinations[3][2],destinations[3][3]-p.z],[corner[2],corner[3]-p.z],[16,CLOCK-p.z]]){
   circle(c,'#142639',x,z,3);circle(c,'#ffc44f',x,z,1.78)
  }
  let k=crossAt(p.z)-p.z;

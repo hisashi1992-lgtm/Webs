@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 // Exercise the actual packing and every draw callback without a browser canvas.
 const ctx=new Proxy({canvas:{width:4096,height:2048},getImageData:()=>({data:[]}),createLinearGradient:()=>ctx,createRadialGradient:()=>ctx},{get:(t,k)=>t[k]||(()=>{})});
 global.document={createElement:()=>({getContext:()=>ctx})};
-const {K,TERMINUS,ROAD,ground,blocked,rise,steps,tread,destinations,parked,bayX}=await import('./src/places.js');
+const {K,TERMINUS,ROAD,ground,blocked,rise,steps,tread,destinations}=await import('./src/places.js');
 const {bounds,move,greenAt,districts,signals,boats,traffic,piers}=await import('./src/world.js');
 const {crowd,audio}=await import('./src/life.js');
-const {Batch}=await import('./src/engine.js');
+const {stands,house,corner,busView,bayX,parked}=await import('./src/forecourt.js');
+const {Batch,makeCamera}=await import('./src/engine.js');
 const {tiles,textures,ATLAS_H}=await import('./src/art.js');
 textures();
 const packed=[];
@@ -64,10 +65,39 @@ assert(blocked(25,K+16));assert(blocked(22,K+4.6));
 let [,,x,z,yaw]=destinations[0],entrance={x,z};
 for(let j=0;j<300;j++)assert(move(entrance,.1*Math.sin(yaw),-.1*Math.cos(yaw))>.099,'default walk blocked');
 assert(entrance.x>25&&ground(entrance.x,entrance.z)===rise);
-let crossing={x:2.84,z:-469};
-for(let i=0;i<537;i++)assert(move(crossing,.1,0)>.099,'crossing blocked at '+crossing.x);
-assert(crossing.x>56.5);assert(blocked(57,-469));
-for(let [i,v] of parked)assert(blocked(bayX(i)+2.94,v));
+// The crossing, bays, benches and posts share their rotated station frame.
+function trace(start,end){
+ const n=Math.ceil(Math.hypot(end[0]-start[0],end[1]-start[1])*10);
+ const p={x:start[0],z:start[1]},dx=(end[0]-p.x)/n,dz=(end[1]-p.z)/n;
+ for(let i=0;i<n;i++)move(p,dx,dz);
+ assert(Math.hypot(end[0]-p.x,end[1]-p.z)<1e-6,'blocked at '+JSON.stringify(p))
+}
+trace(stands.point(8,-469),stands.point(47,-469));
+for(const [i,v] of parked)assert(blocked(...stands.point(bayX(i)+2.94,v)));
+for(let i=0;i<6;i++){
+ assert.equal(ground(...stands.point(bayX(i),-496)),.123);
+ assert(blocked(...stands.point(bayX(i),-476)))
+}
+for(let v=1;v<64;v++)assert(blocked(...house.point(2,v)));
+assert(!blocked(...house.point(-23.1,4.53)));
+assert(blocked(...house.point(-11,-8.32)));
+assert(blocked(...house.point(-6.3,47.6)));
+assert(Math.abs(corner[4]*180/Math.PI-83.9)<.001);
+// Landmark positions in the reference are fractions of a 3:2 frame.
+const {Vector3}=await import('three'),view=makeCamera();
+view.aspect=1.5;view.updateProjectionMatrix();
+view.position.set(corner[2],1.66,corner[3]);
+view.rotation.set(corner[5],-corner[4],0,'YXZ');view.updateMatrixWorld();
+const fronts=groups(corner[2],corner[3],corner[4]).flatMap(b=>b.faces.slice(0,b.len));
+for(const [name,u,v] of [['starBanner',.445,.25],['arches',.57,.54],['watsons',.76,.62]]){
+ const f=fronts.find(face=>face[9]===tiles[name]);
+ const ndc=new Vector3(...f.slice(0,3)).project(view);
+ assert(Math.abs(.5+ndc.x*.5-u)<.04&&Math.abs(.5-ndc.y*.5-v)<.05,'framing '+name)
+}
+trace(corner.slice(2,4),house.point(-18.6,-25));
+trace(house.point(-18.6,-25),[28,-537]);
+trace(house.point(-21,-6.25),house.point(12,-6.25));
+trace(house.point(-3.15,-4),house.point(-3.15,60));
 for(let z of piers){
  p={x:2.84,z:z+13.7};
  for(let i=0;i<110;i++)move(p,-.15,0);
@@ -109,6 +139,52 @@ for(const [u,dir] of [[13,-1],[15,1]]){
 }
 for(let i=1;i<=24;i++)assert(Math.abs(ground(CX,Z0-i*.4)-i*.16)<1e-6);
 for(let i=1;i<=30;i++)assert(Math.abs(ground(CX,Z0-79-i*.4)-H-i*.16)<1e-6);
+// Reproduce the old half-cycle reversal on every actual two-way route.
+// Forward is +Z in the figure frame. Test the whole cycle, including wrap.
+const {terminalPeople}=await import('./src/tourists.js');
+const {streetPeople,promenadeStep}=await import('./src/life.js');
+const {walk}=await import('./src/walking.js');
+const {people,local}=streetPeople();
+const {visitor}=await import('./src/figures.js');
+const body=new Batch(true);
+let routes=0,turns=0,riders=0;
+function verifyHeading(a,x,z){
+ const dx=a.x-x,dz=a.z-z,len=Math.hypot(dx,dz);
+ if(len<1e-7)return;
+ assert(len<.11,'jump on route '+a.id);
+ assert(dx*Math.sin(a.angle)+dz*Math.cos(a.angle)>.998*len,'backwards on route '+a.id)
+}
+for(const a of [...local,...terminalPeople()]){
+ if(!a.path)continue;
+ // Verify that the rendered head points along the track in both directions.
+ for(const leg of a.path.legs){
+  const t=leg.start+leg.time*.5+a.path.duration*Math.ceil(a.offset/a.path.duration)-a.offset;
+  walk(a,t);body.clear();visitor(body,a,3,0,t);
+  const head=body.parts.get('head')[0];
+  assert(head[9]*leg.dx+head[11]*leg.dz>.96*Math.hypot(head[9],head[11])*leg.length)
+ }
+ routes++;walk(a,0);
+ let turned=false;
+ for(let t=.05;t<=a.path.duration+.1;t+=.05){
+  const {x,z}=a;walk(a,t);
+  verifyHeading(a,x,z);
+  assert(!blocked(a.x,a.z,a.z<=-645),'walk into obstacle '+a.id+' at '+a.x+', '+a.z);
+  if(a.pose==='turn')turned=true;
+  if(a.pose==='ride')riders++
+ }
+ if(turned)turns++
+}
+assert(routes>=100&&turns===routes&&riders>0);
+for(const a of people){
+ a.z=-475-a.dir*38;
+ for(let n=0;n<1820;n++){
+  const {x,z}=a;
+  promenadeStep(a,.05,z,()=>.5);verifyHeading(a,x,z);
+  assert(!blocked(a.x,a.z),'pier lane '+[a.id,a.x,a.z])
+ }
+}
+assert.equal(location(corner[3],corner[2]),'星光行');
+assert.equal(location(busView[3],busView[2]),'尖沙咀碼頭巴士總站');
 const gpuActors=new Batch(true);
 for(let [name,,x,z,yaw,,roof] of hcStops){
  const p={x,z,yaw,roof};
@@ -146,4 +222,4 @@ let slow=starts.filter(a=>a[1]===872).length,fast=starts.filter(a=>a[1]===1005).
 assert(fast>slow*3);let count=starts.length;
 for(let i=0;i<60;i++){ac.currentTime+=1/60;sound.tick({x:ROAD+2,z:21,yaw:0,speed:0},ac.currentTime,0)}
 assert.equal(count,starts.length);assert.equal(sound.set(false),false);
-console.log({tiles:packed.length,steps,destinations:destinations.length,metres:bounds[1]-bounds[0],maxRegions,maxFaces,lines,slow,fast})
+console.log({routes,turns,tiles:packed.length,steps,destinations:destinations.length,metres:bounds[1]-bounds[0],maxRegions,maxFaces,lines,slow,fast})

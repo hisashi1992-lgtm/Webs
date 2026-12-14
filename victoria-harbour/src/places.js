@@ -3,6 +3,8 @@
 import {clamp,TAU} from './art.js';
 import {oceanHeight,oceanBlocked,hcStops} from './ocean.js';
 import {oceanBatches} from './terminal.js';
+import {corner,busView,stands,bayX,parked,stationBlocked,stationHeight} from './forecourt.js';
+import {starHouse} from './starHouse.js';
 import {Batch} from './engine.js';
 
 export const K=144, TERMINUS=-496, CLOCK=-432, ROAD=64;
@@ -11,15 +13,12 @@ export const destinations=[
  ['K11 MUSEA','星光大道 · 海旁入口',3.08,157.3,.966,.16],
  ['尖東站','梳士巴利道 · 巴士站',66.92,146.3,.39,.058],
  ['尖沙咀鐘樓','文化中心 · 海旁廣場',3,-392,.236,.325],
- ['天星碼頭','巴士總站 · 候車月台',10,-456,.52,.08],
- ['星光行','屈臣氏 · 麥當勞',42.42,-491.86,1.571,.157],
+ busView,corner,
  ['霓虹街景','梳士巴利道',67,-.45,0,.04],
  ['K11 MUSEA 中庭','地下 · 金色吊飾',25.65,145.7,1.458,.238],
  ...hcStops
 ];
 const bronze=0x84624c,shadow=0x2e2130,ivory=0xeee0c3,light=0xffdd8a,brass=0xcf9a5c,metal=0x313446;
-export const bayX=i=>12.6+i*5.9;
-export const parked=[[0,-500],[1,-488],[3,-505],[4,-491],[5,-511]];
 export const buildings=[
  [24,61,-80,32,'art',20],
  [27,62,-240,-108,'centre',24],
@@ -28,9 +27,7 @@ export const buildings=[
 export function ground(x,z,roof=false){
  if(z<=-554)return oceanHeight(x,z,roof);
  if(x>=22&&x<=61&&Math.abs(z-K)<=11)return rise;
- if(near(z,TERMINUS,24.5)){
-  for(let i=0;i<6;i++)if(near(x,bayX(i),1.18))return .123
- }
+ if(near(z,TERMINUS,64))return stationHeight(x,z);
  if(Math.abs(z-K)>7.8)return 0;
  // Follow each tread with a short rounded transition at its riser.
  let d=Math.min(x-13,66-x);
@@ -57,16 +54,7 @@ export function blocked(x,z,roof=false){
   if(near(x,70.8,.44)&&near(z,140.31,.42))return true
  }
  if(near(z,CLOCK,3.9)&&near(x,16,3.85))return true;
- if(near(z,TERMINUS,47.35)){
-  if(x>56.67&&x<68.3)return true;
-  for(let i=0;i<6;i++){
-   let delta=x-bayX(i);
-   if(near(delta,0,.39)&&near(z,-476,.39))return true;
-   if(near(delta,-.75,.42)&&z>=-518.44&&z<=-477.55&&near(z,Math.round((z+478)/8)*8-478,.43))return true;
-   if(near(delta,-.35,.61)&&near(z,-497,1.89))return true
-  }
-  for(let [i,v] of parked)if(near(x,bayX(i)+2.94,1.56)&&near(z,v,6.34))return true
- }
+ if(near(z,TERMINUS,64)&&stationBlocked(x,z))return true;
  for(let [a,b,c,d] of buildings)if(x>a-.32&&x<b+.32&&z>c-.32&&z<d+.32)return true;
  return false
 }
@@ -296,7 +284,8 @@ function doubleDecker(b,x,z,i){
  }
 }
 function terminal(b){
- for(let k=-5;k<5;k++)for(let j=0;j<4;j++)b.floor(13.75+9.5*j,.016,TERMINUS+8*k+4,9.505,8.005,'road');
+ const start=b.len;
+ for(let k=-3;k<3;k++)for(let j=0;j<4;j++)b.floor(13.75+9.5*j,.016,TERMINUS+9*k+4.5,9.505,9.005,'road');
  for(let i=0;i<6;i++){
   const x=bayX(i);
   b.box(x,.063,-496,2.36,.12,49,0x80796f,0xcbbe9c,0x908080);
@@ -324,40 +313,8 @@ function terminal(b){
  }
  for(let j=0;j<47;j++)b.floor(9.64+j*.79,.036,-469,.393,3.82,'white',0xffdc83);
  for(let [i,v] of parked)doubleDecker(b,bayX(i)+2.94,v,i);
- // Star House rises on the opposite side of the stands.
- b.box(62.5,24.1,TERMINUS,11,48.2,94,0x776a6e,0x40343e,0x877269);
- for(let j=0;j<6;j++){
-  let z=TERMINUS-40+j*16;
-  for(let f=0;f<2;f++)b.side(56.956,17.2+20.6*f,z,16.01,20.65,'office');
-  b.box(56.62,26.76,z,.54,41.66,.69,0x75645b,0xe4ceaa);
-  b.side(56.34,26.74,z,.12,41.7,'white',0xffdaa1)
- }
- b.box(55.91,5.25,TERMINUS,2.32,.91,94,0x726164,0x634747,0x3d3544);
- b.side(54.71,5.28,TERMINUS,94,.12,'white',light);
- b.side(54.69,7.65,TERMINUS+3.86,-17.51,2.72,'star');
- for(let d of [-1,1])for(let k=0;k<3;k++){
-  const v=TERMINUS+47.06*d;
-  b.front(62.47,8.1+k*16,v,11.07,16,'office');
-  b.front(62.47,5.25+k*16,v+d*.04,11.09,.29,'white',0xffde92)
- }
- for(let [name,offset,w] of [['seven',34,12],['watsons',14,20],['mcd',-6,18],['coffee',-23,15],['cafe',-38,14]]){
-  let z=TERMINUS+offset;
-  const tint=name==='watsons'?0x009ba5:name==='mcd'?0x2e2020:name==='coffee'?0x034d42:name==='cafe'?0xec7722:0xffffff;
-  b.side(56.92,4,z,w,1.58,'white',tint);
-  const offsetSign=name==='mcd'?2.48:name==='watsons'?-2.48:0;
-  b.side(56.91,4,z+offsetSign,-Math.min(w-1,9.56),1.58,name);
-  if(name==='watsons')b.side(56.9,3.99,z+w*.3,-1.64,1.18,'rx');
-  for(let d of [-1,1]){
-   b.side(56.93,1.625,z+d*w/4,-w*.5,3.26,name==='mcd'?'diner':'glass',name==='watsons'?0x9cffff:0xffffff);
-   b.box(56.77,1.68,z+d*w*.49,.27,3.36,.26,metal);
-   b.box(56.66,1.46,z+d*1.02,.14,2.92,.078,ivory)
-  }
-  b.side(56.64,1.51,z,2.03,3,'white',0x202534,.63);
-  b.box(56.61,1.51,z,.07,3.03,.05,metal);
-  for(let d of [-1,1])b.box(56.53,1.12,z+.15*d,.05,.64,.05,ivory);
-  b.side(56.55,2.69,z,-1.93,.53,'entry');
-  b.floor(54.83,.024,z,5.2,w,'lit',name==='mcd'?0xff5533:name==='watsons'?0x5affee:0xffcd78,.68)
- }
+ stands.place(b,start);
+ starHouse(b)
 }
 function landmark(b,[x1,x2,z1,z2,kind,h]){
   const z=(z1+z2)/2,x=(x1+x2)/2,w=x2-x1,l=z2-z1,n=Math.ceil(l/12),color=kind==='art'?0x8c8289:0xc68c6e;

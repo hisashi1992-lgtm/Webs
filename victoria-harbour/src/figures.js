@@ -120,7 +120,10 @@ export function visitor(b,a,d,yaw,t){
  const base=a.base||0,angle=a.angle??(a.dir>0?0:Math.PI),cos=Math.cos(angle),sin=Math.sin(angle);
  const female=look%2===0,skirt=female&&id%3!==0,near=d<15,close=d<7.5;
  const walking=!a.pose,shoot=a.pose==='photo',pose=a.pose==='model',stride=walking?Math.sin(phase):0;
- const sway=(walking?.018:.012)*Math.sin(t*1.82+id)+(walking?0:.018*Math.sin(id)),bounce=walking?.028*Math.abs(stride):sway*.31;
+ // With a planted foot, local travel cancels forward motion. Only the
+ // foot swinging forward is lifted. Hold the feet still on moving belts.
+ const legTravel=2/Math.PI*Math.asin(stride)*(a.reach??.29);
+ const sway=(walking?.018:.012)*Math.sin(t*1.82+id)+(walking?0:.018*Math.sin(id)),bounce=walking?.026*(1-stride*stride):sway*.31;
  const breath=1+sway*.24,coatWidth=female?.192:.226,bag=id%4===1,shoes=id%4?0xece2d3:0x312731;
  const r=(u,y,v)=>[x+s*(cos*u+sin*v),base+y*s,z+s*(cos*v-sin*u)];
  const cameraX=Math.cos(yaw),cameraZ=Math.sin(yaw);
@@ -205,7 +208,7 @@ export function visitor(b,a,d,yaw,t){
  const lift=shoot?clamp(Math.min((cycle-.09)*5,(.93-cycle)*6)):pose?.5+.5*Math.sin(t*.7+id):0;
  let phone;
  for(const q of [-1,1]){
-  const u=(walking?.092:.119+.027*Math.sin(id*5))*q,swing=q*stride*(skirt?.208:.294)+(walking?0:.084*Math.sin(id)*q),raise=walking?Math.max(0,q*Math.cos(phase))*.127:0;
+  const u=(walking?.092:.119+.027*Math.sin(id*5))*q,swing=q*(walking?legTravel:a.pose==='ride'||a.pose==='turn'?0:.084*Math.sin(id)),raise=walking?Math.max(0,q*Math.cos(phase))*.127:0;
   const ankle=[u,.082+raise,swing],knee=[u,.48+raise*.46+bounce,skirt?swing*.25+.018+raise*.27:swing*.48+.041+raise*.69];
   if(!skirt)joint('leg',[u,knee[1]-.056,knee[2]],[.094*q,hip+.035,0],female?.163:.177,pants,.187);
   joint('leg',ankle,[u,knee[1]+.065,knee[2]],skirt?.113:.148,skirt?face:pants,skirt?.119:.16);

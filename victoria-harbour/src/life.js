@@ -1,48 +1,81 @@
 import {seed,clamp} from './art.js';
-import {K,TERMINUS,ROAD,bayX} from './places.js';
+import {K,ROAD} from './places.js';
+import {house,stands,bayX} from './forecourt.js';
+import {track,walk} from './walking.js';
 import {greenAt,crossAt} from './world.js';
 const lines=['嘩，個海景好撚靚！','仆街，尾班船走咗！','喂，今晚食咩好？','行慢啲啦，等埋我呀！','屌，又落雨？','影張相先啦！','真係好鬼多人。','有冇人想食魚蛋呀？','前面轉左就係碼頭喇。','痴線，架車咁撚快！','過咗馬路先講啦。','食碗雲吞麵先。'];
 import {outfit,visitor} from './figures.js';
 import {tourists} from './tourists.js';
-export function crowd(){
+export function streetPeople(){
  const r=seed(187),people=[];
  for(let i=0;i<20;i++){
- let a={x:[2.28,3.45,4.69,5.45,9.6][i%5]+(r()-.5)*.32,dir:i%2?1:-1,s:.86+.16*r(),phase:r()*5,z:(i/20-.5)*102+(r()-.5)*4,style:i%4,speed:.89+r()*.6};
+ let a={x:[2.28,3.45,4.69,5.45,8.83][i%5]+(r()-.5)*.32,dir:i%2?1:-1,s:.86+.16*r(),phase:r()*5,z:(i/20-.5)*102+(r()-.5)*4,style:i%4,speed:.89+r()*.6};
  people.push(outfit(a,i))
  }
  Object.assign(people[8],{z:-6.8,x:4.52,dir:-1,style:1,top:0xff9449});
  Object.assign(people[9],{z:-9.6,x:2.16,dir:1,style:0,top:0xdf6670});
  people[10].z=46;
- const local=[],terminalVisitors=tourists();
- for(let i=0;i<17;i++){
-  const inside=i<6,station=i>=6&&i<12;
-  local.push({...people[i],x:inside?26+i*5.9:station?bayX(i-6)+.53:50+(i%3)*2.31,
-   center:inside?K:station?-490:TERMINUS,span:inside?8:station?9:31,offset:r()*53,base:inside?1.8:station?.128:0,speed:station?.28:1.08,indoor:inside})
+ for(const a of people)a.lane=a.x;
+ const local=[];
+ function pedestrian(path,base=0,indoor=false,speed=.87+r()*.57){
+  const id=local.length;
+  local.push(outfit({s:.88+r()*.16,path:track(path,speed),offset:r()*58,base,indoor},id+24))
  }
+ for(let i=0;i<6;i++){
+  const x=26+i*5.9;
+  pedestrian([[x,K-8],[x,K+8]],1.8,true);
+  pedestrian([-507,-479].map(z=>stands.point(bayX(i)+.53,z)),.128,false,.72+r()*.35)
+ }
+ // Walk along the sloping shop line and around the corner under the arcade.
+ for(let i=0;i<12;i++){
+  const u=[-2.38,-3.75,-7.76,-9.27][i%4]-.29*Math.floor(i/4);
+  pedestrian([house.point(u,-5.2),house.point(u,u< -6?30:62)])
+ }
+ for(let i=0;i<9;i++){
+  const v=[-2.67,-4.6,-6.82,-9.56][i%4]-.35*Math.floor(i/4);
+  pedestrian([house.point(-28,v),house.point(12.6,v)])
+ }
+ // Shoppers also approach the doors from the open part of the plaza.
+ for(const v of [4.4,9.45,12.14,14.7])pedestrian([house.point(v>11?-15.3:-20.3,v+1.2),house.point(-2.2,v)]);
+ return {people,local}
+}
+// The pavement narrows at the ferry end of the diagonal stands.
+export function promenadeStep(a,dt,playerZ,r){
+ const oldX=a.x,oldZ=a.z;
+ a.z+=dt*a.dir*a.speed;
+ const recycled=Math.abs(a.z-playerZ)>53;
+ if(recycled){
+  a.z=Math.abs(a.z-playerZ)>100?playerZ+(r()-.5)*98:playerZ-Math.sign(a.z-playerZ)*(48+r()*5);
+  a.dir=r()>.5?1:-1
+ }
+ const f=clamp((34-Math.abs(a.z+475))/17),inset=1.53+.49*(a.id%5);
+ a.x=a.lane+(inset-a.lane)*f*f*(3-2*f);
+ if(recycled)a.angle=a.dir>0?0:Math.PI;
+ else if(dt>0){
+  a.angle=Math.atan2(a.x-oldX,a.z-oldZ);
+  a.phase+=Math.hypot(a.x-oldX,a.z-oldZ)*2*Math.PI/(1.16*a.s)
+ }
+}
+export function crowd(){
+ const {people,local}=streetPeople(),terminalVisitors=tourists(),r=seed(891);
  let talker,next=2,end=-1,last=-1;
  return (b,p,t,dt,started,say)=>{
- terminalVisitors(b,p,t,dt);
+ terminalVisitors(b,p,t);
  let best,dist=12;
  for(let a of local){
-  if(Math.abs(p.z-a.center)>74)continue;
-  const phase=t*a.speed+a.offset;
-  let v=phase%(4*a.span);a.z=a.center-a.span+Math.min(v,4*a.span-v);
-  a.dir=v<2*a.span?1:-1;a.phase+=dt*a.speed*4.8;
+  if(Math.abs(p.z-a.path.legs[0].z)>116)continue;
+  walk(a,t);
   let dx=a.x-p.x,dz=a.z-p.z,d=Math.hypot(dx,dz),dot=dx*Math.sin(p.yaw)-dz*Math.cos(p.yaw);
   if(d<.56||d>46||dot<-d*.14||a.indoor&&(p.x<11||p.x>67))continue;
-  visitor(b,a,d,p.yaw,t);
+  visitor(b,a,d,Math.atan2(dx,-dz),t);
   if(d<dist&&d>1.3&&dot>d*.78&&(!a.indoor||p.x>22&&p.x<61)){dist=d;best=a}
  }
  for(let a of people){
- a.z+=dt*a.dir*a.speed;a.phase+=dt*a.speed*4.84;
- if(Math.abs(a.z-p.z)>53){
- a.z=Math.abs(a.z-p.z)>100?p.z+(r()-.5)*98:p.z-Math.sign(a.z-p.z)*(48+r()*5);a.dir=r()>.5?1:-1;
- }
-
+ promenadeStep(a,dt,p.z,r);
  let x=a.x-p.x,z=a.z-p.z,d=Math.hypot(x,z);
  if(p.roof||p.x>10&&p.z< -568&&p.z> -645)continue;
  if(d<.52||d>51||x*Math.sin(p.yaw)-z*Math.cos(p.yaw)<d*-.14)continue;
- visitor(b,a,d,p.yaw,t);
+ visitor(b,a,d,Math.atan2(x,-z),t);
  if(d<dist&&d>1.3&&x*Math.sin(p.yaw)-z*Math.cos(p.yaw)>d*.78){dist=d;best=a}
  }
  if(started&&t>next&&best){

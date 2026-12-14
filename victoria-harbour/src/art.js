@@ -4,12 +4,22 @@ export function seed(i){return ()=>((i=Math.imul(1664525,i)+1013904223>>>0)/4294
 export function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d',{willReadFrequently:true})}
 export const ATLAS_H=2048,atlas=canvas(4096,ATLAS_H), tiles={};
 import {terminalArt} from './terminalArt.js';
-let ax=2,ay=2,rh=0;
+const skyline=new Uint16Array(4096);
 import {districtArt} from './districtArt.js';
 const queue=[];
 export function tile(...entry){queue.push(entry)}
 function pack(name,w,h,draw){
- if(ax+w+2>atlas.canvas.width){ax=2;ay+=rh+4;rh=0}
+ // Fill the lowest free run of columns, keeping the two-pixel gutters.
+ let ax=2,ay=Infinity;
+ for(let left=0;left+w+4<=skyline.length;){
+  let bottom=-1,next=left+1;
+  for(let i=left;i<left+w+4;i++)if(skyline[i]>=bottom){
+   bottom=skyline[i];next=i+1
+  }
+  if(bottom+2<ay){ay=bottom+2;ax=left+2}
+  if(!bottom)break;
+  left=next
+ }
  if(ay+h+2>atlas.canvas.height)throw Error('Texture atlas full at '+name);
  let c=canvas(w,h);draw(c,w,h);
  atlas.drawImage(c.canvas,ax,ay);
@@ -18,7 +28,7 @@ function pack(name,w,h,draw){
   atlas.drawImage(c.canvas,0,0,w,1,ax,ay-i,w,1);atlas.drawImage(c.canvas,0,h-1,w,1,ax,ay+h-1+i,w,1);
   atlas.drawImage(c.canvas,0,0,1,h,ax-i,ay,1,h);atlas.drawImage(c.canvas,w-1,0,1,h,ax+w-1+i,ay,1,h)
  }
- tiles[name]={x:ax,y:ay,w,h};ax+=w+4;rh=Math.max(h,rh)
+ tiles[name]={x:ax,y:ay,w,h};skyline.fill(ay+h+2,ax-2,ax+w+2)
 }
 export function rect(c,col,x,y,w,h){c.fillStyle=col;c.fillRect(x,y,w,h)}
 export function line(c,col,l,...pts){c.strokeStyle=col;c.lineWidth=l;c.beginPath();for(let i=0;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1]);c.stroke()}
