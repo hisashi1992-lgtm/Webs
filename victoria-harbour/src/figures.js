@@ -140,8 +140,14 @@ export function visitor(b,a,d,yaw,t){
    const show=index>=0&&front>.59;
    let vx=cameraX,vy=0,vz=cameraZ;
    if(end){let ax=yx*cameraX+yz*cameraZ,n=Math.hypot(yy,ax)||1;vx*=yy/n;vy=-ax/n;vz*=yy/n}
-   const size=screenWidth*(end?1.05:1);
-   b.q(X,Y,Z,vx*size,vy*size,vz*size,-yx,-yy,-yz,show?'portrait'+index:kind==='skirt'?'skirtMask':kind==='case'?'white':end||kind==='blouse'||kind==='coat'?'sleeveMask':'roundMask',show?0xebdece:c);
+   // Place silhouettes at the front of the volume they represent. In the
+   // fallback, coincident planes otherwise alternate across scanlines.
+   const torso=kind==='blouse'||kind==='coat';
+   const radius=.43*s*Math.hypot(l*front,w*(sin*cameraX+cos*cameraZ));
+   const bias=radius+(kind==='skirt'?.042:torso?.024:kind==='fringe'?.037:0);
+   const size=screenWidth*(end?1.06:1);
+   const tex=show?'portrait'+index:kind==='skirt'?'skirtMask':torso?'torsoMask':kind==='case'?'white':end?'sleeveMask':'roundMask';
+   b.q(X-cameraZ*bias,Y,Z+cameraX*bias,vx*size,vy*size,vz*size,-yx,-yy,-yz,tex,show?0xebdece:c);
    return
   }
   const norm=Math.hypot(yx,yy,yz)||1,R=w*s*.5,D=l*s*.5/norm;

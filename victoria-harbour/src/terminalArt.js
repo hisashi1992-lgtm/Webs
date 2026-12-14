@@ -111,5 +111,12 @@ export function terminalArt(images){
   if(images.faces)c.drawImage(images.faces,(i%2)*320,(i>>1)*320,320,320,0,0,w,h);
   else rect(c,'#dda476',0,0,w,h)
  });
- tile('skirtMask',64,64,c=>poly(c,'#eee0dd',9,0,55,0,64,64,0,64));
+ for(const [name,coords] of [
+  ['skirtMask',[11,0,53,0,64,62,41,64,19,64,0,62]],
+  ['torsoMask',[22,0,42,0,59,6,64,13,57,45,59,63,34,64,5,63,7,45,0,13,5,6]]
+ ])tile(name,64,64,c=>{
+   const g=c.createLinearGradient(0,0,64,0);
+   g.addColorStop(0,'#897483');g.addColorStop(.53,'#ffeee1');g.addColorStop(1,'#b5a8b4');
+   poly(c,g,...coords)
+  });
 }
