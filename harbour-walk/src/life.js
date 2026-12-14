@@ -1,4 +1,5 @@
 import {seed,clamp} from './art.js';
+import {marketLife} from './nightmarket.js';
 import {K} from './places.js';
 import {dock,road,lane,coast,shore,roadNear,pier,oceanPoint} from './geo.js';
 import {house,stands,bayX} from './forecourt.js';
@@ -9,8 +10,8 @@ import {outfit,visitor} from './figures.js';
 import {tourists} from './tourists.js';
 export function streetPeople(){
  const r=seed(187),people=[];
- for(let i=0;i<20;i++){
- let a={x:[2.28,3.45,4.69,5.45,8.83][i%5]+(r()-.5)*.32,dir:i%2?1:-1,s:.86+.16*r(),phase:r()*5,z:(i/20-.5)*102+(r()-.5)*4,style:i%4,speed:.89+r()*.6};
+ for(let i=0;i<36;i++){
+ let a={x:[2.28,3.45,4.69,5.45,8.83][i%5]+(r()-.5)*.32,dir:i%2?1:-1,s:.86+.16*r(),phase:r()*5,z:(i/36-.5)*102+(r()-.5)*4,style:i%4,speed:.89+r()*.6};
  people.push(outfit(a,i))
  }
  Object.assign(people[8],{z:-6.8,x:4.52,dir:-1,style:1,top:0xff9449});
@@ -51,17 +52,53 @@ export function promenadeStep(a,dt,station,r){
  }
  a.sAlong+=a.dir*a.speed*dt;
  const s=a.sAlong;
- const f=coast(s,a.lane);
+ // Let the crowd pass behind the photographer without disappearing.
+ const delta=s-69,blend=clamp((15-Math.abs(delta))/10);
+ const offset=Math.max(0,7.11-a.lane*.52);
+ const f=coast(s,a.lane+offset*blend*blend*(3-2*blend));
  a.x=f.x;a.z=f.z;
- a.angle=(a.dir<0?Math.PI:0)-f.a;
+ a.angle=(a.dir<0?Math.PI:0)-f.a+Math.atan(-Math.sign(delta)*.6*offset*blend*(1-blend));
  a.phase+=a.speed*dt*2*Math.PI/(1.16*a.s)
 }
 export function crowd(){
- const {people,local}=streetPeople(),terminalVisitors=tourists(),r=seed(891);
+ const market=marketLife(),{people,local}=streetPeople(),terminalVisitors=tourists(),r=seed(891);
+ const portrait=[];
+ // Small groups pose together, facing another visitor or a harbour view.
+ const group=(s,u,mode,look,top,pants,delay,angle=1.03,skirt=false)=>{
+   const place=coast(s,u),index=317+portrait.length;
+   const a=outfit({x:place.x,z:place.z,s:look%2?.997:.93,phase:0,pose:mode,angle:angle-place.a,delay},index);
+   Object.assign(a,{look,top,pants,skirt,face:[0xe9ac81,0xc68c5d,0xe4a370,0xbd7548][look]});
+   portrait.push(a)
+ };
+ group(68.27,2.385,'cheer',3,0x1e1b23,0xa69072,.04);
+ group(69.05,1.98,'cheer',0,0xf1436a,0x343a51,0,1.02,true);
+ group(69.83,1.575,'cheer',2,0xf5e8cf,0x2b3c55,.09,.91);
+ group(69.7,4.38,'kneel',0,0x292032,0x3a4164,0,-1.765);
+ group(65.2,2.22,'relax',0,0xd69958,0x28314b,0,-2.2);
+ group(65.86,1.91,'photo',1,0xe8d7b1,0x56435b,0,1.34);
+ group(72.53,1.74,'photo',0,0xaf5346,0x232334,0,-2.14);
+ group(73.39,2.14,'relax',3,0xf4d28a,0x2e333b,0,.28);
+ group(70.75,3.28,'snack',1,0x92242d,0x373138,0,1.46);
+ group(63.29,1.6,'photo',3,0xb98342,0x35374a,0,-1.64);
+ for(let s=-282;s<394;s+=19){
+  if(Math.abs(s-69)<15||Math.abs((s-8)%24)<1.3)continue;
+  const n=portrait.length;
+  for(let j=0;j<2;j++){
+   const a=outfit({pose:j?'relax':n%3?'photo':'snack',s:.86+r()*.16,phase:r(),angle:-1.59+.32*j,delay:0},400+n+j);
+   const q=coast(s+j*.93,2.04+.21*j);
+   Object.assign(a,{x:q.x,z:q.z,angle:a.angle-q.a});portrait.push(a)
+  }
+ }
  let talker,next=2,end=-1,last=-1;
  return (b,p,t,dt,started,say)=>{
  terminalVisitors(b,p,t);
+ if(p.x>128)market(b,p,t);
  let best,dist=12;
+ for(const a of portrait){
+   const dx=a.x-p.x,dz=a.z-p.z,dist=Math.hypot(dx,dz);
+   if(dist<.62||dist>46||dx*Math.sin(p.yaw)-dz*Math.cos(p.yaw)<-dist*.12)continue;
+   visitor(b,a,dist,Math.atan2(dx,-dz),t)
+ }
  for(let a of local){
   if(Math.abs(p.z-a.path.legs[0].z)>116)continue;
   walk(a,t);

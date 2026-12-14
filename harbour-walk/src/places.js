@@ -1,5 +1,6 @@
 // World units are metres. +X is inland, +Z runs east along the water.
 // Curved promenade and local building axes are defined in geo.js.
+import {marketStops,marketBlock} from './nightmarket.js';
 import {pierStop,pierBlocked} from './ferry.js';
 import {oceanUV} from './geo.js';
 import {clamp,TAU} from './art.js';
@@ -9,11 +10,11 @@ import {corner,busView,stands,bayX,parked,stationBlocked,stationHeight} from './
 import {starHouse} from './starHouse.js';
 import {Batch} from './engine.js';
 
-import {coast,shore,areas,lane,road,dock,statue,pond,bridge,plazaHeight,roadNear,begin,end,sideStreet} from './geo.js';
+import {coast,shore,areas,lane,road,dock,statue,pond,bridge,plazaHeight,roadNear,begin,end,sideStreet,streetTrees} from './geo.js';
 export const K=144, TERMINUS=-496,CLOCK=-432;
 export const rise=1.8,tread=.35,steps=12;
 export const destinations=[
- ['星光大道','維港海濱',...coast(72,6.6).point(0,0),-1.29,.03],
+ ['星光大道','維港海濱',...coast(71.11,5.95).point(0,0),-1.78,-.158],
  ['尖東站','巴士站',...road(51,-14).point(0,0),road(51).a+.28,.08],
  ['尖沙咀鐘樓','九廣鐵路 · 水池',116,-432.5,-1.565,.249],
  busView,corner,
@@ -26,7 +27,7 @@ export const destinations=[
  ['電單車','梳士巴利道 · 騎車',...road(-313,9.66).point(0,0),road(-313).a-1.43,-.19],
  ['香港藝術館','海旁廣場',24,-210,1.99,.21],
  ['K11 MUSEA 中庭','地下 · 金色吊飾',...dock.point(26,0),dock.a+1.58,.21],
- ['九龍公眾碼頭','水邊長廊',4.6,-365,-1.35,-.04],pierStop
+ ['九龍公眾碼頭','水邊長廊',4.6,-365,-1.35,-.04],pierStop,...marketStops
 ];
 const bronze=0x84624c,shadow=0x2e2130,ivory=0xeee0c3,light=0xffdd8a,brass=0xcf9a5c,metal=0x313446;
 function mallHeight(x,z){
@@ -71,7 +72,7 @@ export function blocked(x,z,roof=false){
   }
  }
  const [inland,s]=shore(x,z),[r,d]=lane(x,z);
- if(r>8.1&&z> -461&&z<-138&&sideStreet(x,z)>=0)return false;
+ if(r>8.1&&z> -461&&z<-138&&sideStreet(x,z)>=0)return marketBlock(x,z);
  if(inland<.57||s>425||s< -925||r>15.2||x>436||z<-462&&x>179)return true;
  if(z<-433&&stationBlocked(x,z))return true;
 
@@ -86,7 +87,11 @@ export function blocked(x,z,roof=false){
  if(Math.abs(s-311)<44){const [du,dv]=coast(311,66).inverse(x,z);if(Math.abs(du)<25.6&&Math.abs(dv)<36.38)return true}
  if(d>begin&&d<end){
    const delta=d-begin,cycle=delta-32*Math.floor(delta/32);
-   if(Math.abs(r+13.1)<1.48&&Math.abs(cycle-14)<1.56&&Math.abs(d-39)>14)return true;
+   const tree=begin+14+16*Math.round((d-begin-14)/16);
+   if(Math.abs(d-tree)<1.56){
+    const mask=streetTrees(tree);
+    if((mask&1)&&Math.abs(r+13.1)<1.48||(mask&2)&&Math.abs(r-12.99)<1.48)return true
+   }
    if(Math.abs(r-10.3)<.38&&Math.abs(cycle-10)<.45||Math.abs(r+10.3)<.38&&Math.abs(cycle-26)<.45)return true;
    if(Math.abs(r-14.6)<.5&&Math.abs((delta+2)%4-2)<.5)return true;
  }

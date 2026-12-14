@@ -1,5 +1,6 @@
 import {tile,rect,grad,line,circle,label,seed,glow,noise,poly,TAU} from './art.js';
 
+import {drawHead,characterArt} from './characterArt.js';
 const gold='#ffedc0';
 function inscription(c,txt,x,y,w,size,color=gold,bold=false){
  c.save();c.shadowBlur=size*.08;c.shadowColor='#f7ad63';c.fillStyle=color;
@@ -43,14 +44,8 @@ export function terminalArt(images){
    for(let n=0;n<8;n++){let x=n*115;glow(c,'#fff7ce',x+57,70,88);rect(c,'#3f3330',x,153,110,124);rect(c,'#ffcf87',x,157,110,3)}
   }
  });
- for(let i=0;i<4;i++)tile('face'+i,224,224,(c,w,h)=>{
-  if(images.faces)c.drawImage(images.faces,(i%2)*320,(i>>1)*320,320,320,0,0,w,h);
-  else{
-   rect(c,'#ebb18a',0,0,w,h);
-   for(let s of [-1,1])circle(c,'#422021',112+36*s,90,6);
-   line(c,'#a95346',4,90,169,111,174,135,169)
-  }
- });
+ characterArt();
+ for(let i=0;i<4;i++)tile('face'+i,112,112,(c,w)=>drawHead(c,i,w,false));
  const labels={hcDeck:'↑    海運觀景台     OCEAN TERMINAL DECK',hcExit:'天星碼頭    STAR FERRY PIER    ↑',hcLC:'L A N E   C R A W F O R D',hcOT:'海運大廈    O C E A N   T E R M I N A L',hcSea:'海運觀景台   OCEAN TERMINAL DECK'};
  for(const [key,s] of Object.entries(labels))tile(key,576,74,(c,w,h)=>{
   rect(c,grad(c,h,'#393543','#262430','#151923'),0,0,w,h);
@@ -106,17 +101,18 @@ export function terminalArt(images){
   let g=c.createLinearGradient(0,0,w,0);g.addColorStop(0,'#635f77');g.addColorStop(.6,'#fff3e6');g.addColorStop(1,'#9f8997');
   c.fillStyle=g;c.beginPath();c.roundRect(0,0,w,h,kind==='roundMask'?24:10);c.fill()
  });
- for(let i=0;i<4;i++)tile('portrait'+i,112,112,(c,w,h)=>{
-  c.beginPath();c.ellipse(56,56,46,55,0,0,TAU);c.clip();
-  if(images.faces)c.drawImage(images.faces,(i%2)*320,(i>>1)*320,320,320,0,0,w,h);
-  else rect(c,'#dda476',0,0,w,h)
- });
+ for(let i=0;i<4;i++)tile('portrait'+i,112,112,(c,w)=>drawHead(c,i,w,true));
  for(const [name,coords] of [
   ['skirtMask',[11,0,53,0,64,62,41,64,19,64,0,62]],
   ['torsoMask',[22,0,42,0,59,6,64,13,57,45,59,63,34,64,5,63,7,45,0,13,5,6]]
  ])tile(name,64,64,c=>{
    const g=c.createLinearGradient(0,0,64,0);
-   g.addColorStop(0,'#897483');g.addColorStop(.53,'#ffeee1');g.addColorStop(1,'#b5a8b4');
-   poly(c,g,...coords)
+   g.addColorStop(0,'#7a6663');g.addColorStop(.21,'#ae9279');g.addColorStop(.22,'#e7c9b4');g.addColorStop(.58,'#f9e9ce');g.addColorStop(.83,'#ddbcac');g.addColorStop(.84,'#a58883');g.addColorStop(1,'#816160');
+   poly(c,g,...coords);
+   c.clip();
+   for(let j=0;j<19;j++) {
+    let x=rng()*64,y=16+rng()*45;
+    poly(c,j%2?'#25122930':'#ffecd521',x,y,x+18,y-3,x+12,y+1)
+   }
   });
 }

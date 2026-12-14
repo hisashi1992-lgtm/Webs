@@ -52,7 +52,7 @@ function draw(c,p,big=false){
  c.save();c.translate(dock.x,dock.z);c.rotate(dock.a);
  rect(c,'#836945',18,-80,43,160);rect(c,'#cdb38c',13,-8,51,16);c.restore();
  for(let v of vehicles)circle(c,v.bike?'#86c7ff':'#f46459',v.x,v.z,3/scale);
- for(let i of [2,3,4,6,7,9,10,14,17]){
+ for(let i of [2,3,4,6,7,9,10,14,17,18,19]){
   const [,,x,z]=destinations[i];
   circle(c,'#1a1d25',x,z,5/scale);circle(c,'#ffc85c',x,z,3.6/scale)
  }

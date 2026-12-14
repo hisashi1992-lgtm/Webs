@@ -23,11 +23,11 @@ export function districtArt(){
  tile('stone',384,384,(c,w,h)=>{
   for(let i=0;i<8;i++)for(let j=-1;j<4;j++){
    let x=j*96+(i%2)*48,y=i*48;
-   rect(c,['#b2a098','#ac9a91','#b09c93','#ac9990'][rng()*4|0],x,y,96,48);
+   rect(c,['#a4806b','#998078','#a28a7f','#9d8579'][rng()*4|0],x,y,96,48);
    rect(c,'#776672',x,y,96,.95);rect(c,'#7c6d73',x,y,1,48);
    rect(c,'#e0d1c3',x,y+1,96,.8)
   }
-  noise(c,16,rng)
+  noise(c,35,rng)
  });
  tile('atrium',384,384,(c,w,h)=>{
   rect(c,grad(c,h,'#432938','#a16443','#45283a'),0,0,w,h);

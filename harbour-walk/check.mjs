@@ -96,4 +96,38 @@ traverse(p,...statue.point(6.1,-2.7));
 let bridge={x:13,z:-405};traverse(bridge,13,-348);assert.equal(ground(bridge.x,bridge.z),4.32);traverse(bridge,13,-298);assert.equal(ground(bridge.x,bridge.z),0);
 const [x,z]=dock.point(-2,0);
 traverse({x,z},...dock.point(78,0));
-console.log('18 destinations / pier to stairs / both escalators / 4 junctions / forecourt to statue / both decks / K11 / 2 vehicles / '+Object.keys(tiles).length+' atlas regions passed');
+// The live WebGL path writes 3D joint transforms instead of the CPU cards.
+const gpu=new Batch(true);
+const {atCounter,stallView}=await import('./src/nightmarket.js');
+const {serving}=await import('./src/serving.js');
+const {makeCamera}=await import('./src/engine.js');
+const {streetTrees,begin,end}=await import('./src/geo.js');
+for(const index of [0,18,19]){
+ const [name,,x,z,yaw]=destinations[index];
+ for(const t of [0,.6,1,2.3,5.58,9.4]){
+  gpu.clear();people(gpu,{x,z,yaw},t,1/60,false,()=>{});
+  assert(gpu.parts.get('head')?.n>=3,'Missing visitors at '+name);
+  for(const list of gpu.parts.values())for(let j=0;j<list.n;j++){
+   assert(list[j].every(Number.isFinite),'Invalid rig at '+name)
+  }
+ }
+}
+const [,,cx,cz,angle]=destinations[18];
+assert(atCounter({x:cx,z:cz,yaw:angle}));
+assert(!atCounter({x:cx,z:cz,yaw:angle+Math.PI}));
+const [mx,mz]=stallView();
+assert(atCounter({x:mx,z:mz,yaw:angle})&&!blocked(mx,mz));
+assert(blocked(...branches[2].point(34.3,5.25)));
+const cam=makeCamera();
+cam.position.set(cx,1.66,cz);cam.rotation.set(.1,-angle,0,'YXZ');cam.updateMatrixWorld();
+for(let age=0;age<6;age+=.125){
+ gpu.clear();serving(gpu,cam,age,0);
+ assert(gpu.len>50);
+ for(const face of gpu.faces.slice(0,gpu.len))assert(face[9]&&face.slice(0,9).every(Number.isFinite));
+}
+for(let s=begin+14;s<end;s+=16){
+ const mask=streetTrees(s);
+ if(mask&1)assert(blocked(...road(s,-13.1).point(0,0)));
+ if(mask&2)assert(blocked(...road(s,12.99).point(0,0)))
+}
+console.log(destinations.length+' destinations / 3D crowds / fishball stall / roadside planters / pier to stairs / both escalators / 4 junctions / forecourt to statue / both decks / K11 / 2 vehicles / '+Object.keys(tiles).length+' atlas regions passed');

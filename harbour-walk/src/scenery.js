@@ -1,8 +1,9 @@
+import {nightStreet} from './nightmarket.js';
 import {ferryHall} from './ferry.js';
 import {TAU,seed} from './art.js';
-import {coast,statue,road,roadNear,begin,end,basis,bridge,areas,shore,sideRoads} from './geo.js';
+import {coast,statue,road,roadNear,begin,end,basis,bridge,areas,shore,sideRoads,streetTrees} from './geo.js';
 const gold=0xd1a068,light=0xffdda2,steel=0x2f3644,rock=0xb6a497;
-function tree(b,x,z,h=6,palm=false){
+function tree(b,x,z,h=6,palm=false,amber=false){
  b.box(x,.27,z,2.45,.54,2.42,0x534d4e,0x827270,0x49453c);
  b.box(x,.55,z,2.26,.16,2.23,0x264039);
  b.floor(x,.013,z,5.2,5.4,'shade',0xffffff,.73);
@@ -10,9 +11,10 @@ function tree(b,x,z,h=6,palm=false){
  b.box(x+.126,h*.5,z,.025,h-.6,.07,0x967153);
  for(let j=0;j<3;j++){
   let a=j*1.047,w=palm?6.1:7.2;
-  b.q(x,h-.1,z,w*Math.cos(a),0,w*Math.sin(a),0,palm?-3.8:-6.8,0,palm?'palm':'tree',0xfff6d9);
+  b.q(x,h-.1,z,w*Math.cos(a),0,w*Math.sin(a),0,palm?-3.8:-6.8,0,palm?'palm':amber?'autumn':'tree',0xfff6d9);
  }
- b.floor(x,.578,z,1.83,1.97,'halo',0xffb144,.66)
+ b.floor(x,.578,z,1.83,1.97,'halo',0xffb144,.66);
+ b.floor(x+1,.041,z+1.27,7.2,6.9,'shade',0xffffff,.8)
 }
 function lamp(b,x,z){
  b.box(x,.35,z,.21,.73,.21,steel);
@@ -236,7 +238,9 @@ export function street(b,s0,near){
     b.front(arch*7.19,9.16,0,2.76,2.3,'halo',0xfcb248,.78);
     b.floor(arch*6.55,.064,0,4,15,'lit',0xffb650,.52)
   }
-  if(j===3&&Math.abs(s-39)>13)tree(b,-13.1,0,6);
+  const planters=streetTrees(s);
+  if(planters&1)tree(b,-13.1,0,6.4,false,true);
+  if(planters&2)tree(b,12.99,0,6.7,false,true);
   f.place(b,i)
  }
  const s=s0+16,i=b.len;
@@ -252,7 +256,7 @@ export function street(b,s0,near){
     b.floor(u,.092,5.91*k,7.02,2.34,'walk',0xf2e4d0);
     b.floor(u,.117,4.62*k,7.06,.13,'white',0xffc126);
     b.floor(u,.117,4.38*k,7.06,.09,'white',0xffc126);
-    if(j>1){
+    if(j>1&&!(gap===2&&k>0&&(j===3||j===4))){
      b.front(u,2.72,k*6.91,-k*7,5.34,j%3?'glass':'salon2');
      b.front(u,5.87,k*6.89,-k*7,1,'white',0x4c413a);
      b.box(u,5.42,k*6.89,7.04,.1,.57,0xffd196);
@@ -268,7 +272,7 @@ export function street(b,s0,near){
   }
   b.side(58.46,1.42,0,-4.01,.69,'street');
   b.side(58.47,1.16,0,12,.113,'white',0xd9d0c2);
-  b.front(28,5.86,6.84,-6.7,.89,'road'+[1,4,2,3][gap]);
+  b.front(20.5,6.31,6.73,-5.14,.81,'road'+[1,4,2,3][gap]);
   for(let j=-6;j<=6;j++)b.floor(11.89,.125,j*.72,2.7,.34,'white',0xffc634);
   b.floor(14,.134,2.31,.29,4.44,'white',0xe6d8c5);
   b.side(14,3.52,6,-5.11,.82,'road'+[1,4,2,3][gap]);b.box(14,1.76,6,.1,3.54,.1,steel)
@@ -315,5 +319,6 @@ export function street(b,s0,near){
     for(let z of [-10,-6,6,10])b.box(9.78,2.34,z,.36,4.7,.36,0xe9cfab)
   }
  }
- road(s).place(b,i)
+ road(s).place(b,i);
+ if(gap>=0)nightStreet(b,gap)
 }

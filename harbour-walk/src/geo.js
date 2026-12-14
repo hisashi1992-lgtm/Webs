@@ -75,6 +75,15 @@ export function plazaHeight(x,z){
  return Math.min(4.32,(d/.38)*.16)
 }
 export const sideRoads=[-447,-351,-255,-159];
+// Both the planter geometry and the collision checks use these stations.
+// Bit 0 is the waterfront side, bit 1 the inland side.
+export function streetTrees(s){
+ const n=(s-begin-14)/16;
+ if(!Number.isInteger(n)||n<0||s>end+3||Math.abs(s-39)<=13)return 0;
+ const outer=n%2===0||Math.abs(s-roadNear(s))>6;
+ const inner=s> -189&&sideRoads.every(v=>Math.abs(s-v)>9);
+ return +outer+2*inner
+}
 export const roadNames=['廣東道','九龍公園徑','漢口道','彌敦道'];
 export const branches=sideRoads.map(s=>road(s));
 export function sideStreet(x,z){

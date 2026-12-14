@@ -1,7 +1,7 @@
 <!doctype html><html lang="zh-HK"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#101929"><title>港行 · Hong Kong Walk</title>
-<link rel="stylesheet" href="style.css?v=fad0fd7c786b"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ffb848' d='M17 1v21H2zm3 4v17h11zM2 25h29l-5 5H7z'/%3E%3C/svg%3E"></head>
+<link rel="stylesheet" href="style.css?v=402c3dbff871"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ffb848' d='M17 1v21H2zm3 4v17h11zM2 25h29l-5 5H7z'/%3E%3C/svg%3E"></head>
 <body>
 <canvas id="harbour"></canvas><canvas id="city" aria-label="尖沙咀海旁第一身漫遊"></canvas><canvas id="rain"></canvas>
 <div id="shade"></div>
@@ -31,7 +31,7 @@
 <dialog id="places"><div class="head"><h2>海旁地圖</h2><button class="close" aria-label="關閉地圖">×</button></div>
 <canvas id="route" width="1050" height="320"></canvas>
 <div id="spots"></div>
-<p>首版按地標座標估算海岸線。樓梯級數、小路、巴士月台同店舖排列仍屬示意，唔適合用作實地導航。</p>
+<p>魚蛋檔同霓虹街景屬創作場景。樓梯級數、小路、巴士月台同店舖排列仍屬示意，唔適合用作實地導航。</p>
 <small>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="sources.html" target="_blank" rel="noopener">地圖資料及校準進度</a></small>
 </dialog>
 <dialog id="garage"><div class="head"><h2>梳士巴利道</h2><button class="close" aria-label="關閉試車選單">×</button></div>
@@ -48,8 +48,10 @@
 <label>廣東話語音<input type="checkbox" id="voice"></label>
 <label>操作提示<input type="checkbox" id="hints" checked></label>
 <label>效能數據<input type="checkbox" id="debug"></label>
+<div class="actions"><button id="clean">影相模式 · 隱藏介面</button></div>
+<p>影相模式可以拖動畫面取景，輕點一下就會顯示返介面。</p>
 <p>用 WASD 或左搖桿移動，拖動畫面轉向。Shift 跑步，R 自動跑，空白鍵跳。撳 E 互動，G 地圖，T 天氣，V 試車，H 隱藏介面。</p>
 <p>揸車時，W 加速，S 減速或倒車，A、D 轉向，空白鍵煞車。手機用左搖桿轉向，按右邊油門或煞車，向後拉搖桿倒車。</p>
 <div class="actions"><button id="reset">返回海旁</button><button class="primary close">繼續漫遊</button></div></dialog>
 <div id="loader"><b>港 行</b><small>HONG KONG WALK</small><span>載入尖沙咀海旁…</span></div>
-<script src="game.js?v=1e0373068060" defer></script></body></html>
+<script src="game.js?v=51c816f1edd4" defer></script></body></html>

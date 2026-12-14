@@ -1,4 +1,6 @@
 import {ground,blocked,destinations} from './places.js';
+import {serving} from './serving.js';
+import {stallView,atCounter} from './nightmarket.js';
 import {house,corner} from './forecourt.js';
 import {oceanPoint,entrance} from './geo.js';
 import {beltMotion} from './ocean.js';
@@ -17,10 +19,10 @@ function spawn(i){
  if(i===4&&innerWidth<innerHeight)[x,z]=house.point(-23,4.4);
  if(i===7&&innerWidth<innerHeight)[x,z]=oceanPoint(0,-26);
  if(i===17&&innerWidth<innerHeight){[x,z]=oceanPoint(-14.3,-27.3);yaw=entrance.a+.025}
- if(i===0&&innerWidth<innerHeight)yaw=-1.41;
+ if(i===18&&innerWidth<innerHeight){[x,z]=stallView();yaw-=.03;pitch=.101}
  return {x,z,yaw,pitch,roof,speed:0,jump:0,vy:0}
 }
-let initial=new URLSearchParams(window.location.search).get('start');
+const params=new URLSearchParams(window.location.search),initial=params.get('start');
 const p=spawn(initial&&destinations[+initial-1]?+initial-1:0);
 let muted=false,active=false,pause=null,auto=false,ride=null,steerCam=0,joystick=[0,0],look,dragId,runId,braking=false,step=0,t=0,last=0,h,w,fps=0,scale=1;
 const weatherFX=atmosphere($('rain'));
@@ -31,6 +33,8 @@ try{
  const o=JSON.parse(localStorage.getItem('walk-1'));
  if(o){muted=o.muted;changeWeather(o.time,o.mode);for(let id of opts)$(id)[$(id).type==='checkbox'?'checked':'value']=o[id]}
 }catch{}
+const hour=['morning','day','sunset','night'].indexOf(params.get('time'));
+if(hour>=0)changeWeather(hour,wx.mode);
 function setSound(v){
  const a=sound.set(v);$('loud').style.display=a?'':'none';$('muted').style.display=a?'none':'';
  $('sound').title=a?'靜音 (M)':'開啟聲音 (M)';$('sound').setAttribute('aria-label',$('sound').title)
@@ -47,6 +51,7 @@ function show(id){
 }
 function resume(){if(!pause)return;pause.close();pause=null;last=performance.now();active=true;setSound(!muted);save();hud()}
 function travel(i){
+ snackStart=-Infinity;
  resetInput();if(ride)ride.speed=0;ride=null;steerCam=0;
  for(let v of vehicles){v.target=0;v.door=0}
  if(i===12||i===13){
@@ -55,7 +60,7 @@ function travel(i){
  }
  Object.assign(p,spawn(i));step=0;$('where').textContent=location(p.z,p.x,p.roof);resume();unlock();hud()
 }
-const sequence=[7,17,8,9,4,3,2,11,16,5,14,6,15,0,10,12,13,1];
+const sequence=[0,18,19,7,17,8,9,4,3,2,11,16,5,14,6,15,10,12,13,1];
 for(let i of sequence){
  const [name,hint]=destinations[i],el=document.createElement('button');
  el.innerHTML='<b>'+String(i+1).padStart(2,'0')+'</b><span><strong>'+name+'</strong><small>'+hint+'</small></span>';
@@ -79,12 +84,12 @@ for(let [id,set] of [['times',hoursText],['modes',modes]])set.forEach((txt,i)=>{
  b.onclick=()=>{changeWeather(id==='times'?i:wx.time,id==='modes'?i:wx.mode);refreshWeather();save()};$(id).append(b)
 });
 refreshWeather();
-let lastAction='',oldRide=null;
+let lastAction='',oldRide=null,snackStart=-Infinity;
 const iconRun=$('run').innerHTML,iconJump=$('jump').innerHTML;
 function hud(){
  const near=nearVehicle(p);if(!near)vehicles[0].target=0;
  document.body.classList.toggle('near',!!near);
- const prompt=ride?(Math.abs(ride.speed)<.7?'落車':'煞車停低'):near?near.bike?'騎電單車':near.target?'上車':'開車門':'';
+ const prompt=ride?(Math.abs(ride.speed)<.7?'落車':'煞車停低'):near?near.bike?'騎電單車':near.target?'上車':'開車門':atCounter(p)&&t-snackStart>6?'食魚蛋':'';
  if(prompt!==lastAction){
   lastAction=prompt;$('use').hidden=!prompt;$('use').innerHTML='<kbd>E</kbd>'+prompt;
   $('door').hidden=!!ride||!near?.target
@@ -106,6 +111,7 @@ function interact(){
   p.yaw=Math.atan2(ride.x-p.x,p.z-ride.z);p.pitch=-.21;p.speed=0;
   ride.target=ride.bike?0:1;ride.speed=0;ride=null;resetInput();sound.effect(144)
  }else{
+  if(atCounter(p)){if(t-snackStart>6)snackStart=t;hud();return}
   let v=nearVehicle(p);if(!v)return;
   if(!v.bike&&!v.target){v.target=1;sound.effect(136)}
   else{
@@ -126,8 +132,14 @@ function changeLook(dx,dy){
  if(ride)steerCam+=dx*s;else p.yaw+=dx*s;
  p.pitch=clamp(p.pitch-dy*s,ride?-.48:-1.2,ride?-.09:1.19)
 }
-city.onpointerdown=e=>{unlock();city.setPointerCapture(e.pointerId);look={id:e.pointerId,x:e.clientX,y:e.clientY}};
-city.onpointermove=e=>{if(look?.id===e.pointerId){changeLook(e.clientX-look.x,e.clientY-look.y);look.x=e.clientX;look.y=e.clientY}};
+function cleanView(hide){
+ $('hud').hidden=hide;
+ stats.hidden=hide||!$('debug').checked
+}
+$('clean').onclick=()=>{resume();cleanView(true)};
+city.onpointerdown=e=>{unlock();city.setPointerCapture(e.pointerId);look={id:e.pointerId,x:e.clientX,y:e.clientY,travel:0}};
+city.onpointerup=e=>{if(look?.id===e.pointerId&&look.travel<7&&$('hud').hidden)cleanView(false)};
+city.onpointermove=e=>{if(look?.id===e.pointerId){look.travel+=Math.hypot(e.clientX-look.x,e.clientY-look.y);changeLook(e.clientX-look.x,e.clientY-look.y);look.x=e.clientX;look.y=e.clientY}};
 city.onlostpointercapture=()=>look=null;
 function joy(e){
  let b=stick.getBoundingClientRect(),x=e.clientX-b.x-b.width/2,y=e.clientY-b.y-b.height/2;
@@ -150,7 +162,7 @@ window.addEventListener('keydown',e=>{
  if(c==='KeyE')interact();
  if(c==='KeyR'&&!ride){unlock();auto=!auto}
  if(['KeyW','KeyS'].includes(c))auto=false;
- if(c==='KeyH')$('hud').hidden=!$('hud').hidden;
+ if(c==='KeyH')cleanView(!$('hud').hidden);
  if(/^Digit[0-9]$/.test(c))return travel((+c[5]+9)%10);
  const id={KeyM:'sound',KeyG:'go',KeyP:'gear',Escape:'gear',KeyT:'climate',KeyV:'wheels',KeyF:'full'}[c];
  if(id){$(id).click();return}
@@ -198,21 +210,22 @@ function showSpeech(line,a){
 }
 async function main(){
  const images={};
- await Promise.all([['faces','visitors.webp'],['shops','boutiques.webp'],['island','skyline.webp']].map(async ([key,url])=>{
+ await Promise.all([['shops','boutiques.webp']].map(async ([key,url])=>{
   const img=new Image();img.src=url;
   try{await img.decode();images[key]=img}catch{console.warn('Texture fallback',url)}
  }));
- textures(images);const draw=renderer(city,back,images.island),cpu=draw.name.includes('CPU'),ocean=draw.ocean,sections=districts(),walkers=crowd(),live=new Batch(!cpu);
+ textures(images);const draw=renderer(city,back),cpu=draw.name.includes('CPU'),ocean=draw.ocean,sections=districts(),walkers=crowd(),live=new Batch(!cpu);
  let inMotion=false,idle=0,view='';
  function resize(){
  let quality=$('quality').value,cap=quality==='high'?(cpu?1800000:3800000):quality==='eco'?620000:cpu?1310000:2340000;
  if(cpu&&quality==='auto'&&inMotion)cap=400000;
- let ratio=Math.min(devicePixelRatio,quality==='high'?2:1.5,Math.sqrt(cap/(innerWidth*innerHeight)))*(quality==='auto'&&(!cpu||inMotion)?scale:1);
+ let ratio=Math.min(devicePixelRatio,quality==='high'?2:1.5,Math.sqrt(cap/(innerWidth*innerHeight)))*(quality==='auto'?cpu&&!inMotion?Math.max(.79,scale):scale:1);
  w=Math.round(innerWidth*ratio);h=Math.round(innerHeight*ratio);if(cpu){back.width=w;back.height=h;}draw.resize(w,h);cam.aspect=w/h;cam.fov=cam.aspect<1?77:64;cam.updateProjectionMatrix()
  }
- function settings(){scale=1;resize();$('help').hidden=!$('hints').checked;stats.hidden=!$('debug').checked;save()}
+ function settings(){scale=1;resize();$('help').hidden=!$('hints').checked;stats.hidden=$('hud').hidden||!$('debug').checked;save()}
  for(let id of opts)$(id).onchange=settings;
  settings();addEventListener('resize',resize);
+ if(params.get('view')==='clean')cleanView(true);
  let stamp=-1,accum=0,frames=0,carry=0;
  hud();
  function frame(now){
@@ -242,6 +255,7 @@ async function main(){
   let blocks=sections(p.x,p.z,p.yaw);
   live.clear();signals(live,p,t);boats(live,p,t,wx.wind);vehiclesDraw(live,p,ride,dt,traffic);
   walkers(live,p,t,dt,active&&!ride,showSpeech);
+  if(!ride&&t-snackStart<6)serving(live,cam,t-snackStart,step);
   if(wx.wet>.05)for(let j=-9;j<=9;j++){
     const [,along]=lane(p.x,p.z),s=Math.floor(along/6)*6+j*6;
     if(s<begin||s>end)continue;
@@ -252,9 +266,11 @@ async function main(){
   }
   sound.tick(p,t,p.jump?0:moved,wx,ride);
   const start=performance.now();
-  ocean(w,h,cam.projectionMatrix.elements[5]*h*.5,p.yaw+.21,p.pitch,t);
-  city.style.filter=cpu?['brightness(1.27) sepia(.15)','brightness(1.36)','none','brightness(.81)'][wx.time]+(wx.rain&&wx.time!==2?' saturate(.78)':''):'';
+  const focal=cam.projectionMatrix.elements[5]*h*.5;
+  if(!cpu)ocean(w,h,focal,p.yaw+.21,p.pitch,t);
+  city.style.filter=cpu?['brightness(1.1) sepia(.19)','brightness(1.13) saturate(1.12)','brightness(.91) sepia(.15) saturate(1.26)','brightness(.81) saturate(1.29)'][wx.time]+(wx.rain?' saturate(.78)':''):'';
   const calls=draw.draw(cam,blocks,live,quality==='high'||quality==='auto'&&scale>.84);
+  if(cpu)ocean(w,h,focal,p.yaw+.21,p.pitch,t);
   weatherFX(innerWidth,innerHeight,p.yaw,cpu);
   if(t-stamp>.09||stamp===-1){
    stamp=t;map($('map'),p);$('where').textContent=location(p.z,p.x,p.roof);
@@ -269,7 +285,7 @@ async function main(){
     if(fps<27)next=Math.max(.65,scale-.085);
     if(fps>52)next=Math.min(1,scale+.05)
    }
-   if(next!==scale){scale=next;if(!cpu||inMotion)resize()}
+   if(next!==scale){const update=!cpu||inMotion||Math.max(.79,scale)!==Math.max(.79,next);scale=next;if(update)resize()}
    frames=0;accum=0
   }
  }

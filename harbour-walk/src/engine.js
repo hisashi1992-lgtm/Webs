@@ -1,6 +1,6 @@
 import {weather as wx} from './weather.js';
 import * as T from 'three';
-import {oceanUV} from './geo.js';
+import {oceanUV,sideStreet} from './geo.js';
 import {H,TOP} from './ocean.js';
 import {figureRenderer} from './figures.js';
 import {seaShader,scenery,harbour} from './harbour.js';
@@ -26,19 +26,23 @@ export class Batch {
  sprite(x,y,z,w,h,yaw,...rest){this.q(x,y,z,w*Math.cos(yaw),0,w*Math.sin(yaw),0,-h,0,...rest)}
 }
 export function makeCamera(){let c=new T.PerspectiveCamera(64,1,.055,280);c.rotation.order='YXZ';return c}
-export function renderer(el,back,island){
- const bg=scenery(island);
+export function renderer(el,back){
+ const bg=scenery();
  let gl=el.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'high-performance'});
  if(!gl){
  const sea=harbour(back.getContext('2d',{alpha:false}),bg,wx);
- return {...software(el),ocean(...args){wx.changed=bg.change(wx.time);sea(...args)}}
+ const city=software(el);
+ return {...city,ocean(w,h,f,yaw,pitch,t){
+  wx.changed=bg.change(wx.time);
+  sea(w,h,f,yaw,pitch,t,city.spans())
+ }}
  }
  back.hidden=true;
  const gpu=new T.WebGLRenderer({canvas:el,context:gl,alpha:true,antialias:true});
  gpu.setClearColor(0,0);gpu.setPixelRatio(1);
  const scene=new T.Scene(),map=new T.CanvasTexture(atlas.canvas);
  map.flipY=false;map.anisotropy=Math.min(4,gpu.capabilities.getMaxAnisotropy());
- const drawPeople=figureRenderer(scene,map);
+
  const sky=new T.CanvasTexture(bg.sky),wave=new T.CanvasTexture(bg.wave);
  for(let tex of [sky,wave]){
   tex.flipY=false;tex.wrapS=T.RepeatWrapping;
@@ -46,6 +50,7 @@ export function renderer(el,back,island){
  }
  wave.wrapT=T.RepeatWrapping;
  const weather={value:new T.Vector4()}; const waterUniforms={weather,panorama:{value:sky},ripples:{value:wave},frame:{value:new T.Vector4()},angles:{value:new T.Vector2()}};
+ const drawPeople=figureRenderer(scene,map,weather);
  const surface=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:waterUniforms,
  vertexShader:'void main(){gl_Position=vec4(position.xy,1.,1.);}',fragmentShader:seaShader,depthWrite:false}));
  surface.frustumCulled=false;surface.renderOrder=1;scene.add(surface);
@@ -66,7 +71,8 @@ export function renderer(el,back,island){
   vUV=sheetRect.xy+vec2(uv.x,1.-uv.y)*sheetRect.zw;
   vTint=tint;
   world=(instanceMatrix*vec4(position,1.)).xyz;
-  if(weather.z>.45 && sheetRect.z>.09 && abs(sheetRect.w-.15)<.001 && world.y>2. && world.y<10.)
+  bool foliage=(sheetRect.z>.09&&abs(sheetRect.w-.15)<.001)||(abs(sheetRect.z-.07983)<.0002&&abs(sheetRect.w-.12461)<.0002);
+  if(weather.z>.45 && foliage && world.y>2. && world.y<10.)
      world.z+=weather.z*.31*uv.y*sin(clock.w*4.+instanceMatrix[3].x);
   vec4 pos=modelViewMatrix*vec4(world,1.);
   depth=-pos.z;
@@ -87,17 +93,24 @@ export function renderer(el,back,island){
   if(col.a < ${mode?'0.012':'0.42'})discard;
   bool outside=weather.w<.5;
   bool day=weather.x<1.5;
-  if(outside&&day){
-    vec3 n=normalize(cross(dFdx(world),dFdy(world)));
-    float light=.98+.27*abs(dot(n,normalize(vec3(-.4,.76,.49))));
-    col.rgb=col.rgb*light+(1.-col.rgb)*vec3(.116,.14,.14);
-    if(weather.x<.5) col.rgb*=vec3(1.09,.976,.863);
-  }
-  if(weather.x>2.5&&outside)col.rgb*=vec3(.78,.84,.96)+smoothstep(.58,.97,col.r)*.2;
-  if(outside)col.rgb=mix(col.rgb,vec3(.23,.28,.38),weather.y*.22);
-  vec3 fog=day?vec3(.66,.76,.83):weather.x>2.5?vec3(.13,.18,.31):vec3(.43,.35,.54);
-  col.rgb=mix(col.rgb,fog,min(.93,depth*(.0028+weather.y*.002)+smoothstep(110.,170.,depth)*.4));
-
+  vec3 n=normalize(cross(dFdx(world),dFdy(world)));
+  vec3 sun=normalize(day?vec3(-.55,.87,-.33):vec3(-.89,.39,-.38));
+  float exposure=dot(n,sun)*.5+.5;
+  float lit=floor(exposure*4.+.24)/4.;
+  vec3 key=day?vec3(.44,.37,.29):vec3(.39,.253,.136);
+  vec3 ambient=day?vec3(.78,.78,.85):weather.x>2.5?vec3(.44,.48,.66):vec3(.69,.56,.64);
+  float bright=max(col.r,max(col.g,col.b));
+  float emission=smoothstep(.67,.98,bright)*.83;
+  vec3 base=col.rgb;
+  vec3 illumination=ambient+key*lit;
+  if(!outside)illumination=vec3(.85,.77,.74)+vec3(.25,.19,.08)*lit;
+  if(weather.x<.5)illumination*=vec3(1.07,.96,.88);
+  col.rgb=base*mix(illumination,vec3(1.12,1.06,1.01),emission);
+  col.rgb+=vec3(.019,.012,.017);
+  if(outside)col.rgb=mix(col.rgb,vec3(.23,.28,.38),weather.y*.21);
+  vec3 fog=day?vec3(.54,.64,.75):weather.x>2.5?vec3(.36,.13,.3):vec3(.66,.325,.26);
+  col.rgb=mix(col.rgb,fog,min(.93,depth*(.0034+weather.y*.002)+smoothstep(78.,174.,depth)*.52));
+  col.rgb=floor(col.rgb*55.+.5)/55.;
   if(plane>-.5&&pass<.5&&abs(world.y-plane)<(plane<.01?.054:.003)&&vTint.w>.99){
    vec2 uv=gl_FragCoord.xy/display;
    uv.y=1.-uv.y;
@@ -108,7 +121,7 @@ export function renderer(el,back,island){
    vec4 c=texture2D(polish,uv)*.4;
    c+=.15*(texture2D(polish,uv+sm)+texture2D(polish,uv-sm)+texture2D(polish,uv+vec2(sm.x,-sm.y))+texture2D(polish,uv+vec2(-sm.x,sm.y)));
    float amount=(plane<1.? .24:plane>6.? .145:.31)*smoothstep(.0,3.,depth);
-   if(plane<.01)amount=(.18+.28*puddle)*w+.048;
+   if(plane<.01||abs(plane-.119)<.001)amount=(.18+.28*puddle)*w+.048;
    col.rgb=mix(col.rgb,c.rgb,amount*c.a);
   }
   gl_FragColor=col;
@@ -162,7 +175,7 @@ export function renderer(el,back,island){
   if(u> -18&&u<36&&d>9.57&&d<287.04)plane.value=H;
   if(y>TOP+1&&d>=299)plane.value=TOP;
  }
- if(reflect&&wx.wet>.3&&!wx.inside&&plane.value<0)plane.value=.001;
+ if(reflect&&wx.wet>.3&&!wx.inside&&plane.value<0)plane.value=sideStreet(x,z)>=0?.119:.001;
  if(plane.value>0){
   mirror.copy(cam);mirror.position.y=2*plane.value-y;mirror.rotation.x*=-1;
   pass.value=1;polish.value=null;surface.visible=false;
@@ -178,7 +191,7 @@ export function software(el){
  const ctx=el.getContext('2d'),tex=atlas.getImageData(0,0,4096,ATLAS_H).data;
  let w,h,frame,rgba,zbuf,staticZ,still,lastKey,lastGroups=[],f;
  const m=new T.Matrix4(),near=.055,pool=Array.from({length:10},()=>new Float64Array(5));
- let left,right,faceCount;
+ let left,right,faceCount,spans;
  function raster(p){
  let a=p[9],v=m.elements;
  let A=p[3]*v[0]+p[4]*v[4]+p[5]*v[8],B=p[3]*v[1]+p[4]*v[5]+p[5]*v[9],C=-(p[3]*v[2]+p[4]*v[6]+p[5]*v[10]);
@@ -221,7 +234,13 @@ export function software(el){
  let b=(j+.5-s[1])*step,i=j*4;
  edge[i]=s[0]+(t[0]-s[0])*b;edge[i+1]=s[2]+(t[2]-s[2])*b;edge[i+2]=s[3]+(t[3]-s[3])*b;edge[i+3]=s[4]+(t[4]-s[4])*b
  }}
- let fog=Math.min(.9,Math.max(0,z*.0034)+Math.max(0,(z-104)*.01)),rr=p[10]*(1-fog)/255,gg=p[11]*(1-fog)/255,bb=p[12]*(1-fog)/255,alpha=p[13],flat=a===tiles.white;
+ let fog=Math.min(.9,Math.max(0,z*(.0034+.002*wx.rain))+Math.max(0,(z-78)*.0055)),alpha=p[13],flat=a===tiles.white;
+ const nt=wx.time===3,day=wx.time<2,indoors=wx.inside;
+ const F0=day?138:nt?91:164,F1=day?159:nt?34:82,F2=day?195:nt?81:72;
+ const nx=p[4]*p[8]-p[5]*p[7],ny=p[5]*p[6]-p[3]*p[8],nz=p[3]*p[7]-p[4]*p[6];
+ const lit=Math.abs((nx*.79-ny*.54+nz*.29)/Math.sqrt(nx*nx+ny*ny+nz*nz+.00000001));
+ const fac=flat&&Math.max(p[10],p[11],p[12])<221?.74+lit*.32:1;
+ const rr=p[10]*(1-fog)/255*fac,gg=p[11]*(1-fog)/255*fac,bb=p[12]*(1-fog)/255*fac;
  for(let y=minY;y<maxY;y++){
  let k=y*4,l=left[k],r=right[k],x1=Math.max(0,Math.ceil(l-.5)),x2=Math.min(w,Math.ceil(r-.5));
  if(x2<=x1)continue;
@@ -231,7 +250,7 @@ export function software(el){
  if(zbuf[i]>zz)continue;
  let j=4*i,uv=flat?0:(((v/zz|0)*4096+(u/zz|0))*4),a=flat?alpha:tex[uv+3]*alpha/255;
  if(a<.012)continue;
- let red=(flat?255:tex[uv])*rr+fog*110,green=(flat?255:tex[uv+1])*gg+fog*89,blue=(flat?255:tex[uv+2])*bb+fog*137;
+ let red=(flat?255:tex[uv])*rr+fog*F0,green=(flat?255:tex[uv+1])*gg+fog*F1,blue=(flat?255:tex[uv+2])*bb+fog*F2;
  if(alpha===1){if(a<.42)continue;zbuf[i]=zz;rgba[j]=red;rgba[j+1]=green;rgba[j+2]=blue;rgba[j+3]=255}
  else{
  let old=rgba[j+3]*(1-a)/255,newA=old+a;
@@ -240,14 +259,23 @@ export function software(el){
  }
  }}
  function submit(b,k){for(let i=0;i<b.len;i++){let p=b.faces[i];if((p[13]<1)===k)raster(p)}}
- return {name:'Three.js · CPU',resize(width,height){
+ return {name:'Three.js · CPU',spans:()=>spans,resize(width,height){
+ spans=new Int32Array(height*2);
  w=el.width=width;h=el.height=height;frame=ctx.createImageData(w,h);rgba=frame.data;zbuf=new Float32Array(w*h);staticZ=zbuf.slice();still=rgba.slice();left=new Float64Array(h*4);right=left.slice();lastKey=''
  },draw(cam,groups,actors){
- m.copy(cam.matrixWorldInverse);f=h*.5*cam.projectionMatrix.elements[5];let key=m.elements.join(',');faceCount=0;
+ m.copy(cam.matrixWorldInverse);f=h*.5*cam.projectionMatrix.elements[5];let key=m.elements.join(',')+' '+wx.time+' '+wx.mode;faceCount=0;
  if(lastKey!==key||lastGroups.length!==groups.length||groups.some((b,i)=>b!==lastGroups[i])){
  lastKey=key;lastGroups=groups.slice();rgba.fill(0);zbuf.fill(0);
  for(let b of groups)submit(b,false);
  for(let b of groups)submit(b,true);
+ // Only shade water between the first and last uncovered samples.
+ // Use static geometry only so moving people never reveal stale water.
+ for(let y=0;y<h;y++){
+  let a=0,c=w,row=w*y;
+  while(a<c&&zbuf[row+a])a++;
+  while(c>a&&zbuf[row+c-1])c--;
+  spans[2*y]=a;spans[2*y+1]=c
+ }
  staticZ.set(zbuf);still.set(rgba)
  }else{rgba.set(still);zbuf.set(staticZ)}
  submit(actors,false);submit(actors,true);ctx.putImageData(frame,0,0);return 'CPU'

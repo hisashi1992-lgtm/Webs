@@ -6,6 +6,7 @@ export const ATLAS_H=2560,atlas=canvas(4096,ATLAS_H), tiles={};
 import {terminalArt} from './terminalArt.js';
 const skyline=new Uint16Array(4096);
 import {districtArt} from './districtArt.js';
+import {marketArt} from './nightmarket.js';
 const queue=[];
 export function tile(...entry){queue.push(entry)}
 function pack(name,w,h,draw){
@@ -51,15 +52,15 @@ function streets(){
  rect(c,'#242334',0,0,w,h);
  for(let j=0;j<16;j++)for(let i=-1;i<8;i++){
   let x=i*64+(j%2)*32,y=j*32;
-  rect(c,['#545064','#534c5f','#4e4b5e','#434559','#4e4857','#5d5565'][r()*6|0],x+1,y+1,63,31);
+  rect(c,['#957b72','#846e69','#806765','#88726b','#93796f','#876c62'][r()*6|0],x+1,y+1,63,31);
   rect(c,'#ceaba66a',x+1,y+1,62,1);rect(c,'#17172970',x+1,y+31,63,1);
   for(let k=0;k<7;k++)rect(c,'#15142650',x+r()*62,y+r()*32,1+r()*1.6,1)
  }
  for(let i=0;i<380;i++)glow(c,i%2?'#16193518':'#eae1fe0e',r()*512,r()*512,4+r()*28);
- noise(c,23,r)
+ noise(c,41,r)
  });
  tile('road',512,512,(c,w,h)=>{
- rect(c,'#24273a',0,0,w,h);
+ rect(c,'#433e41',0,0,w,h);
  for(let j=0;j<230;j++)rect(c,'#17172d17',r()*w,0,1+r()*16,h);
  for(let k=0;k<5;k++){let x=r()*w,y=r()*h;for(let i=0;i<25;i++){let u=x+r()*10-3,v=y+r()*5;line(c,'#0d101e96',1,x,y,u,v);x=u;y=v}}
  noise(c,28,r);
@@ -162,7 +163,7 @@ export function textures(images={}){
  }
  for(let j=0;j<130;j++){
  let a=TAU*r(),d=Math.sqrt(r()),x=192+Math.cos(a)*137*d,y=173+Math.sin(a)*115*d;
- let cols=y<134?['#314654','#39595a','#637156','#38494c']:['#132536','#182237','#22323c','#293b43'];
+ let cols=y<134?['#929434','#838231','#b5ac47','#657135']:['#35381e','#49512b','#314225','#4e602a'];
  for(let k=0;k<145;k++){let t=r()*TAU,sz=Math.sqrt(r())*46;
  let xx=x+Math.sin(t)*sz,yy=y+Math.cos(t)*sz;
  c.fillStyle=cols[(r()*4)|0];c.beginPath();c.ellipse(xx,yy,3+r()*6,2+r()*3,t,0,TAU);c.fill()}
@@ -182,7 +183,7 @@ export function textures(images={}){
  line(c,col,8,...(j?[25,71,45,50,65,75]:[41,74,44,52,52,52,55,74]));
  line(c,col,6,...(j?[25,52,35,36,49,34,61,46,73,43]:[34,54,34,34,60,34,60,54]));
  });
- districtArt();terminalArt(images);waterfrontArt();
+ districtArt();marketArt();terminalArt(images);waterfrontArt();
  // Tallest first keeps atlasing compact as new shopfronts are added.
  queue.sort((a,b)=>b[2]-a[2]).forEach(entry=>pack(...entry));
  queue.length=0;
