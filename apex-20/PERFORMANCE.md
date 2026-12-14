@@ -1,5 +1,20 @@
 # APEX 20 performance notes
 
+## Lighting and instrument update
+
+Three 180-frame software runs per version at 701 × 324 compared the new race scene and the version at bd17e2ba on the same host. Each entry reports the median across runs of the per-run p50 and p95 frame times in milliseconds. The simulation runs three 90 Hz steps per measured frame. The standing start covers acceleration away from the grid. These measurements exclude audio, HUD, rain and glow compositing, sky, canvas presentation, browser scheduling and GPU time.
+
+| Scenario | Before p50 / p95 | Updated p50 / p95 | Calls in both | Updated triangles |
+| --- | --- | --- | --- | --- |
+| Standing start | 12.43 / 16.05 | 12.76 / 15.79 | 78 | 29,244 |
+| DRS pass | 10.72 / 13.12 | 10.85 / 13.63 | 59 | 23,676 |
+| Wet night | 10.51 / 13.88 | 10.65 / 13.23 | 51 | 21,290 |
+| Pit service | 11.05 / 13.15 | 11.48 / 14.54 | 71 | 25,400 |
+
+The additional geometry raises median frame times by 0.13–0.43 ms in this sample. The WebGL scene test on Yas Marina still reports 289 geometries and six active maps at 19.75 MB including estimated mipmaps. Indexing the tyre profiles and road sections reduced geometry buffers from 5.59 to 5.47 MB. The packed scenery pages grew from 0.42 to 0.50 MB. These are scene graph estimates. The browser and graphics driver allocate other buffers.
+
+All assets are unchanged. The HTML, stylesheet and three production modules together grew from 193,758 to 201,158 bytes when individually compressed with gzip level 9. Actual network transfer depends on server compression and caching. Desktop Chrome layout tests used 390 × 844, 872 × 393 and 667 × 375 frames. No physical phone frame rate has been measured.
+
 ## 2026 team update
 
 The default Ferrari garage image is 62,674 bytes. The other ten team images total 581,832 bytes and load on selection. Engine audio is generated at runtime. The player uses three oscillators for the power unit, with one more per audible rival capped at two. The same graph is reused for the rev preview. An offline mono render at 24 kHz with 60 updates per second measured RMS amplitude 0.1270–0.1286 across all 11 three-second engine sweeps, with the largest absolute peak below 0.68 before the effects and master bus.

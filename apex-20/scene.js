@@ -9,6 +9,29 @@ import {fleet} from './mesh.js'
 import {formula,farCar,shadow,rearLivery} from './car.js'
 import {point,delta,mix,clamp,circuit} from './track.js'
 
+// Small, premade flares are composited only at projected light positions.
+function flare(red=false,reflection=false){
+ const c=document.createElement('canvas')
+ c.width=128;c.height=128
+ const g=c.getContext('2d'),rand=random(954)
+ const tint=red?'255,23,7':'167,201,255'
+ function glow(radius,brightness){
+   const radial=g.createRadialGradient(64,64,0,64,64,radius)
+   for(const [at,b] of [[0,1],[.07,.85],[.18,.43],[.4,.16],[.7,.054],[1,0]])
+     radial.addColorStop(at,'rgba('+tint+','+b*brightness+')')
+   g.fillStyle=radial;g.fillRect(0,0,128,128)
+ }
+ glow(64,reflection?.99:.91)
+ if(reflection){
+   g.globalCompositeOperation='destination-out'
+   for(let y=0;y<128;y++){
+    g.fillStyle='rgba(0,0,0,'+rand()**2*.83+')';g.fillRect(0,y,128,1)
+   }
+ }else{
+   g.translate(0,64);g.scale(1,.064);g.translate(0,-64);glow(64,.98)
+ }
+ return c
+}
 const PI=Math.PI,rad=PI/180
 const screenPos=new T.Vector3(),temp=new T.Object3D()
 function pose(obj,c,loc,spin=0,steer=0,lift=0){
@@ -44,6 +67,7 @@ export class View{
   let g=this.mist.getContext('2d'),spray=g.createRadialGradient(32,32,0,32,32,31)
   spray.addColorStop(0,'#e8f6ff48');spray.addColorStop(.5,'#dceeff1a');spray.addColorStop(1,'#d5eaff00')
   g.fillStyle=spray;g.fillRect(0,0,64,64)
+  this.headlight=flare();this.tail=flare(true);this.reflection=flare(true,true)
   this.loc={};this.ahead={};this.behind={};this.bot={};this.shake=0;this.open=0;this.particles=Array.from({length:96},()=>({x:0,y:0,vx:0,vy:0,life:0}));this.cursor=0
   this.lens=new T.Frustum();this.combined=new T.Matrix4();this.ball=new T.Sphere(new T.Vector3(),3.45)
  }
@@ -110,6 +134,7 @@ export class View{
   if(this.sun){this.sun.color.setHex(r.night?0xe1ecff:0xffefcc);this.sun.intensity=r.night?1.45:2.2}
   document.body.classList.toggle("night",r.night)
   this.previousWet=r.rain
+  this.track.light(r.night,r.rain)
   this.track.world.traverse(c=>{if(c.material===this.m.wet||c.material===this.m.road)c.material=r.rain?this.m.wet:this.m.road})
   document.body.classList.toggle('rain',r.rain)
  }
@@ -166,7 +191,7 @@ export class View{
    for(const wheel of car.userData.rotors){
      const [wx,wy,wz]=wheel.userData.center
      wheel.position.set(wx+Math.sign(wx)*swap*.405,wy-travel,wz)
-     wheel.rotation.x=-s/.382
+     wheel.children[1].rotation.x=-s/.382
      wheel.rotation.y=wz<0?-r.steer*(.3-.17*boost):0
    }
    cam.updateMatrixWorld()
@@ -261,29 +286,58 @@ export class View{
       }
      }
    }
+   ctx.globalCompositeOperation='lighter'
    if(r.night){
-     // Soft shafts from nearby floodlights. Projection reuses the camera matrix.
-     ctx.globalCompositeOperation='lighter'
-     const step=96,base=Math.floor(r.p.s/step)*step
-     for(let i=0;i<4;i++){
-       const dist=base+i*step
-       for(let j=-1;j<=1;j+=2){
-         const at=point(dist+(j>0?23:0),j*12.1,this.bot)
-         screenPos.set(at.x,at.y+16.4,at.z).project(this.camera)
-         if(screenPos.z>1||screenPos.z<0||Math.abs(screenPos.x)>1.12)continue
-         const sx=(screenPos.x+1)*w/2,sy=(1-screenPos.y)*h/2
-         const radius=h*clamp(10/(1+Math.abs(dist-r.p.s)),.028,.14)
-         ctx.globalAlpha=.65;ctx.drawImage(this.mist,sx-radius,sy-radius,2*radius,2*radius)
-         if(r.rain){
-          screenPos.set(at.x-j*5,at.y+.025,at.z).project(this.camera)
-          if(screenPos.z<1&&screenPos.z>0)ctx.drawImage(this.mist,(screenPos.x+1)*w*.5-radius*.3,(1-screenPos.y)*h*.5-radius*.38,radius*.6,radius*2)
-         }
+     for(const chunk of this.track.chunks){
+      if(!chunk.base.visible)continue
+      const d=delta(chunk.s-r.p.s)
+      if(d< -56||d>268)continue
+      for(const lamp of chunk.lamps){
+       screenPos.fromArray(lamp).project(this.camera)
+       if(screenPos.z>=1||screenPos.z<0||Math.abs(screenPos.x)>1.09||Math.abs(screenPos.y)>1.18)continue
+       const sx=(screenPos.x+1)*w/2,sy=(1-screenPos.y)*h/2
+       const radius=h*clamp(8.6*(1-screenPos.z)/.5+8.6/this.far,.014,.128)
+       ctx.globalAlpha=r.rain?.99:.8
+       ctx.drawImage(this.headlight,sx-radius*1.7,sy-radius,radius*3.4,radius*2)
+      }
+     }
+   }
+   // Project brake LEDs and the rain flash on the ground below each car.
+   // Discard lights behind the player or outside the near viewing range.
+   for(const c of r.cars){
+     const me=c===r.p
+     if(me?!car.userData.rear.visible:!c.braking&&!(r.rain&&(r.time+c.id*.19)%1<.42))continue
+     const gap=me?0:delta(c.s-r.p.s)
+     if(me&&r.spin||!me&&(gap<4.6||gap>54||!this.field[c.id].mark.visible))continue
+     if(me)screenPos.set(0,.30,2.51).applyMatrix4(car.matrixWorld)
+     else{
+       const a=point(c.s-2.46,c.x,this.bot)
+       screenPos.set(a.x,a.y+.34,a.z)
+     }
+     screenPos.project(this.camera)
+     if(screenPos.z>=1||screenPos.z<0||Math.abs(screenPos.x)>1.06)continue
+     const x=(screenPos.x+1)*w/2,y=(1-screenPos.y)*h/2
+     const scale=h*((1-screenPos.z)*2+1/this.camera.far)
+     const size=scale*(r.rain?.47:.34)
+     ctx.globalAlpha=r.rain?.98:.80
+     ctx.drawImage(this.tail,x-size,y-size,size*2,size*2)
+     if(!me){ctx.fillStyle='#ff402b';ctx.fillRect(x-.039*scale,y-.056*scale,.078*scale,.112*scale)}
+     if(r.rain||me&&r.night){
+       ctx.globalAlpha=r.rain?.78:.24
+       const ground=y+scale*(r.rain?.35:.27)
+       ctx.drawImage(this.reflection,x-size*.79,ground-size*.55,size*1.58,size*(r.rain?1.76:.77))
+     }
+     if(me&&detail>.55){
+       for(let edge=-1;edge<=1;edge+=2){
+         screenPos.set(.599*edge,.783,2.487).applyMatrix4(car.matrixWorld).project(this.camera)
+         ctx.globalAlpha=.63
+         ctx.drawImage(this.tail,(screenPos.x+1)*w/2-size*.41,(1-screenPos.y)*h/2-size*.6,size*.82,size*1.2)
        }
      }
-     ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over'
    }
+   ctx.globalAlpha=1
    if(r.sparks||r.flash>.2){
-     for(let j=0;j<5*detail;j++){
+     for(let j=0;j<Math.min(11,dt*285)*detail;j++){
        let side=Math.random()<.5?-1:1
        screenPos.set(side*(.24+Math.random()*.52),.132,2.46).applyMatrix4(car.matrixWorld).project(this.camera)
        const spark=this.particles[this.cursor++%this.particles.length]
@@ -292,16 +346,18 @@ export class View{
        spark.life=.14+Math.random()*.19
      }
    }
-   ctx.lineWidth=Math.max(1.1,h*.0024);ctx.globalCompositeOperation='lighter'
+   ctx.lineWidth=Math.max(1.05,h*.0025)
    for(let i=this.particles.length-1;i>=0;i--){
     let a=this.particles[i];if(a.life<=0)continue
+    ctx.globalAlpha=Math.min(1,a.life*14)
+    if(a.life>.15&&detail>.55)ctx.drawImage(this.tail,a.x-h*.015,a.y-h*.015,h*.03,h*.03)
     ctx.strokeStyle=a.life>.21?'#fff4a7':a.life>.12?'#ffb129':'#fc4b0e'
     ctx.beginPath();ctx.moveTo(a.x,a.y)
     a.x+=a.vx*dt;a.y+=a.vy*dt;a.vy+=3.6*h*dt;a.life-=dt
     ctx.lineTo(a.x+.018*a.vx,a.y+.018*a.vy);ctx.stroke()
 
    }
-   ctx.globalCompositeOperation='source-over'
+   ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over'
    if(r.flash>0){
     let f=ctx.createRadialGradient(w*.5,h*.5,h*.22,w*.5,h*.5,w*.56)
     f.addColorStop(0,'rgba(255,25,8,0)');f.addColorStop(1,'rgba(255,25,8,'+r.flash+')');ctx.fillStyle=f;ctx.fillRect(0,0,w,h)

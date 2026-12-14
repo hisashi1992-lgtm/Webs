@@ -26,17 +26,35 @@ function outline(c,t){
  for(const p of t.points)g.lineTo(...xy(...p))
  g.closePath();g.lineWidth=11;g.strokeStyle='#f6f8ff';g.stroke()
 }
+// The team picker shares one side profile for all constructor swatches.
+// These are simple SVG fills, so opening the menu costs no image requests.
+function silhouette(t){
+ const top=['#f7f6f0','#1d2030','#16171e','#224fba','#01917e','#ff9acb','#ed1d31','#fdfcfb','#1a3fa5','#17171b','#f3f4f5'][t.id]
+ const tyre=x=>'<g transform="translate('+x+' 32)"><circle r="13" fill="#080a0d" stroke="#718094" stroke-width=".9"/><circle r="10" fill="none" stroke="#e5444c" stroke-width="1.25"/><circle r="7" fill="#242b3b" stroke="#667083" stroke-width="1.3"/><circle r="2" fill="#b5bed1"/></g>'
+ return '<svg class="mini" aria-hidden="true" viewBox="0 0 176 48">'+
+  '<ellipse cx="88" cy="43" rx="84" ry="3.7" fill="#02050d"/>'+
+  '<path fill="#121620" d="M3 36h25l9-6 102-2 31 4v9H50L33 38 5 43Z"/>'+
+  '<path fill="var(--paint)" d="M6 36 62 21l28-1 6-13 35 16 28 6-3 6-48 4H65L54 26 7 39Z"/>'+
+  '<path fill="'+top+'" d="M83 24 94 7h15l27 17-24 6Z"/>'+
+  '<path fill="var(--paint)" d="M5 34h16l-2 7H4Zm148-19 17-4 1 17h-9zM61 22h54l-10 13-34 3z"/>'+
+  '<path fill="var(--trim)" d="M64 26 145 24l-31 5-29 1-15 7zM151 11h20v5h-17zM4 35h15v3H4z"/>'+
+  '<path fill="none" stroke-width="2.7" stroke="#202637" d="m66 22 5-6h13l7 6"/>'+
+  '<path fill="none" stroke="#eef7ff" stroke-opacity=".68" stroke-width="1.5" d="M8 36 61 22h28l7-14h12l22 13M74 39h48"/>'+
+  '<path fill="#141723" d="M95 9h5v5h-5zm-22 15h8l-3 5-5-1z"/>'+tyre(34)+tyre(142)+'</svg>'
+}
 function car(){
  const d=preferences.driver,t=teams[d.team]
  document.documentElement.style.setProperty('--accent',t.light)
  $('first').textContent=d.first;$('last').textContent=d.last
- $('last').style.setProperty('--name-size',Math.min(13.7,99/d.last.length))
+ $('last').classList.toggle('accented',/[\u0300-\u036f]/.test(d.last.normalize('NFD')))
+ $('last').style.setProperty('--name-size',Math.min(13.7,104/d.last.length))
  $('number').textContent=d.number
  $('selectedTeam').textContent=t.title
  $('selectedDriver').textContent=d.first+' '+d.last
  $('selectedDriver').style.fontSize=(d.first.length+d.last.length>14?'.83em':'')
  $('teamName').textContent=t.id===0?'Scuderia Ferrari':t.title
  $('chassis').textContent=t.model
+ $('power').textContent=t.engine+' V6'
  $('rev').title=t.engine+' V6 · '+t.model
  const img=$('hero'),url='./assets/'+t.key+'.webp?v=26'
  img.alt=t.title+' '+t.model
@@ -73,6 +91,7 @@ export function setup(refresh){
  const dialog=$('choices'),list=$('list')
  function location(i){
   setTrack(i);preferences.track=i
+  $('home').dataset.track=circuit.id
   $('flag').className='flag '+circuit.flag
   $('country').textContent=circuit.country
   $('trackTitle').textContent=circuit.title;$('details').textContent=detail(circuit)
@@ -82,7 +101,7 @@ export function setup(refresh){
  function choose(type){
   const t=teams[preferences.driver.team]
   $('which').textContent={team:'2026 teams',track:'Select circuit',driver:t.title+' drivers'}[type]
-  list.replaceChildren()
+  list.replaceChildren();list.dataset.type=type
   const items=type==='team'?teams:type==='driver'?t.drivers:layouts
   const active=type==='team'?t:type==='driver'?preferences.driver:circuit
   items.forEach((item,i)=>{
@@ -93,7 +112,7 @@ export function setup(refresh){
    if(type==='team'){
     btn.style.setProperty('--paint','#'+item.color.toString(16).padStart(6,'0'))
     btn.style.setProperty('--trim','#'+item.trim.toString(16).padStart(6,'0'))
-    btn.innerHTML='<i></i><span>'+item.title+'<small>'+item.model+' · '+item.engine+'</small></span>'
+    btn.innerHTML=silhouette(item)+'<span>'+item.title+'<small>'+item.model+' · '+item.engine+'</small></span>'
    }
    if(type==='driver')btn.innerHTML='<em>'+item.number+'</em><span>'+item.first+' '+item.last+'<small>'+item.country+' · '+t.model+'</small></span>'
    if(type==='track'){

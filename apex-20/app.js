@@ -46,7 +46,7 @@ on('rev',()=>{
  if(!audio.level){notice('Raise the volume in Controls');return}
  const playing=audio.preview(preferences.driver.team,()=>{
    press('rev',false);label('revText','Rev engine')
- })
+ },level=>$('rev').style.setProperty('--revs',level.toFixed(2)))
  if(playing){
    press('rev',true);label('revText',teams[preferences.driver.team].engine+' V6')
  }else notice('Audio unavailable in this browser')
@@ -65,10 +65,23 @@ function trackMap(c,preview){
   for(let s=a;s<b;s+=6)ctx.lineTo(...mapXY(s))
   ctx.lineTo(...mapXY(b));ctx.stroke()
  }
- trace(0,LEN,'rgba(6,10,21,.74)',preview?14:20)
- trace(0,LEN,preview?'#fffcfa':'#fefbff',preview?10:9)
+ trace(0,LEN,'rgba(6,10,21,.78)',preview?22:20)
+ if(preview){
+   ctx.save();ctx.translate(0,6)
+   trace(0,LEN,'#4b607e',13);ctx.restore()
+   ctx.shadowColor='#94cdff99';ctx.shadowBlur=9
+ }
+ trace(0,LEN,preview?'#fffcfa':'#fefbff',preview?11:8)
  for(let [a,b] of zones)trace(a,b,'#4af7c9',preview?11:10)
- if(preview){let [x,y]=mapXY(0);dot(ctx,x,y,11,'#ff1a34','#fafbff',3)}
+ const [x,y]=mapXY(0)
+ ctx.shadowBlur=0
+ if(preview)dot(ctx,x,y,12,'#ff1a34','#fafbff',4)
+ else{
+   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
+    ctx.fillStyle=(a+b)%2?'#eef5ff':'#182034'
+    ctx.fillRect(x+7*a-3.5,y+7*b-3.5,7,7)
+   }
+ }
  ctx.restore()
 }
 function dot(ctx,x,y,r,bg,bd,weight){
@@ -76,19 +89,51 @@ function dot(ctx,x,y,r,bg,bd,weight){
 }
 function updateMap(){
  const ctx=$('map').getContext('2d');ctx.clearRect(0,0,462,238);ctx.drawImage(mapBase,0,0)
- for(let c of race.cars)if(c!==race.p)dot(ctx,...mapXY(c.s),6.9,'#d5dce7','#152030',2.3)
- dot(ctx,...mapXY(race.p.s),13,'#ff1626','#fff',4.2)
+ for(const c of race.cars)if(c!==race.p)dot(ctx,...mapXY(c.s),7.5,teams[c.team].light,'#101421',2.8)
+ const [x,y]=mapXY(race.p.s),[tx,ty]=mapXY(race.p.s+18)
+ ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(ty-y,tx-x))
+ ctx.beginPath();ctx.moveTo(20,0);ctx.lineTo(-14,-14);ctx.lineTo(-8,0);ctx.lineTo(-14,14);ctx.closePath()
+ ctx.lineJoin='round';ctx.strokeStyle='#081020';ctx.lineWidth=11;ctx.stroke()
+ ctx.strokeStyle='#fff';ctx.lineWidth=5;ctx.stroke()
+ ctx.fillStyle='#fc183b';ctx.fill();ctx.restore()
 }
+let lastLED=-1
 function gauge(){
- const {gear,rpm}=driveTrain(race.p.v),ctx=$('rpm').getContext('2d')
+ const {gear,rpm}=driveTrain(race.p.v)
+ const brake=race.p.braking||race.pit==='stop'
+ const gas=state==='race'&&!brake&&!race.coasting&&!race.spin
  label('gear',gear);label('velocity',Math.round(race.p.v))
- ctx.clearRect(0,0,480,190)
- for(let i=0;i<27;i++){
-  let a=(i-13)*.074,clr=i<12?'#59f8bf':i<18?'#ffd64b':i<24?'#ff243b':'#949aff'
-  ctx.save();ctx.translate(240+Math.sin(a)*231,253-Math.cos(a)*230);ctx.rotate(a)
-  ctx.fillStyle='rgba(8,9,18,.64)';ctx.fillRect(-8,-11,16,22)
-  ctx.fillStyle=rpm>4+i*.323?clr:'#9599a9';ctx.fillRect(-6,-9,12,18);ctx.restore()
+ const readout=$('dial')
+ readout.classList.toggle('gas',!!gas)
+ readout.classList.toggle('braking',!!brake)
+ readout.classList.toggle('overtake',race.drs)
+ const revs=state==='grid'?5.95+.68*Math.sin((3.15-gridTime)*13):rpm
+ const lit=clamp(Math.round((revs-3.7)*1.74),0,16)
+ readout.classList.toggle('shift',lit>=15&&gear<8)
+ if(lit===lastLED)return
+ lastLED=lit
+ const ctx=$('rpm').getContext('2d')
+ ctx.clearRect(0,0,480,50)
+ for(let i=0;i<16;i++){
+   const c=i<6?'#38efab':i<11?'#ff334b':'#71beff',x=22+i*29
+   ctx.fillStyle=i<lit?c:'#3d4355'
+   ctx.beginPath();ctx.arc(x,25,9,0,Math.PI*2);ctx.fill()
+   if(i>=lit)continue
+   ctx.fillStyle=c+'32';ctx.beginPath();ctx.arc(x,25,14,0,Math.PI*2);ctx.fill()
+   ctx.fillStyle='#f9fbffbd';ctx.beginPath();ctx.arc(x,23,3.8,0,Math.PI*2);ctx.fill()
  }
+}
+function timing(r){
+ const split=r.lastSplit,clock=$('clock')
+ if(!split||r.time>=split.until){
+   clock.className=''
+   label('clock',timer(r.p.s>=0?r.stamp:0))
+   return
+ }
+ const d=split.delta
+ clock.className=d===null?'initial':d<=0?'gain':'loss'
+ const value=d===null?split.seconds.toFixed(3):(d<=0?'−':'+')+Math.abs(d).toFixed(3)
+ label('clock','S'+split.sector+'  '+value)
 }
 function tyres(t){
  if(race.pit==='stop')return
@@ -102,9 +147,9 @@ const rows=Array.from({length:3},()=>{
  row.innerHTML='<b></b><i></i><span></span><small></small>'
  $('tower').append(row);return row
 })
-let towerTime=0
+let towerTime=0,mapTime=0
 function intervals(r){
- if(r.time>0&&r.time<towerTime)return
+ if(r.time<towerTime)return
  towerTime=r.time+.18
  const order=[...r.cars].sort((a,b)=>a.finish&&b.finish?a.finish-b.finish:b.s-a.s),start=clamp(order.indexOf(r.p)-1,0,17)
  rows.forEach((el,j)=>{
@@ -139,7 +184,7 @@ function updateHUD(){
  if(sector.dataset.current!==String(r.sector)){
    sector.dataset.current=r.sector;sector.setAttribute('aria-label','Sector '+r.sector)
  }
- label('place',r.position);label('lap',r.lap);label('clock',timer(r.time&&r.p.s>=0?r.stamp:0))
+ label('place',r.position);label('lap',r.lap);timing(r)
  label('life',Math.round(100-r.wear*100)+'%');label('damage',r.damage+'%')
  $('damage').style.color=r.damage?'#ff9982':'white'
  label('compound',r.tyre[0]);$('compound').style.borderColor=r.tyre==='Hard'?'#fff':'var(--red)'
@@ -148,10 +193,16 @@ function updateHUD(){
  $('soft').disabled=$('hard').disabled=r.pit==='stop'
  label('pitName',r.pit?'Pit stop in progress':r.box?'Cancel pit request':'Pit & repair')
  $('pitBtn').disabled=!!r.pit
+ const near=r.alongside
+ show('nearLeft',!!(near&1));show('nearRight',!!(near&2))
  const available=r.p.s>=0&&zone(r.local)
  $('drs').className='pedal '+(r.drs?'active':r.armed?'queued':available?'ready':'')
  label('range',r.drs?'OPEN':r.armed?'ARMED':available?'READY':distance(r.toDRS))
- intervals(r);brakingCue(r);gauge();updateMap()
+ const activeZone=available?zones[available-1]:null
+ const remaining=activeZone?1-wrap(r.local-activeZone[0])/(activeZone[1]-activeZone[0]):1-r.toDRS/500
+ $('drs').style.setProperty('--zone',clamp(remaining,0,1).toFixed(3))
+ intervals(r);brakingCue(r);gauge()
+ if(r.time>=mapTime){updateMap();mapTime=r.time+.09}
 }
 function bindHold(id){
  const btn=$(id)
@@ -198,7 +249,8 @@ async function start(){
    }
    label('startText','Start race');$('start').disabled=false
  }
- state='grid';towerTime=0;lit=0;gridTime=3.15;last=0;clock.remainder=0;msgTime=0;profile.clear()
+ label('pausedTrack',circuit.title+'  ·  '+driver.name+' #'+driver.number)
+ state='grid';towerTime=0;mapTime=0;lit=0;gridTime=3.15;last=0;clock.remainder=0;msgTime=0;profile.clear()
  release();toggleCrew(false);tyres('Soft');panel('');show('home',false);show('hud',true);show('pause',true)
  document.body.classList.add('playing')
  show('stage',true);show('startLights',true);show('msg',false)
@@ -225,6 +277,12 @@ function finish(){
  const b=bestTime(),best=!b||race.best<b
  if(best)try{localStorage.setItem(bestKey(),race.best)}catch{}
  panel('finish');label('result','P'+race.position+' / 20');label('finishText',race.position===1?'Race winner':best?'Personal best lap':'Race complete')
+ const bestSplits=$('bestSplits')
+ bestSplits.replaceChildren(...race.bestSectors.map((time,i)=>{
+   const el=document.createElement('div')
+   el.innerHTML='<small>S'+(i+1)+'</small><b>'+time.toFixed(3)+'</b>'
+   return el
+ }))
  const results=$('results');results.replaceChildren()
  for(let [name,time] of [['Race time',timer(race.time)],['Best lap',timer(race.best)],['DRS passes',race.pass],['Pit stops',race.stops]]){
   let row=document.createElement('div'),val=document.createElement('strong');val.textContent=time;row.append(name,val);results.append(row)
@@ -303,7 +361,7 @@ $('view').addEventListener('webglcontextrestored',()=>{
  notice('Graphics restored')
 })
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopSample();pause()}})
-addEventListener('resize',()=>{if(loaded&&!lost){view.resize();if(state==='pause'||state==='end')view.draw(race,0)}})
+addEventListener('resize',()=>{if(loaded&&!lost){view.resize();if(state==='grid'||state==='pause'||state==='end')view.draw(race,0)}})
 function events(){
  for(let e of race.events){
   switch(e){
@@ -325,7 +383,7 @@ function frame(now){
  if(state==='race'||state==='grid'){
   const raw=last?(now-last)*.001:1/60,dt=clamp(raw,0,.14);last=now
   let alpha=1
-  view.renderer.adapt(raw)
+  if(state==='race')view.renderer.adapt(raw)
   if(state==='grid'){
    gridTime-=dt
    let n=clamp(Math.floor((3.15-gridTime)/.48),0,5)
@@ -338,7 +396,14 @@ function frame(now){
   }
   hudTimer-=dt
   if(hudTimer<=0){updateHUD();hudTimer=.048}
-  view.draw(race,dt,alpha);profile.sample(view,raw,now);audio.update(race,state==='grid')
+  // Reuse the still grid image during the lights. Only the rain, sound
+  // and HUD need updates until launch. A resize redraws the whole scene.
+  if(state==='grid'){
+    if(race.rain)view.effects(race,dt,view.player)
+  }else{
+    view.draw(race,dt,alpha);profile.sample(view,raw,now)
+  }
+  audio.update(race,state==='grid')
  }
  requestAnimationFrame(frame)
 }

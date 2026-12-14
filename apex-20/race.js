@@ -13,6 +13,7 @@ export class Race{
  constructor(rain=false,laps=3,number=16,night=false,automatic=true){
   this.night=night;this.automatic=automatic;this.traffic=new Traffic(LEN)
   this.splits=[0,0,0];this.splitStart=0;this.sector=1
+  this.bestSectors=[0,0,0];this.lastSplit=null
   this.rain=rain;this.laps=laps;this.end=laps*LEN
   this.cars=startingGrid(number).map((driver,i)=>({...driver,id:i,s:-6-i*8,x:(i%2?1:-1)*2.65,v:0,vx:0,
     tyre:i%4===1?'Hard':'Soft',wear:0,damage:0,pit:'',serviceTime:0,stops:0,
@@ -31,6 +32,19 @@ export class Race{
  get local(){return wrap(this.p.s)}
  // A zone spanning the finish line only becomes eligible after the grid run.
  get toDRS(){return this.p.s<0?-this.p.s+untilDRS(0):untilDRS(this.local)}
+ // Each bit represents a car beside a rear wheel, including across the
+ // lap seam. A car in the same lane is handled by the gap display.
+ get alongside(){
+   if(this.pit||this.spin)return 0
+   let mask=0
+   for(const c of this.cars){
+     if(c===this.p||c.finish||c.pit)continue
+     const gap=delta(c.s-this.p.s),side=c.x-this.p.x
+     if(gap< -5.6||gap>3.8||Math.abs(side)<1.3||Math.abs(side)>4.35)continue
+     mask|=side<0?1:2
+   }
+   return mask
+ }
  get toPit(){return Math.max(0,Math.ceil(this.pitAt-this.p.s))}
  requestPit(){
    if(this.pit)return
@@ -320,7 +334,10 @@ export class Race{
    }
    if(prev<0&&p.s>=0)this.splitStart=this.time
    if(this.sector!==p.sector){
-     this.splits[this.sector-1]=this.time-this.splitStart
+     const i=this.sector-1,seconds=this.time-this.splitStart,previous=this.bestSectors[i]
+     this.splits[i]=seconds
+     this.lastSplit={sector:this.sector,seconds,delta:previous?seconds-previous:null,until:this.time+2.65}
+     if(!previous||seconds<previous)this.bestSectors[i]=seconds
      this.sector=p.sector;this.splitStart=this.time
    }
    let pos=1

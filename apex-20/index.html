@@ -8,7 +8,7 @@
 <link rel="icon" href="./assets/logo.svg">
 <link rel="preload" href="./assets/ferrari.webp?v=26" as="image">
 <link rel="preload" href="./assets/barlow-latin-900-italic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./style.css?v=26">
+<link rel="stylesheet" href="./style.css?v=27">
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -49,7 +49,7 @@
 </main>
 <section id="home" aria-label="Race setup">
  <header>
-  <div id="logo"><img src="./assets/logo.svg" alt="">APEX<span>20</span></div>
+  <div id="logo"><img src="./assets/logo.svg" alt="">APEX<span>20</span><small>2026</small></div>
   <button id="help" aria-label="Controls"><svg><use href="#pad"/></svg><span>Controls</span></button>
  </header>
  <div class="setup-grid">
@@ -57,11 +57,11 @@
     <div class="driver" aria-live="polite">
      <div id="first"></div>
      <h1 id="last"></h1>
-     <div class="constructor"><i></i><span id="teamName"></span><span id="chassis"></span></div>
+     <div class="constructor"><i></i><span id="teamName"></span><span id="chassis"></span><span id="power"></span></div>
      <div id="number"></div>
     </div>
-    <div class="studio"><div class="runway"></div><div class="beam"></div><div class="motor"><img id="hero" src="./assets/ferrari.webp?v=26" alt=""></div>
-      <button id="rev" aria-pressed="false" aria-label="Rev engine"><span class="waves" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span id="revText">Rev engine</span></button>
+    <div class="studio"><div class="runway"></div><div class="lightbox" aria-hidden="true"></div><div class="beam"></div><div class="motor"><img id="hero" src="./assets/ferrari.webp?v=26" alt=""></div>
+      <button id="rev" aria-pressed="false" aria-label="Rev engine"><span class="waves" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span id="revText">Rev engine</span><i class="revLine" aria-hidden="true"></i></button>
     </div>
     <div class="selectors">
      <button class="pick" id="teamPick" aria-haspopup="dialog"><svg class="pict"><use href="#teamIcon"/></svg><span><small>Team</small><b id="selectedTeam"></b></span><svg class="arr"><use href="#chevron"/></svg></button>
@@ -126,6 +126,8 @@
    <div class="splits" id="sector" aria-label="Sector 1"><i></i><i></i><i></i></div>
  </div>
  <div id="mapPanel"><canvas id="map" width="462" height="238" aria-label="Circuit with live car positions"></canvas></div>
+ <div id="nearLeft" class="proximity" role="img" aria-label="Car on left" hidden><svg><use href="#left"/></svg></div>
+ <div id="nearRight" class="proximity" role="img" aria-label="Car on right" hidden><svg><use href="#left"/></svg></div>
  <div id="turnHint" hidden></div>
  <div id="startLights" hidden><i></i><i></i><i></i><i></i><i></i></div>
  <div id="msg" role="status" hidden></div>
@@ -134,13 +136,15 @@
   <button class="pedal arrow" id="R" aria-label="Steer right"><svg><use href="#left"/></svg></button>
  </div>
  <div id="dial">
-  <canvas width="480" height="190" id="rpm"></canvas>
-  <span id="velocity">0</span><span id="units">KM/H</span><div id="gear">1</div>
+  <canvas width="480" height="50" id="rpm" aria-label="Shift lights"></canvas>
+  <div class="transmission"><small>GEAR</small><span id="gear">1</span></div>
+  <span id="velocity">0</span><span id="units">KM/H</span>
+  <div id="inputs" aria-hidden="true"><span><i></i>BRK</span><span><i></i>THR</span></div>
  </div>
  <div id="pedals" class="controls">
   <button class="pedal" id="throttle" hidden><svg><use href="#accelerator"/></svg>Gas</button>
   <button class="pedal" id="brake"><svg><use href="#braking"/></svg>Brake</button>
-  <button class="pedal" id="drs"><strong>DRS</strong><span id="range">AUTO</span></button>
+  <button class="pedal" id="drs"><svg viewBox="0 0 48 20" aria-hidden="true"><path d="M3 6v10h42V6M12 16v3m24-3v3"/><path class="flap" d="M8 10h32l-3-6H11Z" fill="currentColor"/></svg><strong>DRS</strong><span id="range">AUTO</span></button>
  </div>
 </section>
 <div id="overlay" hidden>
@@ -149,7 +153,7 @@
   <h2>Controls</h2>
   <div class="options"><label>Throttle</label><div class="seg"><button id="auto" aria-pressed="true">Auto</button><button id="manual" aria-pressed="false">Manual</button></div></div>
   <div class="options"><label for="gain">Volume</label><input id="gain" type="range" min="0" max="100" value="73"></div>
-  <p>Steer through corners and brake before tight bends. Release the arrows to hold your line on straights.</p>
+  <p>Steer through corners and brake before tight bends. Release the arrows to hold your line on straights. Amber arrows at the edges warn of cars alongside.</p>
   <div class="guide">
    <div><b>Steer</b><span>Hold left or right</span><kbd>A / D</kbd></div>
    <div><b>Gas</b><span>Hold in manual mode</span><kbd>W / ↑</kbd></div>
@@ -160,7 +164,7 @@
   </div>
   <p>Each impact adds 5% damage. A pit stop restores your car and fits fresh tyres. Soft tyres grip better. Hard tyres last longer.</p>
  </section>
- <section class="panel compact" id="paused" hidden><h2>Paused</h2>
+ <section class="panel compact" id="paused" hidden><h2>Paused</h2><div id="pausedTrack"></div>
    <button class="primary" id="resume">Resume</button>
    <button class="secondary" id="restart">Restart race</button>
    <button class="secondary" id="telemetry">Performance stats · Off</button>
@@ -169,6 +173,7 @@
  <section class="panel compact" id="finish" hidden>
    <div class="country" id="finishTrack"></div>
    <h2 id="result">P1</h2><p id="finishText"></p>
+   <div id="bestSplits" aria-label="Best sectors this race"></div>
    <div id="results"></div>
    <button id="again" class="primary">Race again</button>
    <button id="homeBtn" class="secondary">Main menu</button>
@@ -176,5 +181,5 @@
 </div>
 <div id="notice" role="alert" hidden></div>
 <output id="profile" hidden></output>
-<script type="module" src="./dist/app.js?v=26"></script>
+<script type="module" src="./dist/app.js?v=27"></script>
 </body></html>

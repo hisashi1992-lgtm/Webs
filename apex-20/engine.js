@@ -18,9 +18,15 @@ export class Quality{
  mean=1/50
  bad=0
  good=0
+ stalls=0
  wait=0
  update(dt){
-  if(dt<=0||dt>.36)return false
+  if(dt<=0||!Number.isFinite(dt))return false
+  // Ignore an isolated stall, but still reduce resolution if very slow
+  // frames persist on software renderers.
+  this.stalls=dt>.36?this.stalls+1:0
+  if(this.stalls===1)return false
+  dt=Math.min(.25,dt)
   this.mean+=.09*(dt-this.mean)
   if(this.wait>0){this.wait-=dt;return false}
   this.bad=this.mean>.035?this.bad+dt:Math.max(0,this.bad-dt)

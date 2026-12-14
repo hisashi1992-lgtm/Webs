@@ -54,7 +54,7 @@ export class Sound{
   this.muted=v
   if(this.ctx)this.mix.gain.setTargetAtTime(!v&&this.enabled?.72*this.level:0,this.ctx.currentTime,.036)
  }
- preview(team,done){
+ preview(team,done,level){
   this.endPreview()
   if(!this.enabled||!this.level)return false
   this.start()
@@ -71,6 +71,7 @@ export class Sound{
     const [rpm,load,shift]=revAt(seconds)
     this.engine.update(team,rpm,load,shift&&prior>.7?1:0)
     if(load<.1&&prior>.7)this.burst(this.bang,engines[team].overrun*.36,.11)
+    level?.(rpm/13)
     prior=load
     this.previewTimer=requestAnimationFrame(rev)
   }

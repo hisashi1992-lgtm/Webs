@@ -2,7 +2,7 @@ import {pack,stream} from './stream.js'
 import * as T from 'three/src/Three.js'
 import {Batch,group,add,white,tint} from './mesh.js'
 import {random,UV} from './materials.js'
-import {LEN,WIDTH,point,wrap,seed,circuit,corners,pitIn,pitBox,pitWidth,zones,zone,delta,clamp} from './track.js'
+import {LEN,WIDTH,point,line,wrap,seed,circuit,corners,pitIn,pitBox,pitWidth,zones,zone,delta,clamp} from './track.js'
 const P=Math.PI,metal=0x444257,concrete=0xbbb2ba,ink=0x191c32
 let rnd,turq
 const hot=0xfff3d4
@@ -74,6 +74,7 @@ function light(b,a,p,x){
  vert(b,p,x-1*s,3.9,15.84,1.48,ink)
  for(let j=0;j<2;j++)vert(b,p,x-s,3.76,16+j*.61,.49,hot,undefined,-.04)
  vert(a,p,x-s,9.9,12.4,8.6,white,UV.glow,-.17)
+ return xyz(p,x-s,16.55,-.17)
 }
 function stand(b,d,s,x,count,free){
  for(let i=0;i<count;i++){
@@ -93,8 +94,11 @@ function stand(b,d,s,x,count,free){
    b.rod(xyz(p,x,0),xyz(p,x,15.7),.13,0xe9e3db,5)
    const L=xyz(p,x-sign*4,16),R=xyz(q,x-sign*4,16),L2=xyz(p,sideX+3*sign,14),R2=xyz(q,sideX+3*sign,14)
    const M=xyz(point(s+(i+.5)*20),x+5*sign,22+rnd()*2)
-   b.tri(L,R,M,0xffdfbb);b.tri(L,L2,M,0xefb79f);b.tri(R,R2,M,0xffe4c9);b.tri(L2,R2,M,0xb48891)
+   b.tri(L,R,M,0x999eba);b.tri(L,L2,M,0x676c8e);b.tri(R,R2,M,0xb4b1c2);b.tri(L2,R2,M,0x514b62)
    b.rod(L,R,.18,hot,5)
+   const A=add(L,0,-.34,0),B=add(R,0,-.34,0)
+   b.quad(A,B,R,L,[0x435567,0x435567,0x98e8f0,0x98e8f0])
+   b.quad(add(A,0,-.08,0),add(B,0,-.08,0),B,A,0xc3ffff)
    b.rod(xyz(p,x,12),L,.11,0xefe2e4,5)
    b.rod(xyz(p,x,12),M,.09,0xfaf3e3,5)
    side(d,p,q,x,1,1.95,white,UV.ads[i%3])
@@ -139,7 +143,7 @@ function pitBuilding(b,d,s){
  side(d,p,q,21.24,4.6,7.5,white,UV.hotel)
  for(let i=0;i<3;i++){
   let y=4.6+3.65*i
-  side(b,p,q,19.5,y,.5,concrete)
+  side(b,p,q,19.5,y,.5,[0x5a5c74,0x5a5c74,0xbfcad6,0xbfcad6])
   side(b,p,q,19.48,y,.075,hot)
   stripe(b,p,q,19.5,34,y,0x646275)
  }
@@ -186,6 +190,12 @@ function yacht(b,p,x){
  }
  b.rod(xyz(p,x,1),xyz(p,x,9),.078,hot,4);b.tri(xyz(p,x,8),xyz(p,x,5),xyz(p,x,6,-3),0xffce97)
 }
+function roadSection(road,p,s,scale){
+ const v=s*scale
+ road.v(xyz(p,-WIDTH,0),white,0,v)
+ road.v(xyz(p,line[wrap(s)|0],0),white,.5,v)
+ road.v(xyz(p,WIDTH,0),white,1,v)
+}
 export function buildTrack(m,paint=0xcf1425,software=null){
  rnd=random(seed)
  const streamed=software!==null,accelerated=software===false
@@ -212,13 +222,18 @@ export function buildTrack(m,paint=0xcf1425,software=null){
   if(LEN-start<5)break
   if(LEN-end<5)end=LEN
   const road=new Batch(),b=new Batch(),d=new Batch(),a=new Batch(),track=new Batch()
-  const detail=new Batch(),da=new Batch(),plants=[]
+  const detail=new Batch(),da=new Batch(),plants=[],lamps=[]
   rnd=random(seed+start*13)
   for(let s=start;s<end;s+=4){
    let next=Math.min(end,s+4),p=point(s),q=point(next)
-   const glow=.89+.105*Math.cos(s*Math.PI/24)
-   const baseRoad=tint(0xffffff,glow)
-   stripe(road,p,q,-WIDTH,WIDTH,0,baseRoad,[0,s/17.2,1,next/17.2])
+   // Split at the moving racing line. The colour interpolation spans
+   // whole lamp intervals and wraps exactly at the start/finish seam.
+   // Index each three-vertex cross-section once, including chunk boundaries.
+   const V=Math.round(LEN/23)/LEN
+   if(s===start)roadSection(road,p,s,V)
+   const L=road.data.length/8-3
+   roadSection(road,q,next,V)
+   road.idx.push(L,L+1,L+4,L,L+4,L+3,L+1,L+2,L+5,L+1,L+5,L+4)
    for(let sideSign of [-1,1]){
     const z=sideSign
     let pit=z>0&&(s>pitIn-22||s<222),wall=pit?Math.min(pitWidth(wrap(next)),pitWidth(s)):0
@@ -232,7 +247,12 @@ export function buildTrack(m,paint=0xcf1425,software=null){
       side(detail,p,q,C,.018,.035,0x604053)
     }
     stripe(b,p,q,W,C,0,turn?(s%8===0?0xdf2235:0xffefe6):turq)
-    stripe(b,p,q,C,R,0,turn?tint(turq,1.24):tint(turq,.8))
+    if(!turn&&s%12===0){
+     const to=point(Math.min(end,s+12))
+     if(Math.abs(to.k)<.003)stripe(detail,p,to,C-z*.19,C-z*.09,.014,tint(turq,1.55))
+    }
+    const kerb=turn?tint(turq,1.18):tint(turq,.8)
+    stripe(b,p,q,C,R,0,[kerb,tint(kerb,.37),tint(kerb,.37),kerb])
     if(pit){
       stripe(track,p,q,R,21,-.007,0xa09ca8,[0,s/11,1,next/11])
       if(wall<1)stripe(track,p,q,C,15,.013,0xa5a0ae,[0,s/7,1,next/7])
@@ -240,7 +260,7 @@ export function buildTrack(m,paint=0xcf1425,software=null){
       stripe(b,p,q,16.02,16.13,.02,0xffdd46)
     }
     if(!pit||wall>.99){
-      side(b,p,q,R,-.42,1.51,0xcac4bf)
+      side(b,p,q,R,-.42,1.51,[0x606477,0x606477,0xcac4bf,0xcac4bf])
       stripe(b,p,q,R,B,1.09,0xe4dfdb)
       side(b,p,q,R-z*.026,.048,.182,turq)
     }
@@ -268,9 +288,9 @@ export function buildTrack(m,paint=0xcf1425,software=null){
     let p=point(s)
     const straight=s>LEN-245||s<224
     const isStand=straight||stands.some(a=>s>=a-21&&s<a+102)
-    if(!straight||s%96===0)light(b,a,p,-13.28)
-    if(straight&&s%96===0)light(b,a,point(s+25),20.5)
-    if(!straight&&s%96===0)light(b,a,point(s+23),13.24)
+    if(!straight||s%96===0)lamps.push(light(b,a,p,-13.28))
+    if(straight&&s%96===0)lamps.push(light(b,a,point(s+25),20.5))
+    if(!straight&&s%96===0)lamps.push(light(b,a,point(s+23),13.24))
     if(!straight&&!isStand){
       if(yas&&s>320&&s<4200&&s%96===0)tower(b,d,p,-115-rnd()*35,26+rnd()*34,16+rnd()*15,free)
       for(let k=0;k<4;k++){
@@ -336,7 +356,11 @@ export function buildTrack(m,paint=0xcf1425,software=null){
   for(let j=0;j<20;j++){
     let s=LEN-6-8*j,x=(j%2?1:-1)*2.65
     at(s,()=>{
-      let p=point(s+2.95),q=point(s+3.075)
+      for(const side of [-1,1]){
+       const x0=x+side*.9
+       stripe(a,point(s-2.36),point(s+2.2+.22*(j%4)),x0-.22,x0+.22,.018,white,UV.rubber)
+   }
+   let p=point(s+2.95),q=point(s+3.075)
       stripe(b,p,q,x-1.39,x+1.39,.026,white)
       for(let j of [-1,1])stripe(b,point(s-1.7),q,x+1.28*j,x+1.39*j,.022,0xf9f5e7)
       stripe(b,point(s+1.64),point(s+1.75),x-1.29,x+1.29,.024,0xf7d046)
@@ -350,7 +374,7 @@ export function buildTrack(m,paint=0xcf1425,software=null){
     canopy.computeBoundingSphere();near.add(canopy)
   }
   world.add(base,near)
-  chunks.push({base,near,s:(start+end)/2,p:point((start+end)/2),
+  chunks.push({base,near,lamps,s:(start+end)/2,p:point((start+end)/2),
     foliage:streamed?pack(detail):null,fences:streamed?pack(da):null,slot:null})
  }
  const floor=new Batch()
@@ -360,7 +384,34 @@ export function buildTrack(m,paint=0xcf1425,software=null){
  const preload=streamed?stream(world,m,chunks,software):null
  world.updateMatrixWorld(true)
  world.traverse(o=>{o.matrixAutoUpdate=false;o.matrixWorldAutoUpdate=false})
- return {world,chunks,show(s,p,far,v=0,quality={near:200}){
+ let climate
+ return {world,chunks,light(night,rain){
+  const next=Number(night)+2*Number(rain)
+  if(next===climate)return
+  climate=next
+  // Static per-vertex light pools cost no extra render pass. The fallback
+  // reads the very same colours from the versioned attribute on upload.
+  const color=new T.Color(),periods=Math.round(LEN/96)
+  for(const {base} of chunks){
+   const road=base.children.find(c=>c.material===m.road||c.material===m.wet)
+   if(!road)continue
+   const {color:rgb,uv}=road.geometry.attributes
+   const k=periods*2*Math.PI/Math.round(LEN/23)
+   for(let j=0;j<rgb.count;j++){
+    const x=uv.getX(j)*2-1,phase=uv.getY(j)*k
+    const left=(.5+.5*Math.cos(phase*2))**2
+    const right=(.5+.5*Math.sin(phase))**3
+    const l=left*(1-x)*.5,r=right*(1+x)*.5
+    const level=night?(rain?.51:.63)+.27*(l+r):rain?.77:.92
+    const edge=x*x
+    const base=level-.115*edge+.03*Math.sin(phase*2.0)
+    color.setRGB(clamp(base+.23*r*edge+(night?0:.04),0,1),
+                 clamp(base+.07+.07*l,0,1),clamp(base+(night?.17:.02)+.13*l*edge,0,1),T.SRGBColorSpace)
+    rgb.setXYZ(j,color.r,color.g,color.b)
+   }
+   rgb.needsUpdate=true
+  }
+ },show(s,p,far,v=0,quality={near:200}){
   if(preload)this.active=preload(s,v,quality)
   for(let c of chunks){
    const ds=delta(c.s-s),sq=(p.x-c.p.x)**2+(p.z-c.p.z)**2

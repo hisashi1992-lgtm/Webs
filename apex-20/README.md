@@ -22,7 +22,15 @@ Automatic throttle is on by default. Open Controls in the garage for a manual pe
 
 Arcade DRS is available in the marked zones in either weather without a gap requirement. It reduces drag and opens the flap progressively. Braking, leaving a DRS zone or contact closes the flap. Each new impact adds 5 percentage points of damage. A heavy wall strike in a bend induces a recoverable spin. Soft tyres are initially fitted. Crew lets you set the next compound and order a stop at the next pit entrance. The car slows to the pit limiter, leaves the racing line, stops for 2.2 seconds and returns with new tyres and full repairs. Best laps are stored on the device per circuit, weather and time of day.
 
+## Race display
+
+The 16 shift lights track engine speed. BRK and THR indicate braking and throttle. When another car pulls alongside, an amber arrow appears on that side of the screen. The map uses team colours for opponents and a red direction arrow for your car. A bar under DRS fills over the last 500 m before a zone and empties through the zone.
+
+Your first pass through each sector shows the sector time. Subsequent passes briefly show the difference from your best time for that sector in this race. Green means faster or equal. Amber means slower. The finish screen shows all three best sectors.
+
 ## Implementation
+
+The garage picker draws small SVG car profiles locally. Track lighting uses vertex colours, baked rubber marks and a pair of dry and wet road textures. Rain flashes, brake lights and projected glows use small reusable sprites. The game keeps the still starting grid on screen during the countdown and updates audio, rain and instruments independently.
 
 The player and 19 rivals run a fixed 90 Hz simulation with interpolated rendering. Race results and collision checks use the full field regardless of visibility. Nearby traffic is indexed in wrapping 32 m bins. Rivals look ahead for closing speeds, steer around occupied lanes and can pit for repairs or worn tyres.
 

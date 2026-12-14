@@ -13,20 +13,42 @@ function mat(map,alpha=false){
  }
  return new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,vertexColors:true,transparent:alpha,depthWrite:!alpha,alphaTest:alpha?.02:0,forceSinglePass:true})
 }
+// Baked rubber, aggregate and broken reflections. Both conditions fit in
+// the two existing 512 px road maps. The UV centre follows the racing line.
 function road(img){
- const g=canvas(1024,1024)
- for(let y=0;y<2;y++)for(let x=0;x<2;x++)g.drawImage(img,x*512,y*512,512,512)
- let grad=g.createLinearGradient(0,0,1024,0)
- for(const [s,a] of [[0,.4],[.12,.1],[.33,.16],[.42,.3],[.45,.17],[.54,.19],[.59,.32],[.72,.13],[.9,.08],[1,.4]])grad.addColorStop(s,'rgba(22,18,36,'+a+')')
- g.fillStyle=grad;g.fillRect(0,0,1024,1024)
- for(let i=0;i<360;i++){
-  g.fillStyle='rgba(26,22,28,'+rnd()*.075+')';g.fillRect(rnd()*1024,0,rnd()*9+1,1024)
+ const g=canvas(512,512),rng=random(3962)
+ for(let y=0;y<2;y++)for(let x=0;x<2;x++)g.drawImage(img,x*256,y*256,256,256)
+ const bits=g.getImageData(0,0,512,512),px=bits.data
+ const wet=canvas(512,512),drops=wet.createImageData(512,512),w=drops.data
+ const bell=x=>Math.exp(-x*x)
+ const wear=Float32Array.from({length:512},()=>rng()-.5)
+ const glint=Float32Array.from({length:512},()=>rng()-.5)
+ for(let row=0;row<512;row++){
+   const y=row*Math.PI/256
+   const ripple=glint[row]*.019+.005*Math.sin(y*23)
+   for(let col=0;col<512;col++){
+     const k=(row*512+col)*4
+     const x=col/256-1,r=Math.abs(x),f=wear[col]
+     // Twin worn lines on the racing line. Marbles collect near the walls.
+     const line=bell((r-.11)/.081)*.13+.14*bell(r/.33)
+     const stone=rng()-.5,grain=px[k]*.26+px[k+1]*.53+px[k+2]*.21
+     const base=(grain*.81+28+stone*12+f*3.5)*(1-line-.23*r**6)
+     const edge=r>.73&&rng()<.033?rng()*22:0
+     px[k]=base*.93-edge;px[k+1]=base*.96-edge;px[k+2]=base*1.08-edge;px[k+3]=255
+     const u=x+ripple+stone*.013
+     const water=.66+.22*Math.sin(19*x+4*Math.sin(2*y))+.12*Math.sin(61*x-4*Math.cos(y*3))
+     const spec=(.79+glint[row]*.4+stone*.36+f*.23)*(.62+.38*water)
+     const cool=bell((u+.69)/.045)*104+bell((u+.68)/.17)*46+bell((u-.39)/.12)*21
+     const warm=bell((u-.72)/.07)*83+bell((u-.72)/.23)*46+bell((u+.32)/.096)*23
+     const v=base*.87+16*water+12
+     w[k]=.9*v+spec*(.68*cool+warm)
+     w[k+1]=1.04*v+spec*(.9*cool+.9*warm)
+     w[k+2]=1.26*v+spec*(1.18*cool+.72*warm)
+     w[k+3]=255
+   }
  }
- for(let i=0;i<3500;i++){
-  g.fillStyle=rnd()>.5?'#19162140':'#f4cebd24';g.fillRect(rnd()*1024,rnd()*1024,rnd()*2,rnd()*10)
- }
- g.fillStyle='#0b10203a';g.fillRect(0,0,1024,1024)
- return g.canvas
+ g.putImageData(bits,0,0);wet.putImageData(drops,0,0)
+ return [g.canvas,wet.canvas]
 }
 function sign(label,bg,col,size=91,w=512,h=128,font='Arial'){
  const c=canvas(w,h);c.fillStyle=bg;c.fillRect(0,0,w,h)
@@ -59,6 +81,20 @@ function atlas(driver){
    g.fillStyle='#272637';g.fillRect(x+2,y+2,6,3)
   }
  }
+ // Aisle steps, illuminated portals and the overhanging roof shadow.
+ for(let i=0;i<4;i++){
+  const x=i*264
+  g.fillStyle='#343d51';g.fillRect(x,256,22,512)
+  for(let y=264;y<760;y+=12){
+   g.fillStyle='#8492a3';g.fillRect(x,y,22,3)
+   g.fillStyle='#ffc976';g.fillRect(x+3,y,4,3)
+  }
+  g.fillStyle='#121727';g.fillRect(x,516,46,39)
+  g.fillStyle='#6ff0d4';g.fillRect(x+13,520,18,5)
+ }
+ const shade=g.createLinearGradient(0,256,0,768)
+ for(const [s,c] of [[0,'#090e28d9'],[.34,'#1820377c'],[.56,'#1b1f385c'],[1,'#17162a3a']])shade.addColorStop(s,c)
+ g.fillStyle=shade;g.fillRect(0,256,1024,512)
  // Lit office windows, glass strips and reflective trackside garages.
  for(let k=0;k<2;k++){
   let x0=1024+512*k;g.fillStyle='#182336';g.fillRect(x0,256,512,512)
@@ -67,14 +103,42 @@ function atlas(driver){
     g.fillRect(x,y,16,16)
   }
  }
+ // Two glazed hospitality levels above the pits. Avoid the noisy office grid.
+ for(let j=0;j<2;j++){
+  const y=256+256*j,x=1536
+  const glass=g.createLinearGradient(0,y,0,y+256)
+  for(const [p,c] of [[0,'#111629'],[.13,'#34364b'],[.2,'#f1c291'],[.24,'#fff6db'],[.27,'#7a7475'],[.54,'#485574'],[1,'#192137']])glass.addColorStop(p,c)
+  g.fillStyle=glass;g.fillRect(x,y,512,256)
+  for(let i=0;i<8;i++){
+   const a=x+i*64
+   g.fillStyle=['#111d3677','#b2daf326','#13152938','#fff58e19'][(i+2*j)%4];g.fillRect(a,y,64,256)
+   g.fillStyle='#10172c';g.fillRect(a,y,5,256)
+   g.fillStyle='#cce4ff4d';g.fillRect(a+5,y,2,256)
+   g.fillStyle='#182038';g.fillRect(a+14,y+159,34,57)
+  }
+  g.fillStyle='#1c2539ba';g.fillRect(x,y+167,512,89)
+  g.fillStyle='#e2e7ecb5';g.fillRect(x,y+165,512,4)
+  g.fillStyle='#86f0ff';g.fillRect(x,y+238,512,4)
+ }
  const glow=g.createLinearGradient(0,768,0,1024)
- glow.addColorStop(0,'#0c1228');glow.addColorStop(.68,'#322b42');glow.addColorStop(1,'#52617a')
+ glow.addColorStop(0,'#17223c');glow.addColorStop(.32,'#586684');glow.addColorStop(.56,'#242839');glow.addColorStop(.84,'#171a2c');glow.addColorStop(1,'#827f8a')
  g.fillStyle=glow;g.fillRect(0,768,1024,256)
- for(let i=0;i<8;i++){
-  let x=i*128;g.fillStyle='#dddddf';g.fillRect(x,768,5,256)
-  g.fillStyle='#faebcd';g.fillRect(x+12,788,105,6)
-  g.fillStyle=[bg,'#1447cb','#11ab9e','#ff7613'][i%4];g.fillRect(x+8,808,116,15)
-  g.fillStyle='#080a10';g.fillRect(x+23,911,88,90);g.fillStyle='#857e87';g.fillRect(x+30,920,74,14)
+ for(let i=0;i<5;i++){
+  const x=i*205,color=[bg,'#1447cb','#11ab9e','#ff7613','#b42539'][i]
+  g.fillStyle='#b7bcc6';g.fillRect(x,768,11,256)
+  g.fillStyle='#101521';g.fillRect(x+11,768,194,47)
+  g.fillStyle=color;g.fillRect(x+11,773,194,36)
+  g.fillStyle='#f8f9ff';g.font='bold 24px Arial';g.textAlign='left';g.fillText('0'+(i+1),x+22,801)
+  for(let n=0;n<3;n++){
+   g.fillStyle='#ffffff';g.fillRect(x+22+n*13,819+n*13,168-n*26,5)
+   g.fillStyle='#ffffff36';g.fillRect(x+24+n*13,815+n*13,164-n*26,13)
+  }
+  for(let k of [x+20,x+141]){
+   g.fillStyle='#0e1422';g.fillRect(k,883,53,116)
+   g.fillStyle=color;g.fillRect(k+4,887,45,11)
+   g.fillStyle='#a2d5ef';g.fillRect(k+6,907,41,23)
+   for(let j=0;j<4;j++){g.fillStyle='#464c64';g.fillRect(k+5,947+10*j,43,3)}
+  }
  }
  // Lattice of the marina hotel
  const violet=g.createLinearGradient(0,768,0,1024)
@@ -115,6 +179,13 @@ function atlas(driver){
  // Shared race-number and constructor decals for close opponents.
  drivers.forEach((d,i)=>drawPanel(g,teams[d.team],'wing',...wingBox(i),d.number))
  put(sign('PIT LANE   /   80','#151927','#fff',94,1024),1024,1664)
+ // Patch of startup rubber inside the free corner of the decal sheet.
+ const rubber=random(288)
+ for(let x=512;x<766;x++){
+  const opacity=(.22+rubber()*.36)*Math.sin((x-512)*Math.PI/254)**.45
+  g.fillStyle='rgba(8,9,14,'+opacity+')'
+  g.fillRect(x,1921+rubber()*21,1,85+rubber()*22)
+ }
  return g.canvas
 }
 // One small procedural reflection panorama for every painted surface.
@@ -142,24 +213,14 @@ export async function materials(driver,gpu=false){
  const decal=mat(compact.canvas),alpha=decal.clone();alpha.transparent=true;alpha.depthWrite=false;alpha.alphaTest=.02
  alpha.map=decal.map
  const c=canvas(512,512);c.drawImage(carbon,0,0,512,512)
- const dry=road(asphalt),d=canvas(1024,1024)
- d.drawImage(dry,0,0)
- const sheen=d.createLinearGradient(0,0,1024,0)
- for(let [x,col] of [[0,'#42557c55'],[.21,'#acbfdc46'],[.41,'#9bb4cc51'],[.54,'#a2a3b535'],[.6,'#a7b8d156'],[.91,'#91b3d846'],[1,'#2b446a30']])sheen.addColorStop(x,col)
- d.fillStyle=sheen;d.fillRect(0,0,1024,1024)
- for(let i=0;i<4600;i++){
-   const x=rnd()*1024,y=rnd()*1024
-   d.fillStyle=rnd()<.3?'#d3e0ff1e':'#27365b13';d.fillRect(x,y,4+rnd()*29,.8+rnd()*3)
- }
- const surface=canvas(512,512),rain=canvas(512,512)
- surface.drawImage(dry,0,0,512,512);rain.drawImage(d.canvas,0,0,512,512)
+ const [surface,rain]=road(asphalt)
  const skin=canvas(1024,512)
  playerSheet(skin,teams[driver.team],driver.number)
  const body=gpu?paint():mat()
  body.map=new T.CanvasTexture(skin.canvas)
  body.map.colorSpace=T.SRGBColorSpace
  body.map.anisotropy=4
- return {plain:mat(),skin:body,road:mat(surface.canvas),wet:mat(rain.canvas),carbon:mat(c.canvas),track:mat(track),decal,alpha,sky,paint:gpu?body:null}
+ return {plain:mat(),skin:body,road:mat(surface),wet:mat(rain),carbon:mat(c.canvas),track:mat(track),decal,alpha,sky,paint:gpu?body:null}
 }
 export function tile(x,y,w,h){return [(x+2)/2048,1-(y+h-2)/2048,(x+w-2)/2048,1-(y+2)/2048]}
-export const UV={ads:[0,1,2,3].map(i=>tile(512*i,0,512,128)),wing:tile(0,128,512,128),num:tile(512,128,256,128),drs:tile(768,128,256,128),dist:[0,1,2,3].map(i=>tile(1024+256*i,128,256,128)),crowd:tile(0,256,1024,512),glass:tile(1024,256,512,512),hotel:tile(1536,256,512,512),garage:tile(0,768,1024,256),shell:tile(1024,768,1024,256),fence:tile(0,1024,1024,512),shadow:tile(1024,1024,512,512),glow:tile(1536,1024,512,512),wheel:tile(0,1536,512,512),hardWheel:tile(768,1536,256,256),shield:tile(512,1536,256,384),team:tile(1024,1536,1024,128),pit:tile(1024,1664,1024,128)}
+export const UV={rubber:tile(512,1921,256,126),ads:[0,1,2,3].map(i=>tile(512*i,0,512,128)),wing:tile(0,128,512,128),num:tile(512,128,256,128),drs:tile(768,128,256,128),dist:[0,1,2,3].map(i=>tile(1024+256*i,128,256,128)),crowd:tile(0,256,1024,512),glass:tile(1024,256,512,512),hotel:tile(1536,256,512,512),garage:tile(0,768,1024,256),shell:tile(1024,768,1024,256),fence:tile(0,1024,1024,512),shadow:tile(1024,1024,512,512),glow:tile(1536,1024,512,512),wheel:tile(0,1536,512,512),hardWheel:tile(768,1536,256,256),shield:tile(512,1536,256,384),team:tile(1024,1536,1024,128),pit:tile(1024,1664,1024,128)}

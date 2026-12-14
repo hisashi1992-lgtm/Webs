@@ -30,6 +30,24 @@ assert.equal(lod(0,17),0)
 assert.equal(lod(1,17),1)
 assert.equal(lod(1,83),1)
 assert.equal(lod(2,83),2)
+const stalls=new Quality()
+stalls.update(.62)
+assert.equal(stalls.level,2)
+for(let i=0;i<18;i++)stalls.update(.5)
+assert.equal(stalls.level,0)
+
+const close=new Race()
+close.p.s=LEN-.7;close.p.x=0
+const [left,right]=close.cars
+Object.assign(left,{s:.7,x:-2.8})
+Object.assign(right,{s:LEN-2,x:2.8})
+assert.equal(close.alongside,3)
+left.pit='entry'
+assert.equal(close.alongside,2)
+right.s+=14
+assert.equal(close.alongside,0)
+close.pit='stop'
+assert.equal(close.alongside,0)
 const traffic=new Traffic(LEN),grid=[{s:-1},{s:1},{s:200}]
 traffic.rebuild(grid)
 assert.deepEqual(traffic.around(grid[0]),[grid[1]])
@@ -90,7 +108,27 @@ for(let i=0;i<4;i++){
    assert(split.splits[idx]>0)
  }
  assert.equal(split.lap,2)
+ assert.equal(split.lastSplit.sector,3)
+ assert.equal(split.lastSplit.delta,null)
+ assert.deepEqual(split.splits,split.bestSectors)
+ const first=split.bestSectors[0]
+ split.time+=2
+ Object.assign(split.p,{s:LEN+sectors[0]-.2,v:200,x:0})
+ split.step(STEP)
+ assert.equal(split.lastSplit.sector,1)
+ assert(split.lastSplit.delta>0)
+ assert.equal(split.bestSectors[0],first)
  const tr=buildTrack(m,0xc40008,false)
+ const road=tr.chunks[0].base.children.find(o=>o.material===m.road)
+ tr.light(false,false)
+ const day=road.geometry.attributes.color.array.slice()
+ tr.light(true,true)
+ assert.notDeepEqual(day,road.geometry.attributes.color.array)
+ const version=road.geometry.attributes.color.version
+ tr.light(true,true)
+ assert.equal(road.geometry.attributes.color.version,version)
+ tr.light(false,false)
+ assert.deepEqual(day,road.geometry.attributes.color.array)
  const slots=new Set(),geometries=new Set()
  let trees=0
  tr.world.traverse(o=>{
