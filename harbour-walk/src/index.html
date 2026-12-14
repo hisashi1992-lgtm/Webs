@@ -1,0 +1,55 @@
+<!doctype html><html lang="zh-HK"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#101929"><title>港行 · Hong Kong Walk</title>
+<link rel="stylesheet" href="style.css"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ffb848' d='M17 1v21H2zm3 4v17h11zM2 25h29l-5 5H7z'/%3E%3C/svg%3E"></head>
+<body>
+<canvas id="harbour"></canvas><canvas id="city" aria-label="尖沙咀海旁第一身漫遊"></canvas><canvas id="rain"></canvas>
+<div id="shade"></div>
+<div id="hud">
+<header><svg class="logo" viewBox="0 0 48 48" fill="currentColor"><path d="M24 2v27H5L17 18l-6 1 9-8h-4zm3 7 10 8-4 1 10 10H27zM1 32q21 3 46-2l-6 8-33 1z"/><path d="M3 43q6-3 12 0t12 0 12 0l5 1" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"/></svg>
+<div><h1>港 行</h1><small>HONG KONG WALK</small></div></header>
+<nav>
+<button id="climate" aria-label="時間同天氣" title="時間同天氣 (T)"><svg viewBox="0 0 24 24"><path d="M3 18h18M5 21h14M2 14h20M6 14a6 6 0 1 1 12 0M12 2v2M4 5l2 2m14-2-2 2"/></svg><span id="clock">18:35</span></button>
+<button id="go" title="海旁地圖 (G)" aria-label="海旁地圖"><svg viewBox="0 0 24 24"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16m6-14v16"/></svg></button>
+<button id="sound" title="聲音 (M)" aria-label="聲音"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path id="muted" d="M16 9l6 6m-6 0 6-6"/><path id="loud" d="M16 8q3 4 0 8m3-11q6 7 0 14" style="display:none"/></svg></button>
+<button id="full" title="全螢幕 (F)" aria-label="全螢幕"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+<button id="gear" title="設定 (P)" aria-label="設定"><svg viewBox="0 0 24 24"><path d="M4 7h6m4 0h6M4 17h2m4 0h10"/><circle cx="12" cy="7" r="2.4"/><circle cx="8" cy="17" r="2.4"/></svg></button>
+</nav>
+<div id="dot"></div>
+<button id="radar" title="地圖 (G)" aria-label="小地圖"><canvas id="map" width="360" height="360"></canvas></button>
+<div id="location"><small>TSIM SHA TSUI</small><strong id="where">星光大道</strong></div>
+<div id="help"></div>
+<button id="wheels" title="試車 (V)"><svg viewBox="0 0 24 24"><path d="m4 10 2.5-5h11l2.5 5M4 10h16l2 3v5H2v-5zM5 14h3m8 0h3M4 18v2m16-2v2"/></svg><span>試車</span></button>
+<div id="speed" hidden><strong id="km">0</strong><em> KM/H</em></div>
+<div id="stick"><div></div></div>
+<button id="run" aria-label="跑步"><svg viewBox="0 0 32 32"><circle cx="22" cy="5" r="2.9" fill="currentColor"/><path d="m6 15 5-5 7 1-5 9 6 3-1 7m-5-10-5 6-6-1m15-12 5 5 7-2"/></svg></button>
+<button id="jump" aria-label="跳躍"><svg viewBox="0 0 24 24"><path d="M5 11l7-7 7 7m-7-6v12M5 21h14"/></svg></button>
+<div id="act"><button id="use" hidden></button><button id="door" hidden>關門</button></div>
+<div id="speech" hidden></div>
+</div>
+<div id="stats" hidden></div>
+<dialog id="places"><div class="head"><h2>海旁地圖</h2><button class="close" aria-label="關閉地圖">×</button></div>
+<canvas id="route" width="1050" height="320"></canvas>
+<div id="spots"></div>
+<p>首版按地標座標估算海岸線。樓梯級數、小路、巴士月台同店舖排列仍屬示意，唔適合用作實地導航。</p>
+<small>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="sources.html" target="_blank" rel="noopener">地圖資料及校準進度</a></small>
+</dialog>
+<dialog id="garage"><div class="head"><h2>梳士巴利道</h2><button class="close" aria-label="關閉試車選單">×</button></div>
+<div class="cars">
+<button id="taxi"><svg viewBox="0 0 94 48"><path d="M4 21l16-3 9-11h32l12 11 15 3 3 13H3z" fill="#e2443b"/><path d="M24 18l7-9h12v9zm22 0V9h13l10 9z" fill="#28334d"/><path d="M29 6h33M41 3h10" stroke="#fcebc5" stroke-width="4"/><circle cx="21" cy="35" r="8"/><circle cx="73" cy="35" r="8"/></svg><b>市區的士</b><small>開門上車</small></button>
+<button id="moto"><svg viewBox="0 0 94 48"><circle cx="19" cy="33" r="11"/><circle cx="73" cy="33" r="11"/><path d="M17 33L38 12l19 1 9-5-15 24z" fill="#4c9fff"/><path d="M59 4l14 30M44 24l-23 9m6-19-14-1" stroke="#dce3f3" stroke-width="4" fill="none"/></svg><b>電單車</b><small>騎車出發</small></button>
+</div><p>揀車後會去到路邊。撳畫面提示上車。沿車路行駛，停定先落車。想重新泊車，可以再揀一次。</p></dialog>
+<dialog id="weather"><div class="head"><h2>時間同天氣</h2><button class="close" aria-label="關閉天氣選單">×</button></div>
+<h3>時段</h3><div id="times" class="picks"></div><h3>天氣</h3><div id="modes" class="picks"></div>
+<button class="primary close">繼續漫遊</button></dialog>
+<dialog id="panel"><div class="head"><h2>遊戲設定</h2><button class="close" aria-label="關閉設定">×</button></div>
+<label>畫質<select id="quality"><option value="auto">自動調節</option><option value="eco">慳電</option><option value="high">高清</option></select></label>
+<label>轉向靈敏度<input id="sens" type="range" min="40" max="180" value="100"></label>
+<label>廣東話語音<input type="checkbox" id="voice"></label>
+<label>操作提示<input type="checkbox" id="hints" checked></label>
+<label>效能數據<input type="checkbox" id="debug"></label>
+<p>用 WASD 或左搖桿移動，拖動畫面轉向。Shift 跑步，R 自動跑，空白鍵跳。撳 E 互動，G 地圖，T 天氣，V 試車，H 隱藏介面。</p>
+<p>揸車時，W 加速，S 減速或倒車，A、D 轉向，空白鍵煞車。手機用左搖桿轉向，按右邊油門或煞車，向後拉搖桿倒車。</p>
+<div class="actions"><button id="reset">返回海旁</button><button class="primary close">繼續漫遊</button></div></dialog>
+<div id="loader"><b>港 行</b><small>HONG KONG WALK</small><span>載入尖沙咀海旁…</span></div>
+<script src="game.js" defer></script></body></html>

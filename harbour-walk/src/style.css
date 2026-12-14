@@ -1,0 +1,85 @@
+@font-face{font-family:Display;src:url(barlow-condensed.woff2);font-weight:800;font-style:italic;font-display:swap}
+@font-face{font-family:Barlow;src:url(barlow.woff2);font-weight:600;font-display:swap}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+:root{color-scheme:dark;--gold:#ffca68;--bg:rgba(13,22,34,.67);--pad:clamp(20px,2.7vw,44px);--left:max(var(--pad),env(safe-area-inset-left));--right:max(var(--pad),env(safe-area-inset-right));--top:max(var(--pad),env(safe-area-inset-top));--bottom:max(var(--pad),env(safe-area-inset-bottom));font:600 16px Barlow,"PingFang HK","Microsoft JhengHei",sans-serif;color:#fff}
+body{margin:0;overflow:hidden;background:#151d30;touch-action:none}
+#city,#harbour,#rain,#shade,#hud,#loader{position:fixed;inset:0;width:100%;height:100%}
+#city{cursor:grab}#city:active{cursor:grabbing}
+#rain,#shade,#hud{pointer-events:none}
+#shade{background:linear-gradient(#050d235c,transparent 23%,transparent 68%,#040d23a3),radial-gradient(ellipse at center,transparent 52%,#080c1928)}
+#loader{background:#111b2d;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center}
+#loader b{color:var(--gold);font-size:36px}#loader span{font-size:14px;color:#c1cce5}
+header,nav,#radar,#location,#speed,#wheels,#help,#stick,#run,#jump,#act,#stats,#speech{position:absolute}
+header,nav,#help,#act,#wheels,#climate,.head,label,.actions{display:flex;align-items:center}
+header,nav{top:var(--top)}header{left:var(--left);gap:13px;filter:drop-shadow(0 2px 6px #08102480)}
+.logo{width:46px;color:var(--gold)}h1{font-size:27px;line-height:1.08;margin:0;letter-spacing:.09em}
+small{font-size:12px;letter-spacing:.155em}header small{display:block;font-size:11px;margin-top:5px}
+nav{right:var(--right);gap:8px}
+button{appearance:none;display:grid;place-items:center;pointer-events:auto;cursor:pointer;color:white;background:var(--bg);border:1px solid #ffffff38;width:45px;height:45px;border-radius:50%;backdrop-filter:blur(16px);font:inherit;transition:.15s}
+button:hover,button:focus-visible{background:#243449dc;border-color:var(--gold)}
+button:active,.active{transform:scale(.95);background:#a36b2d}
+button svg:not(.cars svg){width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.77;stroke-linecap:round;stroke-linejoin:round}
+#climate,#wheels{width:auto;padding:0 17px;border-radius:28px;gap:10px;justify-content:center}
+#climate svg,#wheels svg{color:var(--gold)}#climate{font-size:17px;letter-spacing:.05em}
+#radar{bottom:var(--bottom);left:var(--left);width:clamp(122px,11vw,163px);height:auto;aspect-ratio:1;padding:3px;border:1px solid #fff7;background:#0814236b;overflow:hidden}
+#map{width:100%;height:100%}#dot{position:absolute;top:50%;left:50%;width:4px;height:4px;border-radius:50%;background:#fff8;box-shadow:0 1px 4px #0006}
+#location{bottom:calc(var(--bottom) + 5px);left:calc(var(--left) + clamp(122px,11vw,163px) + 17px);display:grid;gap:6px;text-shadow:0 1px 6px #061025}
+#location small{color:var(--gold)}#where{font-size:22px;letter-spacing:.03em}
+#wheels,#speed{right:var(--right);bottom:var(--bottom)}
+#speed strong{font:italic 800 54px Display}#speed em{color:var(--gold);font-style:normal}
+#help,#act{left:50%;transform:translateX(-50%);white-space:nowrap;gap:18px;bottom:calc(var(--bottom) + 4px);font-size:14px;text-shadow:0 2px 4px #042}
+#help span{display:flex;align-items:center;gap:6px}
+kbd{display:inline-grid;place-items:center;min-width:25px;height:25px;padding:0 6px;font:600 13px Barlow;border:1px solid #fff7;background:#121d33a8;border-radius:6px}
+#act{bottom:calc(var(--bottom) + 70px);gap:9px}
+#act button{height:46px;display:flex;gap:7px;width:auto;padding:0 21px;border-radius:25px;font-size:16px}
+#use,button.primary{background:var(--gold);color:#1c1c22;border:0;font-weight:700}#use kbd{color:white;background:#343234}
+#speech,#stats{background:#10182cde;border-radius:10px;padding:7px 12px;font-size:14px}
+#speech{transform:translate(-50%,-100%);white-space:nowrap}#stats{top:calc(var(--top) + 70px);left:var(--left);font:12px monospace;pointer-events:none}
+#stick,#run,#jump,[hidden]{display:none!important}
+dialog{width:min(435px,94%);max-height:90dvh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:#101a29f2;border:1px solid #ffffff30;border-radius:23px;backdrop-filter:blur(22px);padding:22px 24px;color:white;box-shadow:0 16px 90px #0a102161}
+dialog::backdrop{background:#070c1d63}
+.head,label,.actions{justify-content:space-between;gap:10px}
+.head{margin-bottom:14px;position:sticky;top:-22px;z-index:1;background:#101a29;padding:12px 0;margin-top:-12px}
+.head button{width:34px;height:34px;font-size:23px}h2{font-size:22px;margin:0}
+label{min-height:49px;border-bottom:1px solid #fff2}
+input{accent-color:var(--gold)}input[type=checkbox]{width:19px;height:19px}
+select{background:#202f44;border:1px solid #ffffff41;font:inherit;padding:6px;border-radius:8px}
+p{font-size:14px;line-height:1.6;color:#ced7e3;font-weight:400}
+.actions button,.primary{width:auto;flex:1;border-radius:11px}#weather .primary{margin-top:24px;width:100%}
+#places{width:min(660px,96%)}#spots,.cars,.picks{display:grid;gap:7px;grid-template-columns:1fr 1fr}
+#route{width:100%;display:block;border-radius:14px;margin:0 0 14px}
+#spots button,.cars button,.picks button{border-radius:11px;width:100%;background:#ffffff0c;min-width:0;height:63px}
+#spots button{display:flex;gap:12px;text-align:left;padding:6px 14px}
+#spots button:hover,.cars button:hover,.picks button:hover,.picks button[aria-pressed=true]{background:#ffcc651c;border-color:var(--gold)}
+#spots b{color:var(--gold)}a{color:var(--gold)}
+#spots span{display:grid;gap:3px}dialog small{font-size:13px;letter-spacing:0;color:#becadd}
+.cars button{height:145px;gap:4px;padding:16px}.cars svg{width:88px;fill:#20222c}.cars svg circle{stroke:#858899;stroke-width:3}
+.picks{grid-template-columns:repeat(4,1fr)}.picks button{height:57px;font-size:15px}
+h3{font-size:15px;color:#bcc6db;margin:15px 0 9px}
+@media(max-width:1070px){#help{left:58%;gap:10px}}
+@media(pointer:coarse),(max-width:920px){
+ :root{--pad:15px}header{gap:6px}.logo{width:34px}h1{font-size:22px}header small{font-size:9px}nav{gap:5px}
+ button{height:40px;width:40px}button svg:not(.cars svg){width:19px;height:19px}
+ #climate,#wheels{gap:6px;padding:0 11px;font-size:14px}
+ #help,#act kbd{display:none}
+ #radar{bottom:calc(var(--bottom) + 130px);width:88px}#location{bottom:calc(var(--bottom) + 224px);left:var(--left);gap:2px}#location small{font-size:10px}#where{font-size:16px}
+ #stick,#run,#jump{display:grid!important;place-items:center;background:#16243752;border:1px solid #fffa;pointer-events:auto;aspect-ratio:1;border-radius:50%;backdrop-filter:blur(4px)}
+ #stick{width:111px;bottom:var(--bottom);left:var(--left)}#stick div{width:45px;height:45px;background:#fffa;box-shadow:0 3px 12px #0003;border-radius:50%}
+ #run,#jump{height:64px;width:64px;right:var(--right);bottom:var(--bottom)}#run{bottom:calc(var(--bottom) + 75px)}
+ #jump svg,#run svg{width:28px;height:28px}
+ #run.active,#jump.active{background:#cb812eab}
+ #wheels,#speed{bottom:calc(var(--bottom) + 155px)}#speed strong{font-size:36px}
+ #act{bottom:calc(var(--bottom) + 12px)}
+ #act button{height:44px;padding:0 16px}#act{gap:5px}
+}
+@media(max-width:620px){
+ #full{display:none}#spots button{padding:6px 9px;height:61px;gap:6px;font-size:14px}#spots b{font-size:12px}#spots small{font-size:12px}dialog{padding:18px 13px}.head{top:-18px}
+ #act{bottom:calc(var(--bottom) + 152px)}#act button{font-size:15px;padding:0 13px}
+ body.near #wheels,body.near #speed{bottom:calc(var(--bottom) + 209px)}
+}
+@media(max-width:400px){header small{display:none}button{height:38px;width:38px}#climate{padding:0 9px}.logo{width:31px}}
+@media(max-width:365px){header .logo{display:none}#spots{grid-template-columns:1fr}}
+@media(max-height:510px){
+ :root{--pad:12px}#stick{width:92px}#radar{width:68px;bottom:calc(var(--bottom) + 104px)}#location{bottom:calc(var(--bottom) + 180px)}#location small{display:none}
+ #run,#jump{height:57px;width:57px}#run{bottom:calc(var(--bottom) + 64px)}#wheels,#speed{bottom:calc(var(--bottom) + 131px)}dialog{max-height:94dvh}
+}
