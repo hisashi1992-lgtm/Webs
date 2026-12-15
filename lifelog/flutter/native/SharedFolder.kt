@@ -78,7 +78,9 @@ object SharedFolder {
         cursor.use{q->
             while(q.moveToNext()){
                 val m=pattern.matchEntire(q.getString(1)?:continue)?:continue
-                val (_,date,id,seconds,quality,codec)=m.groupValues
+                // List destructuring only supports component1 through component5.
+                // Regex groups 1–5 are the five captures (group 0 is the full match).
+                val (date,id,seconds,quality,codec)=m.destructured
                 val bytes=q.getLong(2)
                 if(bytes<=0)continue
                 found.add(JSONObject().put("id",id).put("date",date.toLong()).put("seconds",seconds.toInt())
