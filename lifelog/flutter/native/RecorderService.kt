@@ -47,7 +47,7 @@ class RecorderService:Service(){
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
         if(intent?.action==STOP){worker.post{finishAll("")};return START_NOT_STICKY}
         if(active)return START_NOT_STICKY
-        cfg=JSONObject(intent?.getStringExtra("config")?:"{}")
+        cfg=Store.recordingConfig(JSONObject(intent?.getStringExtra("config")?:"{}"))
         active=true;recording=false;started=0;error=""
         try{
             val manager=getSystemService(NotificationManager::class.java)
@@ -74,14 +74,14 @@ class RecorderService:Service(){
             val id=manager.cameraIdList.firstOrNull{manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING)==facing}?:error("Selected camera is unavailable")
             val chars=manager.getCameraCharacteristics(id)
             val quality=cfg.optString("quality","720p · 15 fps")
-            val width=when{quality.startsWith("4K")->3840;quality.startsWith("1080")->1920;else->1280}
-            val height=when(width){3840->2160;1920->1080;else->720}
+            val width=if(quality.startsWith("1080"))1920 else 1280
+            val height=if(width==1920)1080 else 720
             val fps=if(quality.contains("15 fps"))15 else 30
             val sizes=chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)?.getOutputSizes(MediaRecorder::class.java)
             require(sizes?.any{it.width==width&&it.height==height}==true){"Selected resolution is not supported by this camera"}
             val ranges=chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
             val range=ranges?.filter{it.lower<=fps&&it.upper>=fps}?.minByOrNull{it.upper-it.lower}?:error("Selected frame rate is unsupported")
-            bitrate=when(width){3840->24_000_000;1920->10_000_000;else->4_000_000}
+            bitrate=if(width==1920)10_000_000 else 4_000_000
             segmentMs=(cfg.optString("length","5 min").substringBefore(" ").toLongOrNull()?:5L)*60000L
             val reserve=(bitrate.toLong()+if(cfg.optBoolean("mic"))128000 else 0)*segmentMs/8000
             SharedFolder.requireReady(this)
@@ -127,7 +127,9 @@ class RecorderService:Service(){
     private fun monitor(token:Int){
         if(token!=generation||ending)return
         try{
-            if(Store.available(this)<150_000_000L||Store.bytes(this)>Store.limit(cfg)){finishAll("Storage limit reached. Recording stopped.");return}
+            // Keep room to finalize the current private MP4 into the shared folder.
+            val currentBytes=file?.length()?:0L
+            if(Store.available(this)<Store.FREE_SPACE_FLOOR+currentBytes){finishAll("Low free storage. Recording stopped to protect device space.");return}
             worker.postDelayed({monitor(token)},5000L)
         }catch(e:Exception){finishAll(e.message?:"Storage check failed")}
     }

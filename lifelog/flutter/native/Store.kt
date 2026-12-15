@@ -31,8 +31,12 @@ object Store {
     private var legacyCache=emptyList<JSONObject>()
     @Synchronized fun invalidateLegacy(){legacyAt=0L;legacyCache=emptyList();revision.incrementAndGet()}
     fun prefs(c:Context)=c.getSharedPreferences("lifelog",Context.MODE_PRIVATE)
-    fun config(c:Context)=JSONObject(prefs(c).getString("settings","{}") ?: "{}")
-    fun save(c:Context,j:JSONObject){prefs(c).edit().putString("settings",j.toString()).apply()}
+    fun recordingConfig(j:JSONObject):JSONObject = JSONObject(j.toString()).apply{
+        remove("limit")
+        put("quality",when(optString("quality")){"4K · 30 fps","1080p · 30 fps"->"1080p · 30 fps";else->"720p · 15 fps"})
+    }
+    fun config(c:Context)=recordingConfig(JSONObject(prefs(c).getString("settings","{}") ?: "{}"))
+    fun save(c:Context,j:JSONObject){prefs(c).edit().putString("settings",recordingConfig(j).toString()).apply()}
     fun directory(c:Context)=File(c.filesDir,"clips").apply{mkdirs()}
     fun active(c:Context)=File(c.filesDir,"active").apply{mkdirs()}
     fun playbackDir(c:Context)=File(c.cacheDir,"playback").apply{mkdirs()}
@@ -83,20 +87,19 @@ object Store {
     }
     private fun media(c:Context,j:JSONObject)=File(directory(c),valid(j.getString("id"))+if(j.optBoolean("vault"))".llv" else ".mp4")
     fun bytes(c:Context,clips:List<JSONObject> = list(c))=clips.sumOf{it.optLong("bytes")}+(active(c).listFiles()?.sumOf{it.length()}?:0L)
-    fun limit(j:JSONObject)=(j.optString("limit","10 GB").substringBefore(" ").toLongOrNull()?:10L)*1_000_000_000L
+    // Free-space safety floor, not a quota on the size of the LifeLog library.
+    const val FREE_SPACE_FLOOR=1_000_000_000L
     fun enforce(c:Context,j:JSONObject,reserve:Long){
-        val max=limit(j)
-        var total=bytes(c)
-        if(j.optBoolean("loop",true)){
+        // Capture and finalization can temporarily need two copies of the clip.
+        val required=FREE_SPACE_FLOOR+reserve*2
+        if(j.optBoolean("loop",true)&&available(c)<required){
             for(old in list(c).filter{it.optBoolean("shared")}.asReversed()){
-                if(total+reserve<=max&&available(c)>reserve*2+100_000_000L)break
-                // Never delete externally exported gallery copies automatically.
-                val size=old.optLong("bytes")
-                SharedFolder.delete(c,old);total-=size
+                if(available(c)>=required)break
+                // Only managed LifeLog clips, never unrelated files or gallery exports.
+                SharedFolder.delete(c,old)
             }
         }
-        require(total+reserve<=max){"Storage limit reached. Delete clips or enable loop recording."}
-        require(available(c)>reserve*2+100_000_000L){"Not enough free storage."}
+        require(available(c)>=required){"Not enough free storage. Recording stopped to protect device space."}
     }
     fun finish(c:Context,src:File,j:JSONObject,date:Long,seconds:Int,restoredId:String?=null):String?{
         if(!src.isFile||src.length()==0L){src.delete();return null}

@@ -18,3 +18,8 @@ Test on device after a successful compilation: authorize folder; verify exact .n
 - Manual release APK workflow retains the package identity. The generated runner normally uses a debug signing key for release unless release signing is configured. A previous cloud build may have been signed with a different key. Do not uninstall an existing installation to resolve signature mismatch without backing up legacy private clips. This change does not establish persistent signing credentials.
 
 Validation: source-level review and delimiter checks only; no Flutter/Android SDK or target-device profiling was available. Compile and test actual MP4 recording, folder selection, Gallery exclusion, playback and seek, lock-screen capture, clip boundaries, storage-full behavior, notification Stop, and upgrade/data retention before considering the release verified. No continuous gapless recording guarantee or measured FPS/battery improvement is claimed.
+
+
+## Recording quality and space policy
+
+New Android recordings support 720p/15 fps and 1080p/30 fps only. Old 4K settings migrate to 1080p; existing 4K clips remain readable. There is no fixed library-size quota. At segment start, preserve 1 GB of device free space plus twice the estimated next segment size for capture and finalization. Loop mode may remove oldest managed shared-folder clips to meet this requirement; otherwise stop safely. Low free space during capture stops recording. The reserve is a best-effort safeguard, not a guarantee against concurrent device writes. Verify on hardware.
