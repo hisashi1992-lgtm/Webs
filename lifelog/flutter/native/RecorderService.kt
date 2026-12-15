@@ -139,11 +139,22 @@ class RecorderService:Service(){
         var saved=false
         val seconds=((SystemClock.elapsedRealtime()-segmentStart)/1000).toInt()
         try{session?.stopRepeating()}catch(_:Exception){}
-        if(was&&r!=null){try{r.stop();saved=true}catch(e:Exception){error="Clip was too short or interrupted; no playable file was saved."}}
+        if(was&&r!=null){try{r.stop();saved=true}catch(e:Exception){
+            val detail="Clip was interrupted before MP4 finalization."
+            error=if(error.isBlank())detail else "$error $detail"
+        }}
         try{session?.close()}catch(_:Exception){};session=null
         try{camera?.close()}catch(_:Exception){};camera=null
         try{r?.reset();r?.release()}catch(_:Exception){}
-        if(f!=null){if(saved)queueSave(f,segmentDate,seconds) else f.delete()}
+        if(f!=null){
+            if(saved)queueSave(f,segmentDate,seconds)
+            else if(f.isFile&&f.length()>0L){
+                // Keep incomplete media in private active storage for recovery.
+                // Never present an unfinalized MP4 as a playable timeline clip.
+                val detail="Incomplete recording retained in private storage; playback is not guaranteed."
+                error=if(error.isBlank())detail else "$error $detail"
+            }else f.delete()
+        }
     }
     // Finalize completed clips on a bounded serial I/O worker, not the camera thread.
     private fun queueSave(f:File,date:Long,seconds:Int){
