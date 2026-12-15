@@ -13,7 +13,16 @@ const channel=MethodChannel('lifelog/native');
 String time(int n)=>[n~/3600,n~/60%60,n%60].map((x)=>x.toString().padLeft(2,'0')).join(':');
 class LifeLog extends StatelessWidget{
  const LifeLog({super.key});
- @override Widget build(BuildContext context)=>MaterialApp(title:'LifeLog',debugShowCheckedModeBanner:false,theme:ThemeData.dark(useMaterial3:true).copyWith(scaffoldBackgroundColor:bg,colorScheme:const ColorScheme.dark(primary:blue,surface:panel,error:red)),home:const RecorderPage());
+ @override Widget build(BuildContext context)=>MaterialApp(title:'LifeLog',debugShowCheckedModeBanner:false,theme:ThemeData.dark(useMaterial3:true).copyWith(
+   scaffoldBackgroundColor:bg,
+   colorScheme:const ColorScheme.dark(primary:blue,surface:panel,error:red),
+   // State overlays must follow the same rounded geometry as their controls.
+   listTileTheme:const ListTileThemeData(shape:RoundedRectangleBorder(borderRadius:BorderRadius.all(Radius.circular(18)))),
+   textButtonTheme:TextButtonThemeData(style:TextButton.styleFrom(shape:const StadiumBorder())),
+   filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(shape:const StadiumBorder())),
+   iconButtonTheme:IconButtonThemeData(style:IconButton.styleFrom(shape:const CircleBorder())),
+   bottomSheetTheme:const BottomSheetThemeData(shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(28))),clipBehavior:Clip.antiAlias),
+ ),home:const RecorderPage());
 }
 class RecorderPage extends StatefulWidget{
  const RecorderPage({super.key});
@@ -95,9 +104,16 @@ class _RecorderPageState extends State<RecorderPage> with WidgetsBindingObserver
  String date(Map c){final t=DateTime.fromMillisecondsSinceEpoch(c['date'] as int);return t.toLocal().toString().substring(0,16);}
  Widget heading(String t,String sub)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t,style:const TextStyle(fontSize:34,fontWeight:FontWeight.w700,letterSpacing:-1.1)),const SizedBox(height:5),Text(sub,style:const TextStyle(color:muted,fontSize:15)),const SizedBox(height:16)]);
  Widget label(String t)=>Padding(padding:const EdgeInsets.fromLTRB(12,16,0,8),child:Text(t,style:const TextStyle(color:muted,fontSize:13,letterSpacing:.5)));
- Widget card(List<Widget> items)=>Container(decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(18),border:Border.all(color:Colors.white10)),child:Column(children:items));
+ // Ink must paint on this card's own clipped Material, not the rectangular
+ // Scaffold behind it. Preserve the original 18 px radius and border.
+ Widget card(List<Widget> items)=>Material(
+   color:panel,
+   shape:const RoundedRectangleBorder(borderRadius:BorderRadius.all(Radius.circular(18)),side:BorderSide(color:Colors.white10)),
+   clipBehavior:Clip.antiAlias,
+   child:Column(children:items),
+ );
  Widget row(String t,String v,[VoidCallback? tap])=>ListTile(dense:true,title:Text(t,style:const TextStyle(fontSize:15)),trailing:Row(mainAxisSize:MainAxisSize.min,children:[Text(v,style:const TextStyle(color:muted,fontSize:13)),if(tap!=null)const Icon(Icons.chevron_right,color:muted,size:18)]),onTap:tap);
- Widget toggle(String t,String key)=>SwitchListTile(dense:true,activeColor:green,title:Text(t,style:const TextStyle(fontSize:15)),value:settings[key]==true,onChanged:recording||busy?null:(v)=>key=='bio'?bio(v):change(key,v));
+ Widget toggle(String t,String key)=>SwitchListTile(shape:const RoundedRectangleBorder(borderRadius:BorderRadius.all(Radius.circular(18))),dense:true,activeColor:green,title:Text(t,style:const TextStyle(fontSize:15)),value:settings[key]==true,onChanged:recording||busy?null:(v)=>key=='bio'?bio(v):change(key,v));
  Widget stat(String t,String v)=>Expanded(child:Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(20),border:Border.all(color:Colors.white10)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t,style:const TextStyle(color:muted,fontSize:13)),const SizedBox(height:4),Text(v,style:const TextStyle(fontSize:18,fontWeight:FontWeight.w600))])));
  Widget home()=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading('LifeLog','Your day, one moment at a time.'),Expanded(child:Container(width:double.infinity,decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xff343640),Color(0xff191a21)]),borderRadius:BorderRadius.circular(28),border:Border.all(color:Colors.white10)),child:Column(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[Text(busy?'Please wait…':recording?'●  Recording / saving':'Ready to record',style:TextStyle(color:recording?red:muted,fontSize:15,fontWeight:FontWeight.w600)),ValueListenableBuilder<int>(valueListenable:elapsed,builder:(context,value,child)=>Text(time(value),style:const TextStyle(fontSize:52,fontWeight:FontWeight.w300,letterSpacing:-2))),Semantics(button:true,label:recording?'Stop recording':'Start recording',child:GestureDetector(onTap:busy?null:record,child:Container(width:104,height:104,decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:Colors.white70,width:3)),alignment:Alignment.center,child:AnimatedContainer(duration:const Duration(milliseconds:180),width:recording?49:88,height:recording?49:88,decoration:BoxDecoration(color:red,borderRadius:BorderRadius.circular(recording?14:44)))))),Column(children:[Text(recording?'Stop recording':'Start recording',style:const TextStyle(fontSize:17,fontWeight:FontWeight.w600)),const SizedBox(height:6),Text(recording?(settings['off']==true?'Screen can be turned off':'Keep the screen on'):'Start while the app is visible',style:const TextStyle(color:muted,fontSize:13))])]))),const SizedBox(height:16),Row(children:[stat('Video quality',settings['quality'].toString()),const SizedBox(width:12),stat('Storage used',used)]),const SizedBox(height:16),card([toggle('Loop recording','loop'),row('Camera',settings['camera'].toString()+' · Mic '+(settings['mic']==true?'on':'off'),()=>choose('Camera','camera',['Rear','Front']))]),const SizedBox(height:12),const Center(child:Text(kIsWeb?'Web simulation · no camera or files accessed.':'Recording has a persistent Android stop notification.',style:TextStyle(color:muted,fontSize:11)))]);
  Widget timeline()=>ListView.builder(
@@ -141,7 +157,7 @@ class _RecorderPageState extends State<RecorderPage> with WidgetsBindingObserver
      child:ClipRRect(borderRadius:BorderRadius.circular(full?0:20),
        child:Stack(fit:StackFit.expand,children:[
          ColoredBox(color:Colors.black,child:Center(child:image)),
-         Positioned(right:6, bottom:6,child:Material(color:const Color(0xb3000000),borderRadius:BorderRadius.circular(24),
+         Positioned(right:6, bottom:6,child:Material(color:const Color(0xb3000000),borderRadius:BorderRadius.circular(24),clipBehavior:Clip.antiAlias,
            child:IconButton(tooltip:full?'Exit full screen':'Full screen',onPressed:toggleFullPlayback,
              color:Colors.white,icon:Icon(full?Icons.fullscreen_exit:Icons.fullscreen))))
        ]))));
