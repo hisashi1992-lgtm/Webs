@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Open latest LifeLog preview</title><style>body{background:#0d0e13;color:#f4f5f8;font:16px system-ui;padding:32px}a{color:#64aeff}</style></head><body><p>Opening the latest LifeLog preview…</p><p><a id="open" href="./preview/">Open preview manually</a></p><script>
+(async()=>{
+ const target=new URL('./preview/',location.href);
+ target.searchParams.set('revision',String(Date.now()));
+ document.getElementById('open').href=target.href;
+ try {
+   if('serviceWorker' in navigator){
+     const regs=await navigator.serviceWorker.getRegistrations();
+     await Promise.all(regs.filter(r=>r.scope===new URL('./preview/',location.href).href).map(r=>r.unregister()));
+   }
+ }catch(e){console.warn('Could not reset LifeLog preview worker',e);}
+ location.replace(target.href);
+})();
+</script></body></html>
