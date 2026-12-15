@@ -8,7 +8,6 @@ import android.content.pm.ServiceInfo
 import android.hardware.camera2.*
 import android.media.MediaRecorder
 import android.os.*
-import android.util.Range
 import org.json.JSONObject
 import java.io.File
 
@@ -34,8 +33,8 @@ class RecorderService:Service(){
     private var generation=0
     private var ending=false
     private var registered=false
-    private var bitrate=4_000_000
-    private val segmentMs=300000L
+    private var bitrate=RecordingPolicy.HD_BITRATE
+    private val segmentMs=RecordingPolicy.SEGMENT_MS
     private val saver=java.util.concurrent.Executors.newSingleThreadExecutor()
     private var pendingSaves=0
     private var destroyed=false
@@ -81,8 +80,8 @@ class RecorderService:Service(){
             require(sizes?.any{it.width==width&&it.height==height}==true){"Selected resolution is not supported by this camera"}
             val ranges=chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
             val range=ranges?.filter{it.lower<=fps&&it.upper>=fps}?.minByOrNull{it.upper-it.lower}?:error("Selected frame rate is unsupported")
-            bitrate=if(width==1920)10_000_000 else 4_000_000
-            val reserve=(bitrate.toLong()+if(cfg.optBoolean("mic"))128000 else 0)*segmentMs/8000
+            bitrate=if(width==1920)RecordingPolicy.FULL_HD_BITRATE else RecordingPolicy.HD_BITRATE
+            val reserve=(bitrate.toLong()+if(cfg.optBoolean("mic"))RecordingPolicy.AUDIO_BITRATE else 0)*segmentMs/8000
             SharedFolder.requireReady(this)
             Store.enforce(this,cfg,reserve)
             file=File.createTempFile("recording-",".mp4",Store.active(this))
@@ -93,7 +92,7 @@ class RecorderService:Service(){
             r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             r.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
             r.setVideoSize(width,height);r.setVideoFrameRate(fps);r.setVideoEncodingBitRate(bitrate)
-            if(cfg.optBoolean("mic")){r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);r.setAudioEncodingBitRate(128000);r.setAudioSamplingRate(44100)}
+            if(cfg.optBoolean("mic")){r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);r.setAudioEncodingBitRate(RecordingPolicy.AUDIO_BITRATE);r.setAudioSamplingRate(44100)}
             r.setOrientationHint(chars.get(CameraCharacteristics.SENSOR_ORIENTATION)?:90)
             r.setOutputFile(file!!.absolutePath)
             r.setOnErrorListener{_,what,extra->worker.post{if(token==generation)finishAll("Recorder error "+what+"/"+extra)}}

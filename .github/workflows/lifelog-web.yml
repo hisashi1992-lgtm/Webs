@@ -25,6 +25,7 @@ jobs:
           channel: stable
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test
       - run: flutter build web --release --base-href /Webs/lifelog/preview/
       - name: Upload preview artifact
         uses: actions/upload-artifact@v4

@@ -1,11 +1,9 @@
 package com.lifelog.lifelog_preview
 
-import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
 import android.os.StatFs
 import android.provider.DocumentsContract
-import android.provider.MediaStore
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import org.json.JSONObject
@@ -31,12 +29,7 @@ object Store {
     private var legacyCache=emptyList<JSONObject>()
     @Synchronized fun invalidateLegacy(){legacyAt=0L;legacyCache=emptyList();revision.incrementAndGet()}
     fun prefs(c:Context)=c.getSharedPreferences("lifelog",Context.MODE_PRIVATE)
-    fun recordingConfig(j:JSONObject):JSONObject = JSONObject(j.toString()).apply{
-        remove("limit")
-        put("codec","H.264")
-        put("length","5 min")
-        put("quality",when(optString("quality")){"4K · 30 fps","1080p · 30 fps"->"1080p · 30 fps";else->"720p · 15 fps"})
-    }
+    fun recordingConfig(j:JSONObject):JSONObject = RecordingPolicy.recordingConfig(j)
     fun config(c:Context)=recordingConfig(JSONObject(prefs(c).getString("settings","{}") ?: "{}"))
     fun save(c:Context,j:JSONObject){prefs(c).edit().putString("settings",recordingConfig(j).toString()).apply()}
     fun directory(c:Context)=File(c.filesDir,"clips").apply{mkdirs()}
@@ -90,7 +83,7 @@ object Store {
     private fun media(c:Context,j:JSONObject)=File(directory(c),valid(j.getString("id"))+if(j.optBoolean("vault"))".llv" else ".mp4")
     fun bytes(c:Context,clips:List<JSONObject> = list(c))=clips.sumOf{it.optLong("bytes")}+(active(c).listFiles()?.sumOf{it.length()}?:0L)
     // Free-space safety floor, not a quota on the size of the LifeLog library.
-    const val FREE_SPACE_FLOOR=1_000_000_000L
+    const val FREE_SPACE_FLOOR=RecordingPolicy.FREE_SPACE_FLOOR
     fun enforce(c:Context,j:JSONObject,reserve:Long){
         // Capture and finalization can temporarily need two copies of the clip.
         val required=FREE_SPACE_FLOOR+reserve*2
