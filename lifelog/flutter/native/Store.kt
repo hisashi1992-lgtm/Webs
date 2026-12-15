@@ -33,6 +33,8 @@ object Store {
     fun prefs(c:Context)=c.getSharedPreferences("lifelog",Context.MODE_PRIVATE)
     fun recordingConfig(j:JSONObject):JSONObject = JSONObject(j.toString()).apply{
         remove("limit")
+        put("codec","H.264")
+        put("length","5 min")
         put("quality",when(optString("quality")){"4K · 30 fps","1080p · 30 fps"->"1080p · 30 fps";else->"720p · 15 fps"})
     }
     fun config(c:Context)=recordingConfig(JSONObject(prefs(c).getString("settings","{}") ?: "{}"))

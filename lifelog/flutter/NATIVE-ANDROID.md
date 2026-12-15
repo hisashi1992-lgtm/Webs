@@ -23,3 +23,5 @@ Validation: source-level review and delimiter checks only; no Flutter/Android SD
 ## Recording quality and space policy
 
 New Android recordings support 720p/15 fps and 1080p/30 fps only. Old 4K settings migrate to 1080p; existing 4K clips remain readable. There is no fixed library-size quota. At segment start, preserve 1 GB of device free space plus twice the estimated next segment size for capture and finalization. Loop mode may remove oldest managed shared-folder clips to meet this requirement; otherwise stop safely. Low free space during capture stops recording. The reserve is a best-effort safeguard, not a guarantee against concurrent device writes. Verify on hardware.
+
+New recordings use H.264 with automatic five-minute segments. The settings selectors are removed; old recording preferences are normalized on load and recording start. Existing H.265 and 4K clip metadata, playback, export and restore paths are unchanged. Segment boundaries are not guaranteed gapless.

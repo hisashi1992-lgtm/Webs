@@ -35,7 +35,7 @@ class RecorderService:Service(){
     private var ending=false
     private var registered=false
     private var bitrate=4_000_000
-    private var segmentMs=300000L
+    private val segmentMs=300000L
     private val saver=java.util.concurrent.Executors.newSingleThreadExecutor()
     private var pendingSaves=0
     private var destroyed=false
@@ -82,7 +82,6 @@ class RecorderService:Service(){
             val ranges=chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
             val range=ranges?.filter{it.lower<=fps&&it.upper>=fps}?.minByOrNull{it.upper-it.lower}?:error("Selected frame rate is unsupported")
             bitrate=if(width==1920)10_000_000 else 4_000_000
-            segmentMs=(cfg.optString("length","5 min").substringBefore(" ").toLongOrNull()?:5L)*60000L
             val reserve=(bitrate.toLong()+if(cfg.optBoolean("mic"))128000 else 0)*segmentMs/8000
             SharedFolder.requireReady(this)
             Store.enforce(this,cfg,reserve)
@@ -92,7 +91,7 @@ class RecorderService:Service(){
             if(cfg.optBoolean("mic"))r.setAudioSource(MediaRecorder.AudioSource.MIC)
             r.setVideoSource(MediaRecorder.VideoSource.SURFACE)
             r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-            r.setVideoEncoder(if(cfg.optString("codec")=="H.265")MediaRecorder.VideoEncoder.HEVC else MediaRecorder.VideoEncoder.H264)
+            r.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
             r.setVideoSize(width,height);r.setVideoFrameRate(fps);r.setVideoEncodingBitRate(bitrate)
             if(cfg.optBoolean("mic")){r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);r.setAudioEncodingBitRate(128000);r.setAudioSamplingRate(44100)}
             r.setOrientationHint(chars.get(CameraCharacteristics.SENSOR_ORIENTATION)?:90)
