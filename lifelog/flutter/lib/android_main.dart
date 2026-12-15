@@ -11,11 +11,83 @@ void main()=>runApp(const LifeLog());
 const bg=Color(0xff0d0e13), panel=Color(0xff1d1e25), muted=Color(0xffa1a1ad), blue=Color(0xff0a84ff), red=Color(0xffff453a), green=Color(0xff30d158);
 const channel=MethodChannel('lifelog/native');
 String time(int n)=>[n~/3600,n~/60%60,n%60].map((x)=>x.toString().padLeft(2,'0')).join(':');
+
+/* Shared LifeLog interaction tokens. Native controls retain their own
+ * callbacks, semantics, focus and keyboard activation. The listener only
+ * paints feedback and never competes with scroll/tap gesture recognizers. */
+class PressFeedback extends StatefulWidget {
+  const PressFeedback({super.key,required this.child,this.enabled=true,
+    this.radius,this.pressedRadius,this.surface=false,this.localMaterial=false});
+  final Widget child;
+  final bool enabled,surface,localMaterial;
+  final double? radius,pressedRadius;
+  @override State<PressFeedback> createState()=>_PressFeedbackState();
+}
+class _PressFeedbackState extends State<PressFeedback> {
+  int? pointer;
+  Offset? origin;
+  bool pressed=false;
+  void release(){
+    pointer=null;origin=null;
+    if(pressed&&mounted)setState(()=>pressed=false);
+  }
+  @override void didUpdateWidget(covariant PressFeedback oldWidget){
+    super.didUpdateWidget(oldWidget);
+    if(!widget.enabled&&oldWidget.enabled)release();
+  }
+  @override Widget build(BuildContext context){
+    final active=widget.enabled&&pressed;
+    final reduceMotion=MediaQuery.disableAnimationsOf(context);
+    final duration=reduceMotion?Duration.zero:Duration(milliseconds:active?110:280);
+    const curve=Curves.easeOutCubic;
+    Widget content=widget.surface||widget.localMaterial
+      ? Material(type:MaterialType.transparency,child:widget.child)
+      : widget.child;
+    if(widget.radius!=null){
+      content=AnimatedContainer(
+        duration:duration,curve:curve,
+        clipBehavior:Clip.antiAlias,
+        decoration:BoxDecoration(
+          borderRadius:BorderRadius.circular(active?(widget.pressedRadius??widget.radius!):widget.radius!),
+          color:widget.surface?Color.lerp(panel,Colors.white,active ? .07 : 0.0):null,
+          border:widget.surface?Border.all(color:Colors.white10):null,
+        ),child:content,
+      );
+    }
+    return Listener(
+      behavior:HitTestBehavior.translucent,
+      onPointerDown:widget.enabled?(event){
+        if(pointer!=null||event.buttons!=1)return;
+        pointer=event.pointer;origin=event.position;
+        setState(()=>pressed=true);
+      }:null,
+      onPointerMove:(event){
+        if(event.pointer==pointer&&origin!=null&&(event.position-origin!).distance>12)release();
+      },
+      onPointerUp:(event){if(event.pointer==pointer)release();},
+      onPointerCancel:(event){if(event.pointer==pointer)release();},
+      child:AnimatedScale(scale:active && !reduceMotion ? .97 : 1.0,
+        duration:duration,curve:active?Curves.easeOutCubic:Curves.easeOutBack,child:content),
+    );
+  }
+}
+Widget pressGesture({required Widget child,VoidCallback? onTap,HitTestBehavior? behavior,double? radius})=>
+  PressFeedback(enabled:onTap!=null,radius:radius,child:GestureDetector(behavior:behavior,onTap:onTap,child:child));
+Widget pressIconButton({required Widget icon,required VoidCallback? onPressed,String? tooltip,double? iconSize,Color? color})=>
+  PressFeedback(enabled:onPressed!=null,child:IconButton(icon:icon,onPressed:onPressed,tooltip:tooltip,iconSize:iconSize,color:color));
+Widget pressTextButton({required Widget child,required VoidCallback? onPressed})=>
+  PressFeedback(enabled:onPressed!=null,child:TextButton(onPressed:onPressed,child:child));
+Widget pressFilledButton({required Widget child,required VoidCallback? onPressed})=>
+  PressFeedback(enabled:onPressed!=null,child:FilledButton(onPressed:onPressed,child:child));
+Widget pressFilledIconButton({required Widget icon,required Widget label,required VoidCallback? onPressed,ButtonStyle? style})=>
+  PressFeedback(enabled:onPressed!=null,child:FilledButton.icon(onPressed:onPressed,icon:icon,label:label,style:style));
+
 class LifeLog extends StatelessWidget{
  const LifeLog({super.key});
  @override Widget build(BuildContext context)=>MaterialApp(title:'LifeLog',debugShowCheckedModeBanner:false,theme:ThemeData.dark(useMaterial3:true).copyWith(
    scaffoldBackgroundColor:bg,
    colorScheme:const ColorScheme.dark(primary:blue,surface:panel,error:red),
+   splashFactory:NoSplash.splashFactory,
    // State overlays must follow the same rounded geometry as their controls.
    listTileTheme:const ListTileThemeData(shape:RoundedRectangleBorder(borderRadius:BorderRadius.all(Radius.circular(18)))),
    textButtonTheme:TextButtonThemeData(style:TextButton.styleFrom(shape:const StadiumBorder())),
@@ -41,7 +113,7 @@ class _RecorderPageState extends State<RecorderPage> with WidgetsBindingObserver
      final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
        title:Text(m=='folder'?'Select LifeLog folder':'Device lock (demo)'),
        content:Text(m=='folder'?'Internal storage / LifeLog. The Android app creates .nomedia. This is a simulation.':'Android device authentication is simulated in this web preview.'),
-       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(m=='folder'?'Use this folder':'Unlock'))]));
+       actions:[pressTextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),pressFilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(m=='folder'?'Use this folder':'Unlock'))]));
      if(ok!=true)return false;
    }
    return preview.invoke(m,a);
@@ -96,7 +168,7 @@ class _RecorderPageState extends State<RecorderPage> with WidgetsBindingObserver
  Future<void> runAction(String method,[dynamic arg])async{if(busy)return;setState(()=>busy=true);try{final r=await invoke(method,arg);if(r is String&&r.isNotEmpty)toast(r);await refresh();}catch(e){toast('$e');}finally{if(mounted)setState(()=>busy=false);}}
  Future<void> unlock()async{if(authenticating)return;authenticating=true;try{final ok=await invoke('authenticate')==true;if(mounted)setState(()=>locked=!ok);}catch(e){toast('$e');}finally{authenticating=false;}}
  Future<void> bio(bool v)async{if(recording||busy)return;authenticating=true;try{if(await invoke('authenticate')==true)await change('bio',v);}catch(e){toast('$e');}finally{authenticating=false;}}
- Future<void> choose(String title,String key,List<String> values)async{if(recording||busy){toast('Stop recording before changing settings.');return;}final v=await showModalBottomSheet<String>(context:context,builder:(c)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[Padding(padding:const EdgeInsets.all(20),child:Text(title,style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold))),...values.map((x)=>ListTile(title:Text(x),trailing:x==settings[key]?const Icon(Icons.check,color:blue):null,onTap:()=>Navigator.pop(c,x)))])));if(v==null||!mounted)return;if(key=='folder'&&v=='Custom folder'){try{if(await invoke('folder')!=true)return;}catch(e){toast('$e');return;}}await change(key,v);}
+ Future<void> choose(String title,String key,List<String> values)async{if(recording||busy){toast('Stop recording before changing settings.');return;}final v=await showModalBottomSheet<String>(context:context,builder:(c)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[Padding(padding:const EdgeInsets.all(20),child:Text(title,style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold))),...values.map((x)=>PressFeedback(radius:18,pressedRadius:28,localMaterial:true,child:ListTile(title:Text(x),trailing:x==settings[key]?const Icon(Icons.check,color:blue):null,onTap:()=>Navigator.pop(c,x))))])));if(v==null||!mounted)return;if(key=='folder'&&v=='Custom folder'){try{if(await invoke('folder')!=true)return;}catch(e){toast('$e');return;}}await change(key,v);}
  Future<bool> selectFolder()async{if(recording||busy)return false;setState(()=>busy=true);try{final ok=await invoke('folder')==true;if(ok){setState(()=>settings['folderReady']=true);await refresh();}return ok;}catch(e){toast('$e');return false;}finally{if(mounted)setState(()=>busy=false);}}
  Future<void> record()async{if(busy)return;if(recording){await runAction('stop');}else{if(settings['folderReady']!=true){toast('Create or select LifeLog in Internal storage or Documents.');if(!await selectFolder())return;}await runAction('start',settings);}}
  Future<void> closeClip()async{final v=video;video=null;if(mounted)setState((){clip=null;playing=false;fullPlayback=false;});await v?.dispose();try{await invoke('clearPlayback');}catch(_){}}
@@ -106,16 +178,13 @@ class _RecorderPageState extends State<RecorderPage> with WidgetsBindingObserver
  Widget label(String t)=>Padding(padding:const EdgeInsets.fromLTRB(12,16,0,8),child:Text(t,style:const TextStyle(color:muted,fontSize:13,letterSpacing:.5)));
  // Ink must paint on this card's own clipped Material, not the rectangular
  // Scaffold behind it. Preserve the original 18 px radius and border.
- Widget card(List<Widget> items)=>Material(
-   color:panel,
-   shape:const RoundedRectangleBorder(borderRadius:BorderRadius.all(Radius.circular(18)),side:BorderSide(color:Colors.white10)),
-   clipBehavior:Clip.antiAlias,
-   child:Column(children:items),
- );
- Widget row(String t,String v,[VoidCallback? tap])=>ListTile(dense:true,title:Text(t,style:const TextStyle(fontSize:15)),trailing:Row(mainAxisSize:MainAxisSize.min,children:[Text(v,style:const TextStyle(color:muted,fontSize:13)),if(tap!=null)const Icon(Icons.chevron_right,color:muted,size:18)]),onTap:tap);
- Widget toggle(String t,String key)=>SwitchListTile(shape:const RoundedRectangleBorder(borderRadius:BorderRadius.all(Radius.circular(18))),dense:true,activeColor:green,title:Text(t,style:const TextStyle(fontSize:15)),value:settings[key]==true,onChanged:recording||busy?null:(v)=>key=='bio'?bio(v):change(key,v));
+ Widget card(List<Widget> items,{bool pressable=false})=>pressable
+   ? PressFeedback(radius:18,pressedRadius:28,surface:true,child:Column(children:items))
+   : Material(color:panel,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.all(Radius.circular(18)),side:BorderSide(color:Colors.white10)),clipBehavior:Clip.antiAlias,child:Column(children:items));
+ Widget row(String t,String v,[VoidCallback? tap])=>PressFeedback(enabled:tap!=null,radius:18,pressedRadius:28,localMaterial:true,child:ListTile(dense:true,title:Text(t,style:const TextStyle(fontSize:15)),trailing:Row(mainAxisSize:MainAxisSize.min,children:[Text(v,style:const TextStyle(color:muted,fontSize:13)),if(tap!=null)const Icon(Icons.chevron_right,color:muted,size:18)]),onTap:tap));
+ Widget toggle(String t,String key)=>PressFeedback(enabled:!recording&&!busy,radius:18,pressedRadius:28,localMaterial:true,child:SwitchListTile(shape:const RoundedRectangleBorder(borderRadius:BorderRadius.all(Radius.circular(18))),dense:true,activeColor:green,title:Text(t,style:const TextStyle(fontSize:15)),value:settings[key]==true,onChanged:recording||busy?null:(v)=>key=='bio'?bio(v):change(key,v)));
  Widget stat(String t,String v)=>Expanded(child:Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(20),border:Border.all(color:Colors.white10)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t,style:const TextStyle(color:muted,fontSize:13)),const SizedBox(height:4),Text(v,style:const TextStyle(fontSize:18,fontWeight:FontWeight.w600))])));
- Widget home()=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading('LifeLog','Your day, one moment at a time.'),Expanded(child:Container(width:double.infinity,decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xff343640),Color(0xff191a21)]),borderRadius:BorderRadius.circular(28),border:Border.all(color:Colors.white10)),child:Column(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[Text(busy?'Please wait…':recording?'●  Recording / saving':'Ready to record',style:TextStyle(color:recording?red:muted,fontSize:15,fontWeight:FontWeight.w600)),ValueListenableBuilder<int>(valueListenable:elapsed,builder:(context,value,child)=>Text(time(value),style:const TextStyle(fontSize:52,fontWeight:FontWeight.w300,letterSpacing:-2))),Semantics(button:true,label:recording?'Stop recording':'Start recording',child:GestureDetector(onTap:busy?null:record,child:Container(width:104,height:104,decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:Colors.white70,width:3)),alignment:Alignment.center,child:AnimatedContainer(duration:const Duration(milliseconds:180),width:recording?49:88,height:recording?49:88,decoration:BoxDecoration(color:red,borderRadius:BorderRadius.circular(recording?14:44)))))),Column(children:[Text(recording?'Stop recording':'Start recording',style:const TextStyle(fontSize:17,fontWeight:FontWeight.w600)),const SizedBox(height:6),Text(recording?(settings['off']==true?'Screen can be turned off':'Keep the screen on'):'Start while the app is visible',style:const TextStyle(color:muted,fontSize:13))])]))),const SizedBox(height:16),Row(children:[stat('Video quality',settings['quality'].toString()),const SizedBox(width:12),stat('Storage used',used)]),const SizedBox(height:16),card([toggle('Loop recording','loop'),row('Camera',settings['camera'].toString()+' · Mic '+(settings['mic']==true?'on':'off'),()=>choose('Camera','camera',['Rear','Front']))]),const SizedBox(height:12),const Center(child:Text(kIsWeb?'Web simulation · no camera or files accessed.':'Recording has a persistent Android stop notification.',style:TextStyle(color:muted,fontSize:11)))]);
+ Widget home()=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading('LifeLog','Your day, one moment at a time.'),Expanded(child:Container(width:double.infinity,decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xff343640),Color(0xff191a21)]),borderRadius:BorderRadius.circular(28),border:Border.all(color:Colors.white10)),child:Column(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[Text(busy?'Please wait…':recording?'●  Recording / saving':'Ready to record',style:TextStyle(color:recording?red:muted,fontSize:15,fontWeight:FontWeight.w600)),ValueListenableBuilder<int>(valueListenable:elapsed,builder:(context,value,child)=>Text(time(value),style:const TextStyle(fontSize:52,fontWeight:FontWeight.w300,letterSpacing:-2))),Semantics(button:true,label:recording?'Stop recording':'Start recording',child:pressGesture(radius:52,onTap:busy?null:record,child:Container(width:104,height:104,decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:Colors.white70,width:3)),alignment:Alignment.center,child:AnimatedContainer(duration:const Duration(milliseconds:180),width:recording?49:88,height:recording?49:88,decoration:BoxDecoration(color:red,borderRadius:BorderRadius.circular(recording?14:44)))))),Column(children:[Text(recording?'Stop recording':'Start recording',style:const TextStyle(fontSize:17,fontWeight:FontWeight.w600)),const SizedBox(height:6),Text(recording?(settings['off']==true?'Screen can be turned off':'Keep the screen on'):'Start while the app is visible',style:const TextStyle(color:muted,fontSize:13))])]))),const SizedBox(height:16),Row(children:[stat('Video quality',settings['quality'].toString()),const SizedBox(width:12),stat('Storage used',used)]),const SizedBox(height:16),card([toggle('Loop recording','loop'),row('Camera',settings['camera'].toString()+' · Mic '+(settings['mic']==true?'on':'off'),()=>choose('Camera','camera',['Rear','Front']))]),const SizedBox(height:12),const Center(child:Text(kIsWeb?'Web simulation · no camera or files accessed.':'Recording has a persistent Android stop notification.',style:TextStyle(color:muted,fontSize:11)))]);
  Widget timeline()=>ListView.builder(
    key:const PageStorageKey<String>('lifelog-timeline'),
    padding:const EdgeInsets.fromLTRB(18,0,18,20),
@@ -126,14 +195,14 @@ class _RecorderPageState extends State<RecorderPage> with WidgetsBindingObserver
        const SizedBox(height:24),const Text('Saved recordings',style:TextStyle(fontSize:19,fontWeight:FontWeight.w600)),const SizedBox(height:12)]);
      if(clips.isEmpty)return card([const Padding(padding:EdgeInsets.all(24),child:Text('No recordings yet. Start and stop a recording.'))]);
      final c=clips[index-1];
-     return Padding(key:ValueKey(c['id']),padding:const EdgeInsets.only(bottom:10),child:card([ListTile(leading:Icon(c['vault']==true?Icons.lock_outline:Icons.movie_outlined,color:muted),title:Text(date(c)),subtitle:Text(time(c['seconds'] as int)+' · '+((c['bytes'] as int)/1000000).toStringAsFixed(1)+' MB'),onTap:()=>openClip(c))]));
+     return Padding(key:ValueKey(c['id']),padding:const EdgeInsets.only(bottom:10),child:card([ListTile(leading:Icon(c['vault']==true?Icons.lock_outline:Icons.movie_outlined,color:muted),title:Text(date(c)),subtitle:Text(time(c['seconds'] as int)+' · '+((c['bytes'] as int)/1000000).toStringAsFixed(1)+' MB'),onTap:busy?null:()=>openClip(c))],pressable:!busy));
    });
 
 
  bool fullPlayback=false;
  void toggleFullPlayback(){setState(()=>fullPlayback=!fullPlayback);}
  Widget playbackHeading(String subtitle)=>SizedBox(height:48,child:Row(children:[
-   IconButton(tooltip:'Back to Timeline',onPressed:closeClip,icon:const Icon(Icons.chevron_left,color:blue)),
+   pressIconButton(tooltip:'Back to Timeline',onPressed:closeClip,icon:const Icon(Icons.chevron_left,color:blue)),
    const SizedBox(width:4),
    Expanded(child:Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.start,children:[
      const Text('Playback',style:TextStyle(fontSize:20,fontWeight:FontWeight.w700,letterSpacing:-.35)),
@@ -158,7 +227,7 @@ class _RecorderPageState extends State<RecorderPage> with WidgetsBindingObserver
        child:Stack(fit:StackFit.expand,children:[
          ColoredBox(color:Colors.black,child:Center(child:image)),
          Positioned(right:6, bottom:6,child:Material(color:const Color(0xb3000000),borderRadius:BorderRadius.circular(24),clipBehavior:Clip.antiAlias,
-           child:IconButton(tooltip:full?'Exit full screen':'Full screen',onPressed:toggleFullPlayback,
+           child:pressIconButton(tooltip:full?'Exit full screen':'Full screen',onPressed:toggleFullPlayback,
              color:Colors.white,icon:Icon(full?Icons.fullscreen_exit:Icons.fullscreen))))
        ]))));
 
@@ -169,8 +238,8 @@ class _RecorderPageState extends State<RecorderPage> with WidgetsBindingObserver
      PlaybackControls(controller:v),
      Center(child:Text(c['quality'].toString()+' · '+c['codec'].toString(),style:const TextStyle(fontSize:12,color:muted),maxLines:1,overflow:TextOverflow.ellipsis)),
      const SizedBox(height:4),
-     SizedBox(height:48,child:FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:blue,foregroundColor:Colors.white,minimumSize:const Size(0,48)),onPressed:busy||recording?null:()=>runAction('exportMp4',c['id']),icon:const Icon(Icons.download_rounded),label:Text(busy?'Please wait…':'Export MP4'))),
-     SizedBox(height:48,child:TextButton(onPressed:()async{final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Delete recording?'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));if(yes==true){await closeClip();await runAction('delete',c['id']);}},child:const Text('Delete recording',style:TextStyle(color:red))))
+     SizedBox(height:48,child:pressFilledIconButton(style:FilledButton.styleFrom(backgroundColor:blue,foregroundColor:Colors.white,minimumSize:const Size(0,48)),onPressed:busy||recording?null:()=>runAction('exportMp4',c['id']),icon:const Icon(Icons.download_rounded),label:Text(busy?'Please wait…':'Export MP4'))),
+     SizedBox(height:48,child:pressTextButton(onPressed:()async{final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Delete recording?'),actions:[pressTextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),pressTextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));if(yes==true){await closeClip();await runAction('delete',c['id']);}},child:const Text('Delete recording',style:TextStyle(color:red))))
    ]);
  }
  Widget fullPlaybackPage(){final v=video!;
@@ -182,7 +251,7 @@ class _RecorderPageState extends State<RecorderPage> with WidgetsBindingObserver
        ])))));
  }
  Widget settingsPage()=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[label('RECORDING'),card([row('Camera',settings['camera'],()=>choose('Camera','camera',['Rear','Front'])),row('Quality',settings['quality'],()=>choose('Quality','quality',['720p · 15 fps','1080p · 30 fps'])),toggle('Microphone','mic')]),label('STORAGE & PRIVACY'),card([row('Storage','LifeLog folder',()=>setState(()=>privacy=true)),row('Recording folder',settings['folderReady']==true?'Connected':'Select folder',selectFolder),row('Available Storage',available),toggle('Loop recording','loop'),toggle('Screen-off recording','off')]),const SizedBox(height:12),const Text('Android permissions and recording notification are required. Supported quality depends on your device. No fixed recording quota. LifeLog reserves at least 1 GB of free space plus space to finalize the next clip. Loop recording deletes the oldest LifeLog folder clips only when more free space is needed; otherwise recording stops. Older internal recordings are not automatically deleted.',style:TextStyle(color:muted,fontSize:12))]);
- Widget privacyPage()=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[TextButton(onPressed:()=>setState(()=>privacy=false),child:const Text('‹ Settings')),heading('Privacy & Storage','Recordings stay out of the gallery.'),label('STORAGE'),card([row('Recording folder',settings['folderReady']==true?'Connected':'Select folder',selectFolder),row('Format','MP4'),row('Gallery visibility','Excluded (.nomedia)')]),const SizedBox(height:12),const Text('Choose LifeLog in Internal storage or Documents. My Files can open these videos. They are not encrypted and can be accessed by anyone with folder access. Reconnect the same folder after reinstalling. Older encrypted recordings remain readable in LifeLog; export an MP4 copy if needed.',style:TextStyle(color:muted,fontSize:13)),label('SECURITY'),card([toggle('Device lock','bio')])]);
+ Widget privacyPage()=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[pressTextButton(onPressed:()=>setState(()=>privacy=false),child:const Text('‹ Settings')),heading('Privacy & Storage','Recordings stay out of the gallery.'),label('STORAGE'),card([row('Recording folder',settings['folderReady']==true?'Connected':'Select folder',selectFolder),row('Format','MP4'),row('Gallery visibility','Excluded (.nomedia)')]),const SizedBox(height:12),const Text('Choose LifeLog in Internal storage or Documents. My Files can open these videos. They are not encrypted and can be accessed by anyone with folder access. Reconnect the same folder after reinstalling. Older encrypted recordings remain readable in LifeLog; export an MP4 copy if needed.',style:TextStyle(color:muted,fontSize:13)),label('SECURITY'),card([toggle('Device lock','bio')])]);
 // LifeLog Repo: dark glass capsule, 302 x 62, with a sliding selection lens.
 Widget nav() {
   const activeInk = Color(0xff64aeff);
@@ -247,7 +316,8 @@ Widget nav() {
                               return Expanded(
                                 child: Semantics(
                                   button: true, selected: selected, label: labels[i],
-                                  child: GestureDetector(
+                                  child: pressGesture(
+                                    radius: 27,
                                     behavior: HitTestBehavior.opaque,
                                     onTap: () {
                                       if (i == tab && clip == null && !privacy) return;
@@ -315,7 +385,7 @@ Widget pinnedPage(String title, String subtitle, Widget content, {bool lazy=fals
 }
 
 
- @override Widget build(BuildContext c){if(!ready)return const Scaffold(body:Center(child:CircularProgressIndicator()));if(locked)return Scaffold(body:Center(child:FilledButton.icon(onPressed:unlock,icon:const Icon(Icons.lock_open),label:const Text('Unlock LifeLog'))));if(fullPlayback&&clip!=null&&video!=null)return fullPlaybackPage();return Scaffold(body:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:430),child:Column(children:[Expanded(child:tab==0?LayoutBuilder(builder:(context,box)=>FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.topCenter,child:SizedBox(width:box.maxWidth,height:box.maxHeight<640?640:box.maxHeight,child:Padding(padding:const EdgeInsets.fromLTRB(18,18,18,8),child:home())))):(tab==1&&clip==null?pinnedPage('Timeline','Recordings in your LifeLog folder.',timeline(),lazy:true):tab==2&&!privacy?pinnedPage('Settings','Make recording work your way.',settingsPage()):(tab==1?fixedPlayback(playback()):SingleChildScrollView(padding:const EdgeInsets.fromLTRB(18,18,18,20),child:privacyPage())))),if(!privacy)nav()])))));}
+ @override Widget build(BuildContext c){if(!ready)return const Scaffold(body:Center(child:CircularProgressIndicator()));if(locked)return Scaffold(body:Center(child:pressFilledIconButton(onPressed:unlock,icon:const Icon(Icons.lock_open),label:const Text('Unlock LifeLog'))));if(fullPlayback&&clip!=null&&video!=null)return fullPlaybackPage();return Scaffold(body:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:430),child:Column(children:[Expanded(child:tab==0?LayoutBuilder(builder:(context,box)=>FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.topCenter,child:SizedBox(width:box.maxWidth,height:box.maxHeight<640?640:box.maxHeight,child:Padding(padding:const EdgeInsets.fromLTRB(18,18,18,8),child:home())))):(tab==1&&clip==null?pinnedPage('Timeline','Recordings in your LifeLog folder.',timeline(),lazy:true):tab==2&&!privacy?pinnedPage('Settings','Make recording work your way.',settingsPage()):(tab==1?fixedPlayback(playback()):SingleChildScrollView(padding:const EdgeInsets.fromLTRB(18,18,18,20),child:privacyPage())))),if(!privacy)nav()])))));}
 }
 
 class PlaybackControls extends StatefulWidget{
@@ -339,9 +409,9 @@ class _PlaybackControlsState extends State<PlaybackControls>{
          onChangeEnd:(p)async{try{await seek(p);}finally{if(mounted)setState(()=>drag=null);}}),
        Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text(time(pos.toInt())),Text(time(max.toInt()))]),
        Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-         IconButton(onPressed:()=>seek(pos-10),icon:const Icon(Icons.replay_10)),
-         IconButton(iconSize:40,onPressed:()async{if(value.isPlaying){await widget.controller.pause();}else{if(value.position>=value.duration)await widget.controller.seekTo(Duration.zero);await widget.controller.play();}},icon:Icon(value.isPlaying?Icons.pause_circle:Icons.play_circle)),
-         IconButton(onPressed:()=>seek(pos+10),icon:const Icon(Icons.forward_10))])
+         pressIconButton(onPressed:()=>seek(pos-10),icon:const Icon(Icons.replay_10)),
+         pressIconButton(iconSize:40,onPressed:()async{if(value.isPlaying){await widget.controller.pause();}else{if(value.position>=value.duration)await widget.controller.seekTo(Duration.zero);await widget.controller.play();}},icon:Icon(value.isPlaying?Icons.pause_circle:Icons.play_circle)),
+         pressIconButton(onPressed:()=>seek(pos+10),icon:const Icon(Icons.forward_10))])
      ]);
    });
 }
