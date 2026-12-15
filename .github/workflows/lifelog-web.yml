@@ -38,7 +38,7 @@ jobs:
           set -euo pipefail
           cd "$GITHUB_WORKSPACE"
           SOURCE="$(git rev-parse HEAD)"
-          git fetch origin main lifelog-android
+          git fetch origin +refs/heads/main:refs/remotes/origin/main +refs/heads/lifelog-android:refs/remotes/origin/lifelog-android
           if [ "$SOURCE" != "$(git rev-parse origin/lifelog-android)" ]; then
             echo "Newer Android source exists; skipping outdated preview"; exit 0
           fi
