@@ -2,7 +2,7 @@ name: LifeLog Flutter Web
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [lifelog-android, main]
     paths: ['lifelog/flutter/**', '.github/workflows/lifelog-web.yml']
 permissions:
   contents: write
@@ -18,40 +18,44 @@ jobs:
         working-directory: lifelog/flutter
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: lifelog-android
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter build web --release --base-href /Webs/lifelog/preview/
+      - name: Upload preview artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lifelog-flutter-web
+          path: lifelog/flutter/build/web
+          retention-days: 3
       - name: Publish LifeLog preview only
         shell: bash
         run: |
           set -euo pipefail
           cd "$GITHUB_WORKSPACE"
-          git fetch origin main
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "Source revision no longer on main"; exit 1
+          SOURCE="$(git rev-parse HEAD)"
+          git fetch origin +refs/heads/main:refs/remotes/origin/main +refs/heads/lifelog-android:refs/remotes/origin/lifelog-android
+          if [ "$SOURCE" != "$(git rev-parse origin/lifelog-android)" ]; then
+            echo "Newer Android source exists; skipping outdated preview"; exit 0
           fi
+          OUTPUT="$(mktemp -d)"
+          cp -a lifelog/flutter/build/web/. "$OUTPUT/"
+          printf '%s\n' "$SOURCE" > "$OUTPUT/source-revision.txt"
           git switch -C publish-lifelog origin/main
-          if ! git diff --quiet "$GITHUB_SHA" HEAD -- lifelog/flutter; then
-            echo "Newer source exists; skipping outdated preview"; exit 0
-          fi
           mkdir -p lifelog/preview
-          rsync -a --delete lifelog/flutter/build/web/ lifelog/preview/
+          rsync -a --delete "$OUTPUT/" lifelog/preview/
           git add -A lifelog/preview
           if git diff --cached --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Deploy LifeLog Flutter Web preview"
+          git commit -m "Deploy LifeLog preview from Android $SOURCE"
           git push origin HEAD:main
       - name: Request Pages refresh
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api --method POST repos/${{ github.repository }}/pages/builds
-      - uses: actions/upload-artifact@v4
-        with:
-          name: lifelog-flutter-web
-          path: lifelog/flutter/build/web
-          retention-days: 3
