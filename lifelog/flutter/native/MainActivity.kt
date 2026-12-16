@@ -162,8 +162,9 @@ class MainActivity:FlutterActivity(){
             }
             FOLDER->{try{
                 val flags=(data?.flags ?: 0) and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                val required=Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                require((flags and required)==required){"Allow read and write access to the LifeLog folder."}
                 contentResolver.takePersistableUriPermission(uri,flags)
-                require((flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION)!=0){"Folder is not writable"}
                 ioCall(r){SharedFolder.select(this,uri);true}
             }catch(e:Exception){r.error("FOLDER",e.message,null)}}
             BACKUP,RESTORE->ioCall(r){

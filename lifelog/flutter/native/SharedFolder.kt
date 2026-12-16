@@ -30,7 +30,7 @@ object SharedFolder {
     private fun checked(uri:Uri) {
         require(uri.authority==AUTHORITY){"Choose a folder in Internal storage, not a cloud provider."}
         val id=DocumentsContract.getTreeDocumentId(uri)
-        require(id=="primary:LifeLog"||id=="primary:Documents/LifeLog"){"Create or select LifeLog in Internal storage or Internal storage/Documents."}
+        require(FolderPolicy.accepts(id)){"Select a dedicated folder named LifeLog in your phone’s internal storage (any capitalization). Do not select the storage root or Android folder."}
     }
     private fun parent(t:Uri)=DocumentsContract.buildDocumentUriUsingTree(t,DocumentsContract.getTreeDocumentId(t))
     private fun child(t:Uri,id:String)=DocumentsContract.buildDocumentUriUsingTree(t,id)
@@ -60,8 +60,10 @@ object SharedFolder {
         resolver.openOutputStream(made,"wt")?.use{}?:error("Cannot write .nomedia.")
     }
     @Synchronized fun select(c:Context,t:Uri) {
-        checked(t);ensureMarker(c,t)
-        Store.prefs(c).edit().putString(PREF,t.toString()).apply()
+        checked(t)
+        require(c.contentResolver.persistedUriPermissions.any{it.uri==t&&it.isReadPermission&&it.isWritePermission}){"Allow both read and write access to the LifeLog folder."}
+        ensureMarker(c,t)
+        check(Store.prefs(c).edit().putString(PREF,t.toString()).commit()){"Could not save the recording folder. Try again."}
         invalidate()
     }
     @Synchronized fun invalidate(){cachedAt=0L;cachedTree="";cached=emptyList();Store.revision.incrementAndGet()}
