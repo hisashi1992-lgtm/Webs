@@ -1,6 +1,22 @@
 import {cars} from './race.js'
 // Synthesised engine harmonics, filtered road noise and tyre squeal.
 let ctx,bus,engine,noise,low,whine,rub,osc=[],master,enabled=true
+const sampleNames=["loop_0.wav","loop_1_0.wav","loop_2_0.wav","loop_3_0.wav","loop_4_0.wav","loop_5_0.wav"]
+let samples=[],loading=false
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
+async function loadSamples(){
+ if(loading)return;loading=true
+ try{
+ const buffers=await Promise.all(sampleNames.map(async name=>{
+ const r=await fetch(new URL('./audio/'+name,import.meta.url));if(!r.ok)throw Error('audio '+r.status)
+ return ctx.decodeAudioData(await r.arrayBuffer())
+ }))
+ samples=buffers.map((buffer,i)=>{
+ const source=ctx.createBufferSource();source.buffer=buffer;source.loop=true
+ const g=gain(0,bus);source.connect(g);source.start();return {source,g}
+ })
+ }catch(e){console.warn('Engine samples unavailable; using fallback',e);loading=false}
+}
 export const soundOn=()=>enabled
 function gain(value,to){
  const node=ctx.createGain();node.gain.value=value;node.connect(to);return node
@@ -25,7 +41,7 @@ export function init(){
   const b=ctx.createBiquadFilter();b.type='bandpass';b.Q.value=q;b.frequency.value=f
   const g=gain(v,bus);noise.connect(b);b.connect(g);return {b,g}
  }
- low=band(240,.65,0);whine=band(1500,15,0);rub=band(950,32,0);noise.start()
+ low=band(240,.65,0);whine=band(1500,15,0);rub=band(950,32,0);noise.start();loadSamples()
  }catch{ctx=null}
 }
 export function toggle(){enabled=!enabled;init();if(ctx)ramp(master.gain,enabled?.62:0);return enabled}
@@ -39,7 +55,17 @@ export function motor(p){
  if(!ctx||!enabled)return
  const t=ctx.currentTime,base=p.rpm/60,v=p.v/50,d=p.drift*(.37+Math.abs(p.slip))
  ramp(bus.gain,.83)
- ramp(engine.gain,p.lastShift>.07?.13:.24+.14*v)
+ const level=p.lastShift>.07?.13:.24+.14*v
+ ramp(engine.gain,samples.length?0:level)
+ if(samples.length){
+ const rpm=clamp(p.rpm,1000,8500),pos=clamp((rpm-1000)/7500*5,0,5)
+ const ratio=clamp(cars[p.id].sound||1,.75,1.3)
+ samples.forEach(({source,g},i)=>{
+ const weight=Math.sqrt(Math.max(0,1-Math.abs(pos-i)))
+ ramp(g.gain,weight*level*1.35,.06)
+ ramp(source.playbackRate,clamp(rpm/(1000+i*1500)*ratio,.65,1.55),.045)
+ })
+ }
  const ratio=cars[p.id].sound
  osc.forEach((o,i)=>ramp(o.frequency,base*[1,2,2.025,4.03][i]*ratio,.028))
  ramp(low.g.gain,.02+v*.26+(p.scrape>.21?.86:0))
