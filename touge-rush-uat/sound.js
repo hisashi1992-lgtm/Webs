@@ -2,6 +2,8 @@ import {cars} from './race.js'
 // Synthesised engine harmonics, filtered road noise and tyre squeal.
 let ctx,bus,engine,noise,low,whine,rub,osc=[],master,enabled=true
 const sampleNames=["loop_0.wav","loop_1_0.wav","loop_2_0.wav","loop_3_0.wav","loop_4_0.wav","loop_5_0.wav"]
+const profiles=[{"name":"AE86","order":2,"rate":1.08,"cut":2400,"mix":0.55,"turbo":0},{"name":"RX-7 FD","order":2,"rate":1.16,"cut":3400,"mix":0.32,"turbo":0.16},{"name":"RX-7 FC","order":2,"rate":1.02,"cut":2500,"mix":0.32,"turbo":0.13},{"name":"GT-R R34","order":3,"rate":0.86,"cut":1500,"mix":0.42,"turbo":0.2},{"name":"Civic EK9","order":2,"rate":1.19,"cut":3100,"mix":0.55,"turbo":0},{"name":"NSX NA1","order":3,"rate":1.05,"cut":2800,"mix":0.48,"turbo":0},{"name":"RX-7 FB","order":2,"rate":1.12,"cut":2900,"mix":0.32,"turbo":0}]
+let exhaustFilter,turboTone,turboGain
 let samples=[],loading=false
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 async function loadSamples(){
@@ -31,7 +33,7 @@ export function init(){
  try{
  ctx=new AudioContext()
  master=gain(enabled?.62:0,ctx.destination);bus=gain(0,master)
- const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=780;filter.connect(bus)
+ const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=780;filter.connect(bus);exhaustFilter=filter
  engine=gain(0,filter)
  osc=[tone('sawtooth',60,gain(.23,engine)),tone('triangle',120,gain(.56,engine)),tone('sine',60,gain(.51,engine)),tone('sawtooth',180,gain(.09,engine))]
  const buff=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),data=buff.getChannelData(0)
@@ -41,7 +43,7 @@ export function init(){
   const b=ctx.createBiquadFilter();b.type='bandpass';b.Q.value=q;b.frequency.value=f
   const g=gain(v,bus);noise.connect(b);b.connect(g);return {b,g}
  }
- low=band(240,.65,0);whine=band(1500,15,0);rub=band(950,32,0);noise.start();loadSamples()
+ low=band(240,.65,0);whine=band(1500,15,0);rub=band(950,32,0);noise.start();turboGain=gain(0,bus);turboTone=tone('sine',900,turboGain);loadSamples()
  }catch{ctx=null}
 }
 export function toggle(){enabled=!enabled;init();if(ctx)ramp(master.gain,enabled?.62:0);return enabled}
@@ -56,18 +58,22 @@ export function motor(p){
  const t=ctx.currentTime,base=p.rpm/60,v=p.v/50,d=p.drift*(.37+Math.abs(p.slip))
  ramp(bus.gain,.83)
  const level=p.lastShift>.07?.13:.24+.14*v
- ramp(engine.gain,samples.length?0:level)
+ const profile=profiles[p.id]||profiles[0]
+ ramp(exhaustFilter.frequency,profile.cut*(.35+.65*clamp(p.rpm/8000,0,1)))
+ ramp(engine.gain,level*(samples.length?1-profile.mix:1))
+ ramp(turboTone.frequency,650+Math.max(0,p.rpm-2000)*.22)
+ ramp(turboGain.gain,profile.turbo*level*clamp((p.rpm-2500)/4500,0,1)*(p.braking?.15:1))
  if(samples.length){
  const rpm=clamp(p.rpm,1000,8500),pos=clamp((rpm-1000)/7500*5,0,5)
  const ratio=clamp(cars[p.id].sound||1,.75,1.3)
  samples.forEach(({source,g},i)=>{
  const weight=Math.sqrt(Math.max(0,1-Math.abs(pos-i)))
- ramp(g.gain,weight*level*1.35,.06)
- ramp(source.playbackRate,clamp(rpm/(1000+i*1500)*ratio,.65,1.55),.045)
+ ramp(g.gain,weight*level*1.35*profile.mix,.06)
+ ramp(source.playbackRate,clamp(rpm/(1000+i*1500)*profile.rate,.65,1.55),.045)
  })
  }
  const ratio=cars[p.id].sound
- osc.forEach((o,i)=>ramp(o.frequency,base*[1,2,2.025,4.03][i]*ratio,.028))
+ osc.forEach((o,i)=>ramp(o.frequency,base*profile.order*[.5,1,1.0125,2.015][i],.028))
  ramp(low.g.gain,.02+v*.26+(p.scrape>.21?.86:0))
  ramp(whine.b.frequency,1340+270*d+90*Math.sin(t*19)+100*Math.sin(t*43),.015)
  ramp(rub.b.frequency,835+d*240+44*Math.sin(t*34),.02)
