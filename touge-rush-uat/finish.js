@@ -1,0 +1,349 @@
+// One power-of-two atlas per racer. The top half wraps the curved tail, the
+// next row holds the rear glass, wheel and nose. The final strip is the side.
+import {texture} from './geometry.js'
+const paints=[
+ ['#f8f9fc','#ffffff','#b5bed1','#535973'],
+ ['#ffbd0d','#ffef83','#df7d04','#844320'],
+ ['#e72a38','#ff8172','#ad1024','#671128'],
+ ['#2365df','#85caff','#183a99','#101e59'],
+ ['#f5f2e6','#ffffff','#bbb9b7','#666475'],
+ ['#f12624','#ff8871','#b00918','#6e1020'],
+ ['#19a990','#75edd0','#147165','#133d46']
+]
+export const palette=i=>paints[i]
+const black='#090e17',chrome='#dce4ec'
+export function finish(id,spec){
+ const [p,hi,lo,dark]=paints[id]
+ return texture(1024,1024,c=>{
+  c.lineJoin='round';c.lineCap='round'
+  function fill(d,col,edge,w=2){
+   const shape=new Path2D(d)
+   if(col){c.fillStyle=col;c.fill(shape)}
+   if(edge){c.strokeStyle=edge;c.lineWidth=w;c.stroke(shape)}
+  }
+  function rect(x,y,w,h,col,r=0){
+   c.fillStyle=col
+   if(!r)c.fillRect(x,y,w,h)
+   else{c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
+  }
+  function oval(x,y,r,h,col,edge,w=1){
+   c.beginPath();c.ellipse(x,y,r,h,0,0,Math.PI*2);c.fillStyle=col;c.fill()
+   if(edge){c.strokeStyle=edge;c.lineWidth=w;c.stroke()}
+  }
+  function grad(y,h,...stops){
+   const g=c.createLinearGradient(0,y,0,y+h)
+   stops.forEach((col,i)=>g.addColorStop(i/(stops.length-1),col))
+   return g
+  }
+  function text(t,x,y,s,col,style='bold',font='sans-serif',width=980){
+   c.font=style+' '+s+'px '+font;c.fillStyle=col;c.textAlign='center';c.fillText(t,x,y,width)
+  }
+  function both(fn,width=1000){fn();c.save();c.translate(width,0);c.scale(-1,1);fn();c.restore()}
+  function sheen(d){fill(d,'#f1f6ff4a')}
+  function region(x,y,w,h,lw,lh,fn){
+   c.save();c.translate(x,y);c.scale(w/lw,h/lh);c.beginPath();c.rect(0,0,lw,lh);c.clip();fn();c.restore()
+  }
+  const red=grad(70,105,'#6c0821','#bc0a20','#fa2330','#840920','#500914')
+  const silver=grad(46,49,'#a7b8cb','#fffde3','#78889e')
+  function hatch(x,y,w,h){
+   rect(x-2,y-2,w+4,h+4,'#090e1777',7)
+   rect(x,y,w,h,grad(y,h,'#36313d','#161826','#03060b'),4)
+  }
+  // Small lens flutes stay sharp close up and filter down into colour at racing distance.
+  function flutes(x,y,w,h){
+   for(let i=x;i<x+w;i+=4)rect(i,y,1,h,'#fffadd26')
+   for(let j=y;j<y+h;j+=5)rect(x,j,w,1,'#080e2833')
+  }
+  function lens(x,y,r,col='#fa1926',amber=false){
+   oval(x,y,r,r,'#240e1a','#140819',2)
+   const g=c.createRadialGradient(x,y+2,1,x,y,r)
+   ;[col,col,amber?'#ab3c11':'#a3091e',col,amber?'#673322':'#5c0014'].forEach((s,i)=>g.addColorStop([0,.35,.58,.78,1][i],s))
+   oval(x,y,r-1,r-1,g)
+   oval(x,y,r*.49,r*.49,'#ffffff16','#12061b66',2)
+   oval(x-r*.12,y-r*.55,r*.54,r*.12,'#ffe8d944')
+  }
+  function plate(x,y,w=200){
+   const h=w*.508
+   rect(x-w/2-5,y-5,w+10,h+11,'#080d19a6',7)
+   rect(x-w/2,y,w,h,grad(y,h,'#a8acaa','#f6f4e7','#fffdf3','#f5f2dc'),4)
+   rect(x-w/2,y+h-3,w,3,'#aaa994',1)
+   for(let i of [-1,1])oval(x+i*w*.356,y+h*.15,w*.021,w*.021,'#929799','#57595e',1.5)
+   text('群馬  5'+(id+2),x,y+h*.361,h*.273,'#214032','bold','sans-serif',w*.61)
+   text('わ',x-w*.414,y+h*.795,h*.24,'#214032')
+   text(spec.plate,x+w*.063,y+h*.88,h*.53,'#0c3029','bold','monospace',w*.795)
+  }
+  function badge(t,x,y,w,size=18,col='#e7e7ec'){
+   text(t,x+1,y+2,size,'#0a1123c2','italic bold','sans-serif',w)
+   text(t,x,y,size,col,'italic bold','sans-serif',w)
+  }
+  function mazda(x,y,r){
+   oval(x,y+2,r,r*.794,'#0000','#212332cc',5)
+   oval(x,y,r,r*.794,'#0000',chrome,3)
+   fill('M'+(x-r)+' '+(y-8)+'q'+r+' 3 '+r+' 13q3 -9 '+r+' -13l-2 6q-12 2 -'+(r-2)+' 14q-6 -10 -'+(r-2)+' -14Z','#f4f9fa','#293345',1)
+  }
+  function honda(y,base){
+   rect(479,y,42,34,'#36303a',9);rect(481,y+1,38,31,chrome,8);rect(484,y+3,32,27,base,6)
+   fill('M487 '+(y+3)+'l4 1 3 10h12l3 -10 4 -1 -2 27h-4l-1 -11h-12l-1 11h-4Z',chrome)
+  }
+  function rear(){
+   rect(0,0,1000,400,grad(0,400,hi,p,p,lo,hi,p,p,lo,dark))
+   if(id===1){
+    // FD. The upper garnish arches over the emblem. The two lamp pods drop
+    // below it while the reversing lenses sit in the bumper, next to the plate.
+    rect(0,0,1000,400,grad(0,400,hi,p,p,'#f9af08','#f19d07','#ffbd12','#ffa209','#e58a05','#a0530c'))
+    fill('M0 184 Q500 138 1000 184L1000 359 Q500 376 0 359Z',grad(151,212,'#ffc836','#ffde57','#ffbe16','#ffb10a','#f4a20a','#df8104','#b35a0c'))
+    fill('M0 166Q470 129 1000 166Q507 138 0 169Z','#8d4b1290')
+    sheen('M23 214Q444 174 976 214Q942 230 835 216Q560 194 25 224Z')
+    fill('M0 386L96 335Q117 312 179 322Q500 367 821 322Q888 316 904 335L1000 386V406H0Z',grad(318,88,'#241b1a','#090d13','#232830','#08090d'))
+    fill('M291 337L709 337 677 371 323 371Z','#0c1017')
+    both(()=>{
+     fill('M501 -3C340 -1 295 34 141 29C59 26 28 55 24 108Q24 127 46 127L217 127Q244 127 254 105L268 80C276 66 313 68 353 62Q424 53 501 53Z',grad(0,125,'#22222a','#0b0b16','#111220','#05050c','#10111c'))
+     fill('M259 26L279 72',null,'#454557',2)
+     fill('M56 96Q66 60 111 55L253 40L232 96Q226 106 205 106L60 106Z',grad(43,65,'#080813','#311321','#2a0e21','#15131f'))
+     lens(105,82,20,'#ad4411',true)
+     for(let x of [159,216])lens(x,76,27)
+     flutes(83,60,150,35)
+     sheen('M54 84Q76 38 132 42Q192 42 258 25Q228 54 161 55L84 67Z')
+     fill('M82 247Q81 239 97 239L220 238Q233 240 233 258Q233 280 215 279L117 274Q81 271 82 247Z',grad(235,44,'#630a1d','#d00d1b','#a51013','#550818'),'#732015',3)
+     rect(177,245,48,27,'#3c1c2a',10);rect(181,248,40,20,grad(248,20,'#676878','#f9f9eb','#929aaa'),8)
+     flutes(99,245,119,21)
+     rect(2,247,15,34,'#7c111a',6)
+    })
+    rect(424,20,152,10,'#8f0b1b',5)
+    fill('M298 36Q500 -8 702 36Q484 8 298 36Z','#9ca3bf59')
+    mazda(500,88,24);oval(500,132,5,5,black,'#dbbe68')
+    badge('RX-7',334,97,71,18);badge('mazda',665,97,68,16)
+    rect(385,234,230,117,'#b05c0e',11);hatch(391,237,218,113);plate(500,246,197)
+   }else if(id===0){
+    rect(0,0,1000,400,grad(0,152,'#e4e7ee','#ffffff','#dde2ea','#a7abb7'))
+    badge('APEX TWIN CAM 16',186,59,158,17);badge('TOYOTA  TRUENO',822,59,181,18)
+    oval(500,27,7,7,'#3e4655',chrome,2)
+    rect(0,74,1000,326,black)
+    rect(0,82,1000,31,grad(82,31,'#7c1021','#d0212e','#c70e22','#690917'))
+    both(()=>{
+     rect(0,119,326,70,grad(119,70,'#320f21','#9a1522','#cb1f2d','#4a0b17'))
+     rect(0,122,71,63,grad(121,60,'#522017','#c65b14','#7b3514'))
+     rect(268,121,52,64,grad(120,64,'#586174','#bbaea7','#545166'))
+     flutes(0,125,318,58);rect(321,78,4,126,black);rect(68,121,4,69,black)
+     rect(1,197,306,4,'#303642');sheen('M10 125H277L14 146Z')
+    })
+    hatch(339,119,322,109);plate(500,122,203)
+    rect(0,245,1000,36,grad(245,36,'#aeb3b7','#fffef5','#e3e5e9','#777984'))
+    rect(0,282,1000,118,grad(283,117,'#242935','#171b24','#151619','#070810','#11151a'))
+    rect(0,348,1000,3,'#484955');rect(0,354,1000,6,'#080912')
+   }else if(id===2){
+    rect(0,0,1000,400,grad(0,240,'#9f1920','#ee2e31','#fa3b45',lo,lo))
+    badge('RX-7',226,66,97,20);badge('mazda',774,66,93,20)
+    rect(464,16,72,16,'#f2d8d1',5);oval(500,53,6,6,black,chrome,1.5)
+    rect(0,83,1000,148,black)
+    both(()=>{
+     rect(0,90,366,110,grad(87,114,'#380615','#9b0c1a','#680a14','#8b0716','#490718'))
+     rect(0,91,87,108,grad(91,108,'#49221d','#a74b10','#ec7516','#572520'))
+     lens(138,147,42,'#e42827');lens(220,147,42,'#ef2024')
+     rect(273,102,36,89,grad(102,89,'#9a989c','#fff4eb','#8c9193'),5)
+     rect(87,207,165,16,'#ed342c',3);flutes(0,96,360,101)
+     rect(0,145,365,3,'#210a15bf')
+     sheen('M6 92H357L331 108H40Z')
+    })
+    plate(500,99,216)
+    rect(0,234,1000,166,grad(234,166,'#a9131c','#ff5f56','#f93139','#cf1420','#e42730','#870b16'))
+    rect(0,316,1000,4,'#840c17');rect(0,321,1000,3,'#ff9880')
+   }else if(id===3){
+    rect(0,0,1000,400,grad(0,400,'#69b1ff','#428bf6','#327ef1','#2368dd','#0946ba','#459bfe','#1660df','#1545b2','#112e78'))
+    fill('M154 0C159 23 258 34 267 62L279 151H721L733 62Q735 43 813 20L846 0',null,'#0a266b',3)
+    fill('M0 166H253Q279 166 279 150M721 150Q721 166 747 166H1000M266 52H734',null,'#123078',3)
+    rect(445,11,110,14,'#920f28',5)
+    both(()=>{lens(101,83,61,'#e52632');lens(216,96,47,'#ec252e')
+     oval(216,96,23,23,'#ff841a','#752318',3);oval(216,90,16,9,'#ffcc70a8')
+     sheen('M54 67Q86 15 147 62L116 56Z')
+    })
+    oval(500,97,25,20,'#30436a',chrome,5);rect(470,91,60,11,chrome,3);text('NISSAN',500,100,9,'#2d3644')
+    oval(669,78,10,10,'#dce5ec',black,2)
+    badge('G T',672,115,42,14);badge('R',672,139,39,31,'#f61029')
+    text('S K Y L I N E',500,179,26,'#98c5fc','bold','sans-serif',341)
+    text('S K Y L I N E',500,177,26,'#154596','bold','sans-serif',341)
+    rect(0,196,1000,4,'#133895');rect(0,202,1000,6,'#9ccaff')
+    hatch(288,239,424,46);rect(293,243,94,36,grad(243,36,'#7a8496','#fffaf2','#818697'),5)
+    rect(612,243,94,36,grad(243,36,'#800813','#ff1d29','#990d19'),5)
+    flutes(298,244,82,32);flutes(619,244,82,32)
+    rect(386,248,228,110,'#0c1f4a',6);plate(500,250,198)
+    fill('M93 400L95 349Q95 337 106 337H375L385 358H615L625 337H895Q907 337 907 349V400Z',grad(336,64,'#2454bf','#102860','#0c1531'),'#558be3',3)
+    fill('M173 400Q186 350 221 350H295Q333 350 345 400Z',black)
+   }else if(id===4){
+    rect(0,0,1000,400,grad(0,390,hi,p,'#cfced3','#eeeae2','#fffef7','#fffef7','#eeeae4','#bcb8b4',p))
+    both(()=>{
+     fill('M0 0H119L148 172H0Z',grad(0,170,'#550913','#bc1023','#ed292e','#9c0d1f','#ee1625','#770b1a'),'#500811',3)
+     fill('M2 96L122 95L128 127L0 129Z',grad(95,34,'#adadb1','#fffde4','#a7a9ae'),'#5f565e',2)
+     rect(91,97,5,30,'#807881')
+     flutes(3,23,116,133)
+     sheen('M14 74L82 18H103L53 82Z')
+     fill('M148 172L152 183Q157 193 180 193H500',null,'#70605f',3)
+    })
+    honda(6,'#a60421')
+    fill('M301 57Q306 45 359 45H641Q695 45 699 57L687 152Q686 169 650 169H350Q314 169 313 152Z',grad(46,123,'#fffef0','#b8b3ad','#dad6d4','#c7c6cc','#a7a3a2'),'#827b70')
+    plate(500,57,198)
+    badge('CIVIC',751,148,57,17,'#333337');badge('TYPE',751,159,52,11,'#616267');badge('R',803,159,39,32,'#de0f22')
+    rect(0,202,1000,118,grad(202,118,'#bdc0c7','#ffffff','#f5f3e9','#efebdd','#dbd7cc'))
+    rect(0,322,1000,5,'#928e87');rect(0,329,1000,8,'#fffef6')
+    fill('M208 400L244 373Q500 363 756 373L792 400Z',black)
+   }else if(id===5){
+    rect(0,0,1000,400,grad(0,382,'#cd141b',p,p,'#ff564c','#e00b19','#c00613','#5b0311'))
+    fill('M22 0H978L951 122Q951 131 933 131H67Q49 131 49 122Z',grad(0,130,'#490611','#761328','#ca0519','#890214','#670814'),black,5)
+    both(()=>{
+     fill('M47 3H152L163 60H40Z',red,black,3)
+     rect(92,70,269,47,grad(70,47,'#810011','#e31b23','#990f1e'),7)
+     rect(369,68,60,57,'#260e16',3);rect(376,73,47,45,grad(75,43,'#735867','#c4998d','#664455'),4)
+     flutes(71,71,278,46);rect(430,65,4,63,'#330615')
+    })
+    honda(78,'#660b1b')
+    rect(0,137,1000,57,grad(137,57,'#c9000f','#ff4a49','#ff6761','#ef101e'))
+    rect(0,284,1000,5,'#74071a')
+    fill('M103 400L135 287H865L897 400Z',grad(283,117,'#0c0f1a','#252033','#0b0f17','#03050b'))
+    rect(339,310,322,8,'#363644');rect(322,348,356,9,'#31313b')
+    hatch(379,215,242,115);plate(500,223,203)
+   }else{
+    rect(0,0,1000,400,grad(0,400,'#6fe5c1',p,p,lo,p,hi,p,lo,dark))
+    badge('SAVANNA RX-7',175,83,178,20,'#363843');badge('mazda',819,83,110,23,'#252738')
+    oval(500,77,8,8,black,chrome,2)
+    rect(0,111,1000,113,black)
+    rect(339,119,322,95,grad(119,96,'#646070','#453f50','#272437','#0a0d18'))
+    both(()=>{
+     rect(0,117,329,99,grad(117,99,'#501225','#bb1424','#e61d2d','#651323'))
+     rect(0,117,90,99,grad(117,99,'#572521','#de5e1a','#6c2415'))
+     rect(266,117,61,99,grad(117,99,'#655556','#e4e5de','#645d69'))
+     flutes(10,121,318,85)
+     rect(159,118,6,93,'#321e2d')
+    })
+    for(let j=0;j<2;j++)rect(0,145+34*j,1000,7,black)
+    rect(0,244,1000,65,grad(244,65,'#252d3b','#090c18','#212430','#0f1015'))
+    plate(500,299,184)
+   }
+   const edges=c.createLinearGradient(0,0,1000,0)
+   ;[[0,'#11102731'],[.055,'#30304822'],[.14,'#31122800'],[.858,'#31122800'],[.95,'#20132733'],[1,'#09082325']].forEach(([x,s])=>edges.addColorStop(x,s))
+   rect(0,0,1000,400,edges)
+  }
+  function glass(){
+   rect(0,0,512,256,grad(2,240,'#0b1020','#172035','#2b3d5b','#111a31','#0b0f1a'))
+   fill('M39 174L70 67Q242 52 442 67L473 174Z',grad(60,122,'#355177','#455b78','#192640'))
+   for(let x of [140,370]){
+    rect(x-63,137,126,108,id===4?'#632534':'#13182a',27)
+    rect(x-44,94,88,75,id===4?'#6f2438':'#101623',15)
+    rect(x-34,100,68,6,'#9faecc25',3)
+    rect(x-28,126,56,10,'#02081575',3)
+   }
+   const glassR=c.createLinearGradient(75,20,138,254)
+   ;['#060b14b8','#495e82bd','#34466969','#0f122594','#080e19bb'].forEach((k,i)=>glassR.addColorStop(i/4,k))
+   rect(0,0,512,256,glassR)
+   fill('M0 19Q231 10 512 18L512 60 454 56 417 68 401 60 355 60 277 77 172 70 83 98 0 98Z','#93b7da24')
+   fill('M19 198L32 80 119 14H165L103 61Z M426 226L481 88 490 162Z','#bdceec18')
+   if(id!==5)for(let j=1;j<=10;j++)rect(14,14+j*20,484,1.15,'#d9b7a337')
+   fill('M0 0H512V256H0ZM14 219Q12 237 48 238H465Q501 237 498 219L493 51Q491 12 456 12H56Q22 13 20 51Z','#090e17')
+   if(id!==5&&id!==4){
+    const d=id===1||id===2?'M116 251L120 220 124 190 130 64 140 59 136 196 123 253Z':id===3||id===6?'M245 239L232 219 167 207 43 210 40 204 191 201 248 225Z':'M194 249L141 198 122 176 102 52 109 51 131 175 198 237Z'
+    fill(d,black,'#29334a',2)
+    oval(id===1||id===2?118:id===0?194:244,241,10,6,black)
+   }
+  }
+  function rim(){
+   const metal=grad(25,198,...(id===4?['#fff7de','#f3eac8','#d6ccb0','#fff9f3']:id===0||id===3?['#a5b0c6','#515668','#292937','#747686']:['#ffffff','#a5aaba','#51576f','#dfe6f9']))
+   oval(128,128,128,128,'#10131a')
+   oval(128,128,118,118,'#0c1018',metal,9)
+   oval(128,128,94,94,'#383945','#151823',7)
+   oval(128,128,67,67,'#20253b','#6d6e7a',3)
+   for(let i=0;i<36;i++){
+    const a=i*2*Math.PI/36
+    oval(128+83*Math.cos(a),128+83*Math.sin(a),3,3,'#171922')
+   }
+   rect(47,79,39,99,id===0||id===6?'#484854':'#a51f21',11)
+   c.save();c.translate(128,128)
+   for(let i=0;i<spec.spokes;i++){
+    fill(id===1?'M-14 -23L-19 -118L-6 -117L0 -62L8 -117L21 -118L14 -22Z':id===6?'M-7 -14L-14 -115H4L6 -13Z':'M-14 -20L-17 -87L-23 -116H22L17 -87L14 -20Z',metal,'#191c26',2)
+    fill('M-13 -28L-16 -108 -10 -111 -8 -22Z','#ffffff55')
+    c.rotate(2*Math.PI/spec.spokes)
+   }
+   c.restore()
+   oval(128,128,33,33,metal);oval(128,128,15,15,id===4?'#cf1726':'#232637',chrome,2)
+   for(let j=0;j<5;j++)oval(128+24*Math.cos(1.257*j),128+24*Math.sin(1.257*j),5,5,black,chrome)
+  }
+  function front(){
+   const paired=fn=>both(fn,512)
+   rect(0,0,512,210,grad(0,210,hi,p,lo,p,lo,dark))
+   const wide=id===1||id===5
+   if(id===0)rect(0,74,512,140,grad(74,140,'#292837','#080d19','#191b25'))
+   if(!wide){rect(139,20,234,55,black,8);rect(153,31,206,4,'#44495d')}
+   if(id===3||id===4){
+    paired(()=>{
+     fill('M14 24L148 32L131 69L29 65Z',grad(26,41,'#293041','#e9ede7','#69708a'),black,4)
+     for(let x of [55,105])oval(x,47,17,15,'#fff5d5','#cccfe4',3)
+    })
+   }else paired(()=>{
+    fill('M16 65L126 75L118 91L26 90Z',silver,black,3)
+    rect(25,70,28,16,'#ed8c24',6)
+   })
+   fill('M111 107Q256 86 401 107L363 174H149Z','#111520',dark,5)
+   for(let j=0;j<5;j++)rect(159,116+j*11,194,3,'#343848')
+   paired(()=>{
+    rect(26,115,71,52,'#0a0a12',10);rect(35,134,51,9,'#424254',5)
+    oval(62,141,18,16,id===0?'#ffe478':'#747782',chrome)
+   })
+   rect(0,190,512,20,black);badge(id===3?'GT-R':id===0?'TRUENO':id===4?'H':'',256,56,70,24)
+  }
+  function side(reverse=false){
+   rect(0,0,1024,210,grad(0,210,hi,p,p,lo,p,lo,dark))
+   fill('M0 25Q410 18 1024 43L1024 90Q542 40 0 86Z','#0811232c')
+   sheen('M0 16Q542 3 1024 16L1024 23Q455 16 0 21Z')
+   fill('M0 63L1024 56V60L0 65Z','#ffffff4a')
+   const handle=[620,637,614,605,625,578,630][id],a=handle+18
+   if(id===0){rect(0,80,1024,130,black);rect(0,93,1024,25,chrome);rect(0,125,1024,3,'#585866')}
+   else if(id!==1&&id!==5){rect(0,109,1024,id===6?28:11,id===6?black:'#11152855');rect(0,107,1024,2,hi)}
+   fill('M324 1L313 78 326 164H'+(a-25)+'L'+a+' 13V0',null,'#15131f8a',2)
+   fill('M277 180L745 178 680 195H288Z',id===0?'#1c202c':p)
+   if(id===1||id===5){
+    const x=id===1?301:590
+    c.save();c.translate(x,0)
+    fill('M2 77Q72 84 96 54L66 149 32 164 8 143Z',grad(56,98,dark,black,dark),lo,2)
+    fill('M0 142Q68 127 101 52L69 162 14 174Z',grad(70,110,p,lo,hi,lo));c.restore()
+   }
+   if(id!==1){
+    rect(handle-30,21,38,13,dark,4);rect(handle-29,19,37,6,id===0?black:p,3)
+   }
+   rect(56,44,29,9,'#ffac33',4)
+   if(id===4)fill('M978 0L1024 0V87H984Z',grad(0,87,'#730311','#dc1c21','#9d0a1d'))
+   else if(id===1){
+    // Carry the bumper reflection and marker around the rear corner.
+    const soft=c.createLinearGradient(898,0,1024,0)
+    soft.addColorStop(0,'#ffb11100');soft.addColorStop(1,'#ffae11b0')
+    rect(898,0,126,207,soft)
+    fill('M959 91Q983 87 1024 82V94Q980 92 959 91Z','#ffe08979')
+    rect(987,125,37,14,'#872033',4)
+   }else if(id!==0)rect(989,57,35,14,'#872033',4)
+   if(id===4){
+    if(reverse){c.translate(1296,0);c.scale(-1,1)}
+    badge('TYPE R',648,153,79,16,'#dc0410')
+   }
+  }
+  region(0,0,1024,512,1000,400,rear)
+  region(0,512,512,256,512,256,glass)
+  region(512,512,256,256,256,256,rim)
+  rect(512,512,27,27,'white')
+  region(768,512,256,132,512,210,front)
+  region(768,644,256,124,512,256,()=>{
+   rect(0,0,512,256,grad(0,256,'#070c18','#203756','#253951','#152139','#060c1a'))
+   fill('M49 174L78 67Q250 44 429 68L468 176Z','#415472')
+   for(let x of [139,374]){
+    rect(x-67,133,134,81,id===4?'#712a37':'#141a26',15)
+    rect(x-45,89,90,66,id===4?'#902e39':'#181f32',17)
+   }
+   oval(145,193,64,47,'#0000','#070911',9)
+   rect(243,6,16,42,black);rect(197,37,114,31,black,8)
+   fill('M0 31Q220 -4 512 39L476 122 357 106 285 124 227 102 102 162 14 139Z','#99c3ed35')
+   fill('M0 202Q266 170 512 202V256H0Z','#0a101b')
+   rect(0,0,512,256,grad(0,256,'#0a102599','#677eaa61','#15233763','#050e1c5a'))
+  })
+  // Separate door strips keep the Type R script readable from either side.
+  if(id===4){
+   region(0,768,1024,128,1024,210,side)
+   region(0,896,1024,128,1024,210,()=>side(true))
+  }else region(0,768,1024,256,1024,210,side)
+ })
+}

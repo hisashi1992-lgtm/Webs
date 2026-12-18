@@ -1,0 +1,279 @@
+import {layouts,raceState,step,cars,clock,clamp} from './race.js'
+import {model,routeGraphic,tach} from './ui.js'
+import * as audio from './sound.js'
+const $=id=>document.getElementById(id)
+const el=Object.fromEntries(Array.from(document.querySelectorAll('[id]'),e=>[e.id,e]))
+let sector=-1
+let state='menu',id=3,opp=1,track=layouts.findIndex(l=>l.data.slug==="genting"),r,world,last,accum,countdown,call,raf=0
+const opts={left:false,right:false,brake:false,drift:false}
+const keys={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'brake',KeyA:'left',KeyD:'right',KeyS:'brake',Space:'drift',ShiftLeft:'drift',ShiftRight:'drift'}
+const fingers=new Map(),down=new Set(),buttons=[...document.querySelectorAll('[data-key]')]
+const vibrate=ms=>{try{navigator.vibrate?.(ms)}catch{}}
+function readInput(){
+ for(const k of Object.keys(opts))opts[k]=false
+ for(const code of down)opts[keys[code]]=true
+ for(const k of fingers.values())opts[k]=true
+ for(const b of buttons)b.classList.toggle('pressed',opts[b.dataset.key])
+}
+function clear(){fingers.clear();down.clear();readInput()}
+for(const button of buttons){
+ button.addEventListener('pointerdown',e=>{
+  if(state!=='ride')return
+  e.preventDefault();button.setPointerCapture(e.pointerId);fingers.set(e.pointerId,button.dataset.key)
+  if(button.dataset.key==='drift')vibrate(18)
+  readInput()
+ })
+ button.addEventListener('pointermove',e=>{
+  if(!fingers.has(e.pointerId)||!button.closest('#steering'))return
+  const key=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-key]')?.dataset.key
+  if(key==='left'||key==='right'){fingers.set(e.pointerId,key);readInput()}
+ })
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,e=>{fingers.delete(e.pointerId);readInput()})
+ button.addEventListener('contextmenu',e=>e.preventDefault())
+}
+addEventListener('keydown',e=>{
+ if(e.code==='Escape'&&state==='ride'){e.preventDefault();pause();return}
+ if(e.code==='KeyP'&&!e.repeat){if(state==='ride')pause();else if(state==='pause')resume();return}
+ if(e.code==='Enter'&&state==='menu'&&!el.dialog.open&&document.activeElement===document.body){start();return}
+ if(state==='ride'&&keys[e.code]){e.preventDefault();down.add(e.code);readInput()}
+})
+addEventListener('keyup',e=>{down.delete(e.code);readInput()})
+addEventListener('blur',()=>{clear();if(state==='ride')pause()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clear();if(state==='ride')pause()}})
+addEventListener('resize',()=>{if(world&&state!=='studio'){world.resize();if(r&&state!=='menu')world.draw(r,0)}})
+function dialog(title,html){
+ el.title.textContent=title;el.content.innerHTML=html;el.dialog.showModal();el.dialog.scrollTop=0
+}
+function dismiss(){
+ if(state==='pause')resume()
+ else if(state==='end')menu()
+ else el.dialog.close()
+}
+el.close.onclick=dismiss
+el.dialog.addEventListener('cancel',e=>{e.preventDefault();dismiss()})
+el.dialog.addEventListener('click',e=>{if(e.target!==el.dialog)return
+ const q=el.dialog.getBoundingClientRect();if(e.clientX<q.left||e.clientX>q.right||e.clientY<q.top||e.clientY>q.bottom)dismiss()})
+const choiceKey='tougeRush.garage.v2'
+try{
+ const saved=JSON.parse(localStorage.getItem(choiceKey))
+ if(Array.isArray(saved)&&saved.every(Number.isInteger)&&cars[saved[0]]&&cars[saved[1]]&&saved[0]!==saved[1]&&layouts[saved[2]]){
+  ;[id,opp,track]=saved
+ }
+}catch{}
+// Keep old course IDs stable for saved preferences and personal records.
+const linkedCourse=()=>layouts.findIndex(l=>l.data.slug&&'#'+l.data.slug===location.hash)
+const byLink=linkedCourse()
+if(byLink>=0)track=byLink
+function flag(my){
+ return '<i aria-hidden="true" class="nationIcon '+(my?'my':'jpFlag')+'"></i>'
+}
+const downIcon='<svg class="choose" aria-hidden="true"><use href="#down"/></svg>'
+function onMenu(){
+ const course=layouts[track]
+ el.trackName.textContent=course.data.name;el.courseInfo.textContent=(course.length/1000).toFixed(2)+' km · '+course.data.time
+ const my=!!course.data.sections
+ el.nation.innerHTML=flag(my)+(my?'Malaysia':'Japan')
+ el.course.className='track'+track
+ el.path.className='route';el.path.innerHTML=routeGraphic(course)
+ for(const [i,button,label] of [[id,el.chooseCar,'Your car'],[opp,el.rival,'AI rival']]){
+  button.innerHTML=model(i)+'<span>'+cars[i].name+downIcon+'</span>'
+  button.setAttribute('aria-label',label+' · '+cars[i].name)
+ }
+ try{localStorage.setItem(choiceKey,JSON.stringify([id,opp,track]))}catch{}
+}
+onMenu()
+const handling=['Balanced','High slip','Stable','Launch','Agile','Grip','High slip']
+function garage(isRival){
+ const selected=isRival?opp:id,other=isRival?id:opp
+ const order=[selected,...[3,4,5,6,1,2,0].filter(n=>n!==selected)]
+ dialog(isRival?'AI rival':'Your car',order.map(i=>{
+  const c=cars[i]
+  return `<button class="option carPick ${i===selected?'selected':''}" aria-pressed="${i===selected}" data-car="${i}">
+   ${model(i)}<span><b>${c.name}</b><small>${c.brand} ${c.driver===c.name.split(' ')[0]?'':c.driver} · ${c.drive}</small></span>
+   <span class="spec"><strong>${Math.round(c.max*3.6)} <small>km/h</small></strong><small>${i===other?'Swap cars':handling[i]}</small></span></button>`
+ }).join(''))
+ for(let button of el.content.children)button.onclick=()=>{
+  const pick=+button.dataset.car
+  if(isRival){if(pick===id)id=opp;opp=pick}
+  else{if(pick===opp)opp=id;id=pick}
+  vibrate(8);onMenu();el.dialog.close()
+ }
+}
+el.chooseCar.onclick=()=>garage(false)
+el.rival.onclick=()=>garage(true)
+function chooseCourse(my){
+ const groups=[true,false].map(local=>{
+  const n=layouts.filter(l=>!!l.data.sections===local).length
+  return `<button aria-pressed="${my===local}" data-region="${local}">${flag(local)}${local?'Malaysia':'Japan'} <small>${n}</small></button>`
+ }).join('')
+ const choices=layouts.map((l,i)=>{
+  if(!!l.data.sections!==my)return ''
+  const {name,time,rank}=l.data
+  return `<button class="option coursePick track${i} ${track===i?'selected':''}" data-track="${i}" aria-pressed="${i===track}">
+   <span class="route">${routeGraphic(l)}</span>
+   <span><b>${name}</b><small>${(l.length/1000).toFixed(2)} km · ${time} · ${rank}</small>
+   <small class="bends">${l.turns.length} turns · ↓ ${Math.round(-l.points[l.length].y)} m</small></span></button>`
+ }).join('')
+ const html='<div id="regions" role="group" aria-label="Region">'+groups+'</div>'+choices
+ if(el.dialog.open)el.content.innerHTML=html
+ else dialog('Select course',html)
+ for(const button of el.content.querySelectorAll('[data-region]'))button.onclick=()=>{
+  const next=button.dataset.region==='true'
+  if(my===next)return
+  chooseCourse(next)
+  el.content.querySelector('#regions [aria-pressed="true"]').focus({preventScroll:true})
+  el.dialog.scrollTop=0
+ }
+ for(const button of el.content.querySelectorAll('[data-track]'))button.onclick=()=>{
+  track=Number(button.dataset.track);onMenu();vibrate(9);el.dialog.close()
+  const slug=layouts[track].data.slug
+  if(slug||location.hash==='#malaysia'||linkedCourse()>=0){
+   try{history.replaceState(null,'',location.pathname+location.search+(slug?'#'+slug:''))}catch{}
+  }
+ }
+}
+el.course.onclick=()=>chooseCourse(!!layouts[track].data.sections)
+if(location.hash==='#malaysia')chooseCourse(true)
+addEventListener('hashchange',()=>{
+ if(state!=='menu')return
+ const linked=linkedCourse()
+ if(linked<0&&location.hash!=='#malaysia')return
+ el.dialog.close()
+ if(linked>=0){track=linked;onMenu()}
+ else chooseCourse(true)
+})
+el.how.onclick=()=>{
+ dialog('How to race',`<p>揀好車同山路，撳 <b>START RACE</b>。倒數之後自動加速同轉波，鬥快過 AI 衝線。撳 <b>AI RIVAL</b> 可以換對手。雪地較跣，記得早啲收軚。</p>
+ <p>左手撳 <b>◀ ▶</b> 扭軚，入彎同時用右手長撳 <b>DRIFT</b>。車尾滑得太多就短按相反方向，出彎放開 DRIFT。入急彎前可以輕撳 <b>BRAKE</b> 減速。</p>
+ <p>電腦用 <b>A / D</b> 或左右方向鍵，空白鍵飄移，<b>S</b> 或下鍵煞車，<b>P</b> 暫停。</p>
+ <button id="ok" class="primary">GOT IT</button>`)
+ $('ok').onclick=dismiss
+}
+el.sound.onclick=()=>{const on=audio.toggle();el.sound.querySelector('use').setAttribute('href',on?'#vol':'#mute');el.sound.setAttribute('aria-pressed',on);if(on)audio.cue()}
+if(!document.fullscreenEnabled)el.screen.hidden=true
+el.screen.onclick=async()=>{
+ try{
+  if(document.fullscreenElement){await document.exitFullscreen();return}
+  await document.documentElement.requestFullscreen()
+  try{await screen.orientation.lock('landscape')}catch{}
+ }catch{el.screen.hidden=true}
+}
+document.addEventListener('fullscreenchange',()=>{el.screen.querySelector('use').setAttribute('href',document.fullscreenElement?'#shrink':'#expand')})
+function menu(){
+ state='menu';cancelAnimationFrame(raf);audio.silence();clear();el.dialog.close()
+ el.hud.hidden=el.hold.hidden=el.world.hidden=true;el.menu.hidden=el.how.hidden=el.inspect.hidden=false
+}
+function pause(){
+ if(state!=='ride')return
+ state='pause';clear();audio.silence();cancelAnimationFrame(raf)
+ dialog('Paused','<button class="primary" id="resume">RESUME</button><button class="secondary" id="again">RESTART</button><button class="secondary" id="exit">GARAGE</button>')
+ $('resume').onclick=resume;$('again').onclick=start;$('exit').onclick=menu
+}
+el.hold.onclick=pause
+function resume(){el.dialog.close();state='ride';audio.init();last=performance.now();raf=requestAnimationFrame(frame)}
+function finish(){
+ state='end';audio.silence();clear();audio.cue(r.won?987:349,.8)
+ let best=null
+ try{const key='tougeRush.time.'+track+'.'+id;best=Number(localStorage.getItem(key));if(!best||best>r.p.time){best=r.p.time;localStorage.setItem(key,best)}}catch{}
+ dialog(r.won?'Victory · 1st':'Finish · 2nd',`<p>${r.route.data.name}　 ${cars[id].name} vs ${cars[opp].name}</p>
+ <div class="stat">時間<strong>${clock(r.p.time)}</strong></div>
+ ${best?'<div class="stat">個人最佳<strong>'+clock(best)+'</strong></div>':''}
+ <div class="stat">飄移距離<strong>${Math.round(r.driftDistance)} m</strong></div>
+ <button class="primary" id="again">RACE AGAIN</button><button class="secondary" id="exit">GARAGE</button>`)
+ $('again').onclick=start;$('exit').onclick=menu
+}
+el.start.onclick=start
+async function start(){
+ if(state==='loading')return
+ state='loading';el.dialog.close();el.loading.hidden=false;audio.init();audio.cue(480,.17);clear();vibrate(15)
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+ try{
+  if(!world)world=(await import('./world.js')).createWorld(el.world)
+  r=raceState(id,opp,track);world.prepare(r);world.draw(r,0)
+ }catch(e){
+  console.error(e);el.loading.hidden=true;menu();dialog('Race unavailable','<p>賽道未能載入，請重新整理再試。</p><button class="primary" id="refresh">RELOAD</button>');$('refresh').onclick=()=>location.reload();return
+ }
+ el.menu.hidden=el.how.hidden=el.inspect.hidden=el.loading.hidden=true;el.hud.hidden=el.world.hidden=el.hold.hidden=false
+ sector=-1
+ for(const tick of el.line.querySelectorAll('.split'))tick.remove()
+ const sections=r.route.data.sections
+ el.progress.classList.toggle('enduro',sections?.length>1)
+ if(sections?.length>1)for(const part of sections.slice(1)){
+  const tick=document.createElement('span')
+  tick.className='split';tick.style.left=100*part.start/r.route.length+'%'
+  el.line.insertBefore(tick,el.aiDot)
+ }
+ el.courseTitle.textContent=r.route.data.name;state='ride';accum=0;countdown=3;call='';last=performance.now();lastHint=null;meterValue=-1
+ updateHud();if(document.hidden)pause();else raf=requestAnimationFrame(frame)
+}
+let lastHint='',meterValue=-1,hudClock=0
+function updateHud(){
+ const p=r.p,n=r.route.length,turn=r.route.turns[r.turn]
+ const parts=r.route.data.sections
+ if(parts?.length>1){
+  let i=0
+  while(i+1<parts.length&&p.s>=parts[i+1].start)i++
+  if(i!==sector){
+   sector=i;el.courseTitle.textContent=parts[i].name+'  '+(i+1)+'/'+parts.length
+  }
+ }
+ el.rank.textContent=p.s>r.ai.s?'1':'2';el.timer.textContent=clock(r.elapsed)
+ el.distance.textContent=((n-Math.min(n,p.s))/1000).toFixed(2)+' KM'
+ el.velocity.textContent=Math.round(p.v*3.6);el.gear.textContent=p.gear
+ const self=Math.min(100,100*p.s/n)+'%'
+ el.fill.style.width=self;el.myDot.style.left=self;el.aiDot.style.left=Math.min(100,100*r.ai.s/n)+'%'
+ let t=countdown>0?Math.ceil(countdown):countdown>-.72?'GO!':''
+ if(t!==call){call=t;el.call.textContent=t;if(t)audio.cue(t==='GO!'?1024:525,t==='GO!'?.52:.24)}
+ let hint=''
+ if(turn&&turn.start-p.s<Math.max(48,p.v*2.35)&&countdown<=0){
+  const v=turn.start-p.s,label=v>4?5*Math.ceil(v/5)+' m':Math.abs(turn.degrees)>125?'HAIRPIN':'TURN'
+  hint='<svg viewBox="0 0 24 24" style="transform:scaleX('+(turn.degrees<0?-1:1)+')"><path d="M5 21v-6q0-7 7-7h9m-6-6 6 6-6 6"/></svg>'+label
+ }
+ if(!turn&&n-p.s<105)hint='FINISH'
+ if(hint!==lastHint){lastHint=hint;el.warning.innerHTML=hint}
+ el.driftTag.textContent=r.comboTime>0?'DRIFT  '+Math.floor(r.driftChain)+' m':p.drift>.48?'DRIFT':''
+ el.flash.style.opacity=r.collision*3
+ if(Math.abs(meterValue-p.rpm)>42){meterValue=p.rpm;tach(el.meter,p.rpm)}
+}
+function frame(now){
+ if(state!=='ride')return
+ const elapsed=clamp((now-last)/1000,0,.13);last=now
+ const delta=1/100,prevHits=r.hits
+ accum+=elapsed
+ while(accum>=delta){
+  countdown-=delta
+  if(countdown<=0)step(r,Number(opts.right)-Number(opts.left),opts.drift,opts.brake,delta)
+  accum-=delta
+ }
+ if(r.hits>prevHits)vibrate(42)
+ hudClock+=elapsed
+ if(hudClock>=1/45||r.done){updateHud();audio.motor(r.p);hudClock=0}
+ if(countdown<=0)world.draw(r,elapsed)
+ if(r.done)finish()
+ else raf=requestAnimationFrame(frame)
+}
+
+// Optional close-up inspection of the same mesh used on the mountain.
+async function inspectCar(i){
+ if(state!=='menu')return
+ state='loading';el.loading.hidden=false
+ try{
+  const [modelView,raceView]=await Promise.all([import('./showroom.js'),import('./world.js')])
+  if(!world)world=raceView.createWorld(el.world)
+  state='studio';el.menu.hidden=el.tools.hidden=true;el.world.hidden=false
+  modelView.showroom(world.renderer,i,pick=>{
+   if(pick!==null){
+    if(pick===opp)opp=id
+    id=pick;onMenu()
+   }
+   if(location.hash==='#fd')history.replaceState(null,'',location.pathname+location.search)
+   state='menu';el.tools.hidden=el.menu.hidden=false;el.world.hidden=true
+   el.inspect.focus({preventScroll:true})
+  })
+ }catch(err){
+  console.error(err);el.studio.hidden=true;el.tools.hidden=false;menu()
+  dialog('3D garage','<p>暫時未能載入車房，請重新整理再試。</p>')
+ }finally{el.loading.hidden=true}
+}
+el.inspect.onclick=()=>inspectCar(id)
+if(location.hash==='#fd')inspectCar(1)
