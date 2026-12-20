@@ -39,7 +39,7 @@ export function motor(p){
  if(!ctx||!enabled)return
  const t=ctx.currentTime,base=p.rpm/60,v=p.v/50,d=p.drift*(.37+Math.abs(p.slip))
  ramp(bus.gain,.83)
- ramp(engine.gain,p.lastShift>.07?.13:.24+.14*v)
+ ramp(engine.gain,(p.lastShift>.07?.13:.24+.14*v)*(p.throttle?1:.52))
  const ratio=cars[p.id].sound
  osc.forEach((o,i)=>ramp(o.frequency,base*[1,2,2.025,4.03][i]*ratio,.028))
  ramp(low.g.gain,.02+v*.26+(p.scrape>.21?.86:0))

@@ -1,10 +1,10 @@
 import {cars} from './race.js'
 export function model(id,ink=false){
- if(id>2)return expandedModel(id,ink)
- const ae=id===0,fd=id===1,paint=ink&&id===2?'#e8ecf3':cars[id].color
+ if(id>2)return expandedModel(id)
+ const ae=id===0,fd=id===1,paint=cars[id].color
  const roof=ae?'M12 48 18 38 72 30 111 8 166 8 215 29 228 30 229 53 212 58H15Z':fd?'M9 54Q5 32 72 29Q103 6 134 7Q161 7 192 24L218 28Q231 32 231 50L225 58H14Z':'M10 53 13 40 75 29 115 9 154 9 207 25 228 27 231 51 218 58H14Z'
  const glass=ae?'M80 29 113 11 137 11 137 29ZM142 11 165 11 204 28 142 29Z':fd?'M78 29Q107 9 135 10L145 11 150 27ZM149 12Q166 14 184 25L155 27Z':'M83 29 117 12 142 12 144 28ZM147 12 155 12 195 26 149 28Z'
- const dark=ae?'#aeb8d3':fd?'#e37d08':ink?'#8d9ab0':'#ab152c'
+ const dark=ae?'#aeb8d3':fd?'#e89106':'#98a9bf',spokes=ae?8:fd?5:7
  return `<svg class="model" viewBox="0 0 240 76" aria-hidden="true">
  <ellipse cx="120" cy="62" rx="116" ry="7" fill="#060812" opacity=".75"/>
  ${ae?'':`<path d="M199 27 198 17 216 17 220 29H224L222 15H197L195 22ZM188 11H233V16H192Z" fill="${paint}"/>`}
@@ -21,11 +21,11 @@ export function model(id,ink=false){
  <path fill="#ffda7b" d="M11 41H26V45H11Z"/>
  <path fill="#0d1421" d="M12 50H27L24 55H10Z"/>
  ${ink?`<path d="M13 40V33L30 32L39 36L25 36L24 40Z" fill="#121728"/><path d="M13 33H23V38H13Z" fill="#fff2b2"/>
- <path fill="#1b2338" d="${ae?'M76 43H156V45H76Z M210 28L230 26L231 30H212Z':'M95 45L99 39H104L100 45Z M104 45L108 39H133L130 45Z'}"/>`:''}
+ <path fill="#1b2338" d="${ae?'M210 28L230 26L231 30H212Z':fd?'M76 38Q84 37 88 34L84 46L80 48Z':'M30 34L48 29H58L56 32Z'}"/>`:''}
  ${[52,187].map(x=>`<g transform="translate(${x} 54)">
  <path d="M-22 2C-22-29 22-29 22 2" fill="#060915" stroke="${dark}" stroke-width="2"/>
  <circle r="18.5" fill="#0b0c12"/><circle r="13" fill="#212434" stroke="#b8c4d1" stroke-width="1.9"/>
- ${Array.from({length:ae?8:5},(_,j)=>`<path d="M-2.4-12H2L1 0H-1Z" transform="rotate(${j*(ae?45:72)})" fill="${ae?(ink?'#4a5060':'#8590a2'):fd&&ink?'#d3975d':'#f2f5ff'}"/>`).join('')}
+ ${Array.from({length:spokes},(_,j)=>`<path d="M-2.4-12H2L1 0H-1Z" transform="rotate(${j*360/spokes})" fill="${ae?'#505362':'#ebf0f7'}"/>`).join('')}
  <circle r="3.3" fill="#bbbfd3"/></g>`).join('')}</svg>`
 }
 export function routeGraphic(layout){
@@ -53,7 +53,7 @@ export function tach(canvas,rpm){
 }
 
 // Side profiles for the taller hatchback, long Skyline, low NSX and first RX-7.
-function expandedModel(id,ink){
+function expandedModel(id){
  const g=id===3,c=id===4,n=id===5,body=cars[id].color
  const shape=g?'M6 55 7 39 18 34 75 29 104 11 148 11 191 27 228 28 234 46 231 59 9 59Z':c?'M12 57 14 42 24 35 71 28 110 5 173 5 201 10 219 32 222 55 206 59H19Z':n?'M5 59 8 46 24 40 64 33 107 14 136 14 178 27 231 30 236 53 220 59Z':'M8 58 11 43 87 30 118 10 156 10 211 29 226 31 230 53 221 59Z'
  const glass=g?'M82 29 106 14 133 14 135 29ZM140 14 150 14 180 27 141 29Z':c?'M78 28 112 9 139 9 135 28ZM145 9 183 10 202 27 141 28Z':n?'M66 34 106 15 134 15 153 24 148 34 142 34 138 19 134 19 135 33ZM153 28 155 23 174 28Z':'M94 29 119 13 141 13 141 29ZM145 13 155 13 196 29 149 29Z'
@@ -74,7 +74,6 @@ function expandedModel(id,ink){
  <path fill="#ffeac0" d="M11 42 31 39 27 44 11 46Z"/>
  <path fill="#16182a" d="M9 49H27L25 54H9Z"/>
  <path d="${c?'M205 26H216L221 41H207Z':'M218 32H231V41H218Z'}" fill="#ff252c" stroke="#540e1d" stroke-width="1.6"/>
- ${ink&&id===6?'<path d="M10 45H225V47H10Z" fill="#ffc35e"/><path d="M10 47H225V49H10Z" fill="#fa463b"/>':''}
  ${n?'<path d="M135 45 164 37 158 51 129 53Z" fill="#341924"/>':''}
  ${g?'<path fill="#132859" d="M76 45 87 44 82 54H76ZM188 11H232V14H188Z"/>':''}
  ${c?'<path d="M144 53 149 49 159 49 155 53Z" fill="#de172c"/>':''}

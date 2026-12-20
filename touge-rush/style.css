@@ -44,7 +44,7 @@ button.selected,.option.selected{border:2px solid var(--lime);color:var(--lime);
 #courseInfo,.option small{font-size:clamp(13px,1.06vw,19px);color:#c3cad9;display:block;margin-top:5px;white-space:nowrap}
 #course>svg{width:1.1em}
 .race .eyebrow{display:flex;gap:.66em}
-.auto{width:8px;height:8px;border-radius:50%;background:var(--lime);box-shadow:0 0 11px #dfff4159}
+.ready{width:8px;height:8px;border-radius:50%;background:var(--lime);box-shadow:0 0 11px #dfff4159}
 #start,.primary{position:relative;background:var(--lime);color:#0c1013;gap:5%;font:italic 800 clamp(24px,2.49vw,48px)/1 Tall,sans-serif;letter-spacing:-.01em;border-radius:7px;overflow:hidden}
 #start:after{content:'';position:absolute;right:-3%;top:0;width:15%;height:100%;background:repeating-linear-gradient(110deg,#13190524 0 6px,transparent 6px 12px);clip-path:polygon(95% 0,100% 0,100% 100%,0 100%)}
 #start svg{width:1em;height:1em}
@@ -98,11 +98,26 @@ h2{font:italic 800 36px/.95 Tall,sans-serif;text-transform:uppercase;color:var(-
 #controls>div{display:flex;align-items:end;gap:clamp(9px,1.1vw,20px);pointer-events:auto}
 #controls button{height:clamp(80px,16vh,144px);width:clamp(90px,11.5vw,172px);background:linear-gradient(155deg,#152035b0,#080913c2);border:2px solid #eef2ff75;box-shadow:0 2px 16px #080a183d;border-radius:22px;backdrop-filter:blur(4px)}
 #steering svg{width:56%;height:55%;stroke-width:5.5}
-#pedals button{font:italic 800 clamp(16px,2.9vh,32px)/1 Tall;flex-direction:column;gap:6%;width:clamp(67px,8vw,116px);height:clamp(68px,13vh,120px)}
+#controls #pedals{
+ --gas-width:clamp(118px,14vw,205px);--gas-height:clamp(83px,18vh,155px);
+ --brake-width:clamp(67px,8vw,116px);--brake-height:clamp(68px,13vh,120px);
+ --drift-height:clamp(55px,11vh,94px);--pedal-size:clamp(19px,2.1vw,33px);
+ display:grid;grid-template-areas:". drift" "brake gas";grid-template-columns:var(--brake-width) var(--gas-width);
+ row-gap:clamp(9px,1.6vh,16px);pointer-events:none
+}
+#pedals button{font:italic 800 clamp(16px,2.9vh,32px)/1 Tall;flex-direction:column;gap:6%;pointer-events:auto}
 #pedals svg{width:45%;height:42%}
-#pedals button:last-child{background:var(--lime);color:#0b0e13;border:none;width:clamp(110px,14vw,205px);height:clamp(83px,18vh,155px);font-size:clamp(23px,4vh,42px)}
-#controls button.pressed{background:white;color:#0b0e13;transform:scale(.94)}
-#pedals button.pressed:last-child{background:#ff9d25}
+#pedals [data-key=brake]{grid-area:brake;width:100%;height:var(--brake-height)}
+#pedals [data-key=drift]{
+ grid-area:drift;width:100%;height:var(--drift-height);flex-direction:row;font-size:calc(var(--pedal-size)*1.12);
+ background:linear-gradient(155deg,#222b41e8,#0b101de6);border-color:#f1f4ffd6
+}
+#pedals [data-key=drift] svg{width:27%;height:60%}
+#pedals [data-key=accelerate]{grid-area:gas;width:100%;height:var(--gas-height);background:var(--lime);color:#0b0e13;border:none;font-size:var(--pedal-size)}
+#controls button.pressed{background:white;color:#0b0e13;transform:scale(.96)}
+#pedals [data-key=accelerate].pressed{background:#ffae34;box-shadow:inset 0 0 0 3px #ffe39b}
+#pedals [data-key=drift].pressed{color:#0b0e13;background:var(--lime);border-color:var(--lime)}
+#pedals [data-key=brake].pressed{color:white;background:#e5393c;border-color:#ffb9af}
 .stat{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #fff2;padding:7px 0 12px}
 .stat strong{font:bold 21px Barlow}
 @media(min-aspect-ratio:2/1){.art{background-size:100% 113%;background-position:50% 67%}#brand{font-size:14.6vh}}
@@ -113,7 +128,8 @@ h2{font:italic 800 36px/.95 Tall,sans-serif;text-transform:uppercase;color:var(-
  dialog{padding:18px 22px}.dHead{margin-bottom:12px}#content{gap:6px}#content p{font-size:15px;line-height:1.42}.option{padding:10px}.primary,.secondary{min-height:43px}
 }
 @media(max-width:780px) and (orientation:landscape){
- #course .route{width:24%}#course{gap:3%;padding:0 3%}#course>svg{width:15px}.carRow button{font-size:15px}#controls button{width:13vw;height:21vh}#pedals button:last-child{width:16vw;height:22vh}#pedals button:first-child{width:10vw;height:18vh}
+ #course .route{width:24%}#course{gap:3%;padding:0 3%}#course>svg{width:15px}.carRow button{font-size:15px}#controls button{width:13vw;height:21vh}
+ #controls #pedals{--gas-width:max(88px,16vw);--gas-height:22vh;--brake-width:max(54px,10vw);--brake-height:18vh;--drift-height:max(46px,14vh);--pedal-size:clamp(15px,2.65vw,20px)}
 }
 @media(max-aspect-ratio:11/10){
  :root{--bh:clamp(62px,9.4vh,106px);--side:5.15vw;--bottom:max(3.5vh,env(safe-area-inset-bottom));--ic:42px}
@@ -129,10 +145,11 @@ h2{font:italic 800 36px/.95 Tall,sans-serif;text-transform:uppercase;color:var(-
  .carRow{gap:2vw}.carRow button{font-size:20px}#tools{right:5vw;top:max(2.6vh,env(safe-area-inset-top));gap:7px}
  #pos{left:5vw}#pos b{font-size:49px}#pos i{font-size:24px}#progress{top:11%;width:80vw}
  #courseTitle{display:none}#line{margin-top:0}#warning{top:15%}#driftTag{top:19%}
- #dash{bottom:18.5%;width:min(39vw,24vh)}
+ #dash{bottom:18.5%;width:min(36vw,24vh)}
  #controls{bottom:max(4vh,env(safe-area-inset-bottom));left:3vw;right:3vw}
- #controls>div{gap:1.7vw}#controls button{width:21vw;height:12.9vh;border-radius:16px}#pedals button:first-child{width:16.5vw;height:10.5vh;font-size:17px}
- #pedals button:last-child{width:25vw;height:13.5vh;font-size:23px}
+ #controls>div{gap:1.7vw}#controls button{width:21vw;height:12.9vh;border-radius:16px}
+ #controls #pedals{--gas-width:25vw;--gas-height:13.5vh;--brake-width:16.5vw;--brake-height:10.5vh;--drift-height:clamp(52px,8.6vh,98px);--pedal-size:min(4.5vw,3.3vh);row-gap:clamp(9px,1.3vh,15px)}
+ #pedals [data-key=brake]{font-size:clamp(15px,4.4vw,26px)}
 }
 @media(max-aspect-ratio:3/4){
  #menu{background:radial-gradient(ellipse 120% 66% at 78% 28%,#35182d 0%,#0e1121 44%,#080a11 80%)}

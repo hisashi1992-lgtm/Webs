@@ -2,8 +2,8 @@ import {highlandRoutes,descent} from './genting.js'
 // Distances are metres. Positive bends, steering and offsets all point to the right.
 export const cars=[
  {name:'AE86',driver:'Trueno',brand:'Toyota',drive:'FR',color:'#f5f7ff',max:47,accel:8.8,steer:1.04,grip:1.05,slip:1,red:8250,sound:1},
- {name:'RX-7 FD',driver:'FD3S',brand:'Mazda',drive:'FR',color:'#ffb71e',max:52,accel:9.4,steer:.96,grip:.97,slip:1.08,red:7800,sound:1.25},
- {name:'RX-7 FC',driver:'FC3S',brand:'Mazda',drive:'FR',color:'#ff414d',max:49.5,accel:9,steer:1,grip:1.01,slip:.94,red:7800,sound:1.2},
+ {name:'RX-7 FD',driver:'FD3S',brand:'Mazda',drive:'FR',color:'#ffcf13',max:52,accel:9.4,steer:.96,grip:.97,slip:1.08,red:7800,sound:1.25},
+ {name:'RX-7 FC',driver:'FC3S',brand:'Mazda',drive:'FR',color:'#eef1f6',max:49.5,accel:9,steer:1,grip:1.01,slip:.94,red:7800,sound:1.2},
  {name:'GT-R R34',driver:'Skyline',brand:'Nissan',drive:'AWD',color:'#347afa',max:56.5,accel:9.95,steer:.94,grip:.99,slip:.79,red:8100,sound:.8,six:true},
  {name:'Civic EK9',driver:'Type R',brand:'Honda',drive:'FF',color:'#fff5dc',max:46.5,accel:8.95,steer:1.09,grip:1.075,slip:.71,red:8550,sound:1.09},
  {name:'NSX NA1',driver:'NSX',brand:'Honda',drive:'MR',color:'#ff4425',max:54.5,accel:9.3,steer:1.025,grip:1.045,slip:.91,red:8200,sound:1.49},
@@ -52,7 +52,7 @@ export function course(index){
  return {data,length,points,at,turns,map,path:nodes.map(p=>map(p).map(n=>n.toFixed(1)).join(',')).join(' ')}
 }
 export const layouts=tracks.map((_,i)=>course(i))
-function vehicle(id,x){return {id,s:0,x,v:0,lateral:0,slip:0,steer:0,drift:0,scrape:0,gear:1,rpm:1150,lastShift:0,braking:false,time:0}}
+function vehicle(id,x){return {id,s:0,x,v:0,lateral:0,slip:0,steer:0,drift:0,scrape:0,gear:1,rpm:1150,lastShift:0,throttle:false,braking:false,time:0}}
 export function raceState(id,opp,idx){
  return {p:vehicle(id,-2.1),ai:vehicle(opp,2.1),route:layouts[idx],track:idx,elapsed:0,hits:0,driftDistance:0,driftChain:0,comboTime:0,collision:0,done:false,turn:0}
 }
@@ -67,10 +67,12 @@ function speedLimit(r,vehicle,boost){
  }
  return v
 }
-function drive(a,c,limit,dt){
- let rate=c.accel*(1-.77*Math.pow(a.v/c.max,1.65))
- if(a.v>limit) rate=-Math.min(14,(a.v-limit)*4.7)
- a.braking=rate< -3
+function drive(a,c,limit,dt,throttle){
+ // Lift-off drag is gentle at low speed. A stationary car waits for input.
+ let rate=throttle?c.accel*(1-.77*Math.pow(a.v/c.max,1.65)):-(1.55+.0022*a.v*a.v)
+ const assist=clamp((a.v-limit)*4.7,0,14)
+ if(assist>0)rate=Math.min(rate,-assist)
+ a.braking=assist>3
  a.v=clamp(a.v+dt*rate,0,c.max)
 }
 function rev(a,dt){
@@ -85,7 +87,7 @@ function rev(a,dt){
  const target=clamp(1150+(red-1300)*a.v/gears[a.gear]+a.drift*940,1050,red+300)
  a.rpm=mix(a.rpm,target,1-Math.exp(-dt*16))
 }
-export function step(r,dir,drift,brake,dt){
+export function step(r,dir,drift,brake,dt,accelerate=false){
  if(r.done)return
  r.elapsed+=dt
  const {p,ai,route}=r,c=cars[p.id],bot=cars[ai.id],k=route.points[Math.floor(p.s)].k,
@@ -99,7 +101,8 @@ export function step(r,dir,drift,brake,dt){
  let targetSlip=sliding?(dir*.52+sign*.12)*c.slip*(ice?1.15:1):0
  p.slip=soft(p.slip,targetSlip,sliding?(p.slip*dir<0?2.9:4.9):4.8*traction)
  const good=p.drift*clamp(matching+sign*p.slip*.75,0,1)
- drive(p,c,speedLimit(r,p,good*5.2),dt)
+ p.throttle=accelerate&&!brake
+ drive(p,c,speedLimit(r,p,good*5.2),dt,p.throttle)
  if(brake)p.v=Math.max(0,p.v-19*traction*dt)
  if(drift && !good)p.v=Math.max(0,p.v-2.8*dt)
  p.braking=brake||sliding||p.braking
@@ -122,7 +125,7 @@ export function step(r,dir,drift,brake,dt){
   const q=route.points[Math.floor(ai.s)+9],dif=p.s-ai.s
   let pace=route.data.pace+clamp(dif*.0022,-.113,.155)
   const top=speedLimit(r,ai,1.1)*pace
-  drive(ai,{...bot,accel:bot.accel*(.98+clamp(dif*.005,-.20,.09))},top,dt)
+  drive(ai,{...bot,accel:bot.accel*(.98+clamp(dif*.005,-.20,.09))},top,dt,true)
   const choice=clamp(q.k*105,-2.38,2.38)+.43*Math.sin(ai.s/46)
   let lane=mix(2.1,choice,clamp((ai.s-22)/60,0,1))
   if(Math.abs(dif)<12 && Math.abs(lane-p.x)<2.35)lane=p.x<0?2.45:-2.45

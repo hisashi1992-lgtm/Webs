@@ -89,7 +89,7 @@ export function shell(id,s,L,b,m,brakes,ink=false){
    const texU=z=>.006+.988*(z-start)/(end-start)
    const texV=(p,z)=>{
     const v=.246-.242*clamp((sample(rows,z)[2]-.035-p.y)/(sample(rows,z)[2]-.166))
-    return civic||ink?v*.5+(f<0?.125:0):v
+    return civic?v*.5+(f<0?.125:0):v
    }
    for(let j=1;j<prev.length;j++){
     const A=prev[j-1],B=nxt[j-1],C=nxt[j],D=prev[j]
@@ -267,7 +267,7 @@ export function cabin(id,s,b,m,ink=false){
   // Angled window divider and fixed quarter glass. Extend it to the beltline.
   const head=sample(roof,s.pillar),post=v((head[1]+.006)*f,head[2]-(fd?.077:.048),s.pillar)
   const bottom=foot(s.pillar+(civic?.025:fd?.117:.059),f,.018);bottom.y+=.027
-  b.rod(post,bottom,fd?.04:.027,id===0?paint:rubber,5)
+  b.rod(post,bottom,fd?.04:.027,rubber,5)
   if(!fd&&id!==5&&id!==6&&id!==4){
    const a=top(back,f,1),d=foot(a.z+(id===0?.602:.421),f,.008)
    d.y+=.034
@@ -307,7 +307,7 @@ export function cabin(id,s,b,m,ink=false){
    b.tri(mirror(i,.68,-.055),mirror(i+1,.68,-.055),v(x,y,z-.083),col)
   }
  }
- if(ink&&id===2){
+ if(id===2){
   const a=v(-.29,.768,-1.49),d=v(.29,.768,-1.49)
   b.q(a,d,v(.29,.706,-1.49),v(-.29,.706,-1.49),rubber)
   b.q(a,d,v(.232,.762,-1.04),v(-.232,.762,-1.04),hi)
@@ -388,9 +388,6 @@ export function spoiler(id,s,L,b,brakes,ink=false){
  }else if(id===1){
   // The S8 spoiler sweeps outward from the hatch, then curls up at each end.
   wing([.218,.41,.532,.635],1.055,2.019,.175,.037,.039,.017)
-  if(ink){
-   wing([.218,.41,.532,.635],1.091,2.089,.041,.013,.009,.017,rubber,'#a9c5e4')
-  }
   stays([[.318,.848,1.891,.019,.018,.069],[.465,.863,1.899,.019,.037,.104],[.601,.875,1.918,.023,.054,.128],[.655,.904,1.935,.044,.048,.13],[.669,.977,1.952,.047,.024,.128],[.655,1.077,1.969,.036,.011,.107],[.643,1.113,1.978,.018,.005,.066],[.641,1.121,1.977,.009,.002,.026]])
  }else if(id===3){
   wing([.532,.76],1.157,2.098,.191,.024,.002,0)

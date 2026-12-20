@@ -4,22 +4,23 @@
 <meta name="theme-color" content="#080a11"><title>TOUGE RUSH · 峠ラッシュ</title>
 
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='7' fill='%23070a11'/%3E%3Cpath fill='%23ddff36' d='M4 29 13 7h6l-9 22Zm9 0 9-22h6l-9 22Zm9 0 9-22h3l-9 22Z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=midnight1">
+<link rel="stylesheet" href="style.css?v=pedals1">
 <!-- Keep the menu and lazy-loaded 3D world on the same course definitions. -->
 <script type="importmap">
 {
   "imports": {
-    "./race.js": "./race.js?v=midnight1",
-    "./world.js": "./world.js?v=midnight1",
-    "./materials.js": "./materials.js?v=midnight1",
-    "./highlands.js": "./highlands.js?v=midnight1",
-    "./highland-art.js": "./highland-art.js?v=midnight1",
-    "./software.js": "./software.js?v=midnight1",
-    "./vehicle.js": "./vehicle.js?v=midnight1",
-    "./shell.js": "./shell.js?v=midnight1",
-    "./finish.js": "./finish.js?v=midnight1",
-    "./ui.js": "./ui.js?v=midnight1",
-    "./showroom.js": "./showroom.js?v=midnight1"
+    "./race.js": "./race.js?v=pedals1",
+    "./world.js": "./world.js?v=pedals1",
+    "./materials.js": "./materials.js?v=pedals1",
+    "./highlands.js": "./highlands.js?v=pedals1",
+    "./highland-art.js": "./highland-art.js?v=pedals1",
+    "./software.js": "./software.js?v=pedals1",
+    "./vehicle.js": "./vehicle.js?v=pedals1",
+    "./shell.js": "./shell.js?v=pedals1",
+    "./finish.js": "./finish.js?v=pedals1",
+    "./sound.js": "./sound.js?v=pedals1",
+    "./ui.js": "./ui.js?v=pedals1",
+    "./showroom.js": "./showroom.js?v=pedals1"
   }
 }
 </script>
@@ -53,7 +54,7 @@
   <div class="selectTrack"><div class="eyebrow">COURSE<span id="nation"></span></div>
    <button id="course" aria-haspopup="dialog"><span id="path"></span><span id="courseText"><b id="trackName"></b><span id="courseInfo"></span></span><svg><use href="#down"/></svg></button>
   </div>
-  <div class="race"><div class="eyebrow"><span class="auto"></span>AUTO THROTTLE</div><button id="start"><svg><use href="#flag"/></svg><span>START RACE</span></button></div>
+  <div class="race"><div class="eyebrow"><span class="ready"></span>MANUAL THROTTLE</div><button id="start"><svg><use href="#flag"/></svg><span>START RACE</span></button></div>
  </section>
 </main>
 <div id="hud" hidden>
@@ -64,7 +65,16 @@
  <div id="dash"><canvas id="meter" width="480" height="300"></canvas><div id="digits"><b id="velocity">0</b><span>KM/H</span><i id="gear">1</i></div></div>
  <div id="controls">
   <div id="steering"><button data-key="left" aria-label="左轉"><svg viewBox="0 0 44 44"><path d="M28 7 12 22l16 15"/></svg></button><button data-key="right" aria-label="右轉"><svg viewBox="0 0 44 44"><path d="m16 7 16 15-16 15"/></svg></button></div>
-  <div id="pedals"><button data-key="brake" aria-label="煞車"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10"/><path d="M6 6a14 14 0 0 0 0 20M26 6a14 14 0 0 1 0 20M16 11v6m0 4v.1"/></svg>BRAKE</button><button data-key="drift"><svg><use href="#tire"/></svg>DRIFT</button></div>
+  <div id="pedals">
+   <button data-key="brake" aria-label="Brake · 煞車"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10"/><path d="M6 6a14 14 0 0 0 0 20M26 6a14 14 0 0 1 0 20M16 11v6m0 4v.1"/></svg>BRAKE</button>
+   <button data-key="drift" aria-label="Drift · 按住飄移"><svg><use href="#tire"/></svg>DRIFT</button>
+   <button data-key="accelerate" aria-label="Accelerate · 按住加速">
+    <svg viewBox="0 0 36 36" aria-hidden="true"><g transform="rotate(12 18 18)" fill="currentColor" stroke="none">
+     <path fill-rule="evenodd" d="M11 2h12q3 0 3 3v25q0 4-4 4H12q-4 0-4-4V5q0-3 3-3ZM12 7v19h2V7Zm4 0v19h2V7Zm4 0v19h2V7Z"/>
+     <path d="M28 15V8h-3l4.5-6L34 8h-3v7z"/>
+    </g></svg>ACCELERATE
+   </button>
+  </div>
  </div>
  <div id="call"></div><div id="flash"></div>
 </div>
@@ -89,5 +99,5 @@
 </nav>
 <dialog id="dialog"><div class="dHead"><h2 id="title"></h2><button id="close" aria-label="關閉"><svg><use href="#close"/></svg></button></div><div id="content"></div></dialog>
 <div id="loading" hidden><i class="speed"></i><b>LOADING</b></div>
-<script type="module" src="main.js?v=midnight1"></script>
+<script type="module" src="main.js?v=pedals1"></script>
 </body></html>

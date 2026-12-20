@@ -3,20 +3,20 @@
 import {texture} from './geometry.js'
 const paints=[
  ['#f8f9fc','#ffffff','#b5bed1','#535973'],
- ['#ffbd0d','#ffef83','#df7d04','#844320'],
- ['#e72a38','#ff8172','#ad1024','#671128'],
+ ['#ffd128','#fff08a','#e79606','#8a4d10'],
+ ['#f1f3f6','#ffffff','#b1bed3','#51596b'],
  ['#2365df','#85caff','#183a99','#101e59'],
  ['#f5f2e6','#ffffff','#bbb9b7','#666475'],
  ['#f12624','#ff8871','#b00918','#6e1020'],
  ['#19a990','#75edd0','#147165','#133d46']
 ]
-const liveries={
+const nightPaints={
  0:['#e9efff','#fffefa','#acbddb','#353e5b'],
- 1:['#ffbf09','#fff49a','#e17d04','#74351b'],
+ 1:['#ffcf13','#fff48e','#e59006','#8b4b1a'],
  2:['#e8ecf3','#ffffff','#94a8c8','#434e70'],
  6:['#21bdaa','#acf7dd','#08716e','#153c4d']
 }
-export const palette=(i,ink=false)=>ink&&liveries[i]||paints[i]
+export const palette=(i,ink=false)=>ink&&nightPaints[i]||paints[i]
 const black='#090e17',chrome='#dce4ec'
 export function finish(id,spec,ink=false){
  const [p,hi,lo,dark]=palette(id,ink)
@@ -96,8 +96,8 @@ export function finish(id,spec,ink=false){
    if(id===1){
     // FD. The upper garnish arches over the emblem. The two lamp pods drop
     // below it while the reversing lenses sit in the bumper, next to the plate.
-    rect(0,0,1000,400,grad(0,400,hi,p,p,'#f9af08','#f19d07','#ffbd12','#ffa209','#e58a05','#a0530c'))
-    fill('M0 184 Q500 138 1000 184L1000 359 Q500 376 0 359Z',grad(151,212,'#ffc836','#ffde57','#ffbe16','#ffb10a','#f4a20a','#df8104','#b35a0c'))
+    rect(0,0,1000,400,grad(0,400,hi,p,p,'#ffbf09','#f7ab04',p,'#ffb409',lo,dark))
+    fill('M0 184 Q500 138 1000 184L1000 359 Q500 376 0 359Z',grad(151,212,'#ffd247','#ffe77b',p,'#ffbc0a','#ffb405',lo,'#b35a0c'))
     fill('M0 166Q470 129 1000 166Q507 138 0 169Z','#8d4b1290')
     sheen('M23 214Q444 174 976 214Q942 230 835 216Q560 194 25 224Z')
     fill('M0 386L96 335Q117 312 179 322Q500 367 821 322Q888 316 904 335L1000 386V406H0Z',grad(318,88,'#241b1a','#090d13','#232830','#08090d'))
@@ -138,7 +138,7 @@ export function finish(id,spec,ink=false){
     rect(0,282,1000,118,grad(283,117,'#242935','#171b24','#151619','#070810','#11151a'))
     rect(0,348,1000,3,'#484955');rect(0,354,1000,6,'#080912')
    }else if(id===2){
-    rect(0,0,1000,400,ink?grad(0,240,hi,p,lo,lo,dark):grad(0,240,'#9f1920','#ee2e31','#fa3b45',lo,lo))
+    rect(0,0,1000,400,grad(0,240,hi,p,lo,lo,dark))
     badge('RX-7',226,66,97,20);badge('mazda',774,66,93,20)
     rect(464,16,72,16,'#f2d8d1',5);oval(500,53,6,6,black,chrome,1.5)
     rect(0,83,1000,148,black)
@@ -152,8 +152,8 @@ export function finish(id,spec,ink=false){
      sheen('M6 92H357L331 108H40Z')
     })
     plate(500,99,216)
-    rect(0,234,1000,166,ink?grad(234,166,'#586485',p,hi,p,lo,dark):grad(234,166,'#a9131c','#ff5f56','#f93139','#cf1420','#e42730','#870b16'))
-    rect(0,316,1000,4,ink?'#293246':'#840c17');rect(0,321,1000,3,ink?hi:'#ff9880')
+    rect(0,234,1000,166,grad(234,166,'#586485',p,hi,p,lo,dark))
+    rect(0,316,1000,4,'#293246');rect(0,321,1000,3,hi)
    }else if(id===3){
     rect(0,0,1000,400,grad(0,400,'#69b1ff','#428bf6','#327ef1','#2368dd','#0946ba','#459bfe','#1660df','#1545b2','#112e78'))
     fill('M154 0C159 23 258 34 267 62L279 151H721L733 62Q735 43 813 20L846 0',null,'#0a266b',3)
@@ -292,12 +292,12 @@ export function finish(id,spec,ink=false){
   }
   function rim(){
    const alloys={
-    0:['#5e6880','#242938','#0b101f','#4d5166'],
-    1:['#fff1c8','#c69561','#734735','#d99443'],
+    0:['#484e5c','#191c24','#0e1015','#323642'],
+    1:['#f7f9ff','#b9c5d5','#626c7d','#e4e9f3'],
     2:['#ffffff','#a5b2c5','#66677c','#f1f5ff'],
     6:['#d7f5fb','#73869c','#1c3644','#6f92a5']
    }
-   const metal=grad(25,198,...(ink?alloys[id]:id===4?['#fff7de','#f3eac8','#d6ccb0','#fff9f3']:id===0||id===3?['#a5b0c6','#515668','#292937','#747686']:['#ffffff','#a5aaba','#51576f','#dfe6f9']))
+   const metal=grad(25,198,...(alloys[id]||(id===4?['#fff7de','#f3eac8','#d6ccb0','#fff9f3']:id===3?['#a5b0c6','#515668','#292937','#747686']:['#ffffff','#a5aaba','#51576f','#dfe6f9'])))
    oval(128,128,128,128,'#10131a')
    oval(128,128,118,118,'#0c1018',metal,9)
    oval(128,128,94,94,ink?'#171824':'#383945','#151823',7)
@@ -309,13 +309,14 @@ export function finish(id,spec,ink=false){
    rect(47,79,39,99,id===0||id===6?'#484854':'#a51f21',11)
    c.save();c.translate(128,128)
    for(let i=0;i<spec.spokes;i++){
-    fill(id===1?'M-14 -23L-19 -118L-6 -117L0 -62L8 -117L21 -118L14 -22Z':id===6?'M-7 -14L-14 -115H4L6 -13Z':'M-14 -20L-17 -87L-23 -116H22L17 -87L14 -20Z',metal,'#191c26',2)
-    fill('M-13 -28L-16 -108 -10 -111 -8 -22Z','#ffffff55')
+    fill(id===0?'M-13 -24Q-22 -53 -12 -106L-19 -117H19L12 -106Q22 -53 13 -24Z':
+     id===1?'M-21 -21L-14 -101L-22 -119H22L14 -101L21 -21Z':id===6?'M-7 -14L-14 -115H4L6 -13Z':'M-14 -20L-17 -87L-23 -116H22L17 -87L14 -20Z',metal,'#191c26',2)
+    fill('M-12 -28L-13 -106 -10 -111 -8 -22Z',id===0?'#bcd3ff32':'#ffffff55')
     c.rotate(2*Math.PI/spec.spokes)
    }
    c.restore()
    oval(128,128,33,33,metal);oval(128,128,15,15,id===4?'#cf1726':'#232637',chrome,2)
-   const bolts=ink&&(id===0||id===6)?4:5
+   const bolts=id===0||id===6?4:5
    for(let j=0;j<bolts;j++)oval(128+24*Math.cos(6.283*j/bolts),128+24*Math.sin(6.283*j/bolts),5,5,black,chrome)
    if(ink){
     oval(128,128,123,123,'#0000','#a0b2cb',2.5)
@@ -352,7 +353,7 @@ export function finish(id,spec,ink=false){
    sheen('M0 16Q542 3 1024 16L1024 23Q455 16 0 21Z')
    fill('M0 63L1024 56V60L0 65Z','#ffffff4a')
    const handle=[620,637,614,605,625,578,630][id],a=handle+18
-   if(id===0){rect(0,80,1024,130,black);rect(0,93,1024,25,chrome);rect(0,125,1024,3,'#585866')}
+   if(id===0){rect(0,80,1024,130,black);rect(0,93,1024,22,p);rect(0,125,1024,3,'#585866')}
    else if(id!==1&&id!==5){rect(0,109,1024,id===6?28:11,id===6?black:'#11152855');rect(0,107,1024,2,hi)}
    fill('M324 1L313 78 326 164H'+(a-25)+'L'+a+' 13V0',null,'#15131f8a',2)
    fill('M277 180L745 178 680 195H288Z',id===0?'#1c202c':p)
@@ -376,7 +377,7 @@ export function finish(id,spec,ink=false){
     rect(987,125,37,14,'#872033',4)
    }else if(id!==0)rect(989,57,35,14,'#872033',4)
    if(ink){
-    const ae=id===0,fd=id===1
+    const ae=id===0
     fill('M30 6H1014L960 14L461 9L278 20L98 14Z','#fff7dcdb')
     fill('M5 41L189 14L148 31L398 16L161 51L212 36Z','#adccff42')
     fill('M333 151H724L651 172H344Z','#14234250')
@@ -386,29 +387,10 @@ export function finish(id,spec,ink=false){
      rect(0,85,1024,4,'#415173')
      rect(0,119,1024,6,'#000614')
     }else{
-     fill('M335 155L713 144L681 158H329Z',black)
-     fill('M328 159L662 157L625 160H328Z',fd?'#ff540d':'#e62929')
-     if(id===6){
-      rect(0,113,1024,6,'#ffc35e')
-      rect(0,121,1024,6,'#f45538')
-     }
+     // Recessed rocker panel, kept in the body colour.
+     fill('M317 163L710 159L690 174H326Z','#101b362f')
+     fill('M321 164L692 161L646 165H321Z',hi)
     }
-    c.save()
-    const x=fd?521:481
-    if(reverse){c.translate(2*x,0);c.scale(-1,1)}
-    if(ae){
-     text('雲 頂 運 輸',x,62,30,'#0c1826','900','serif',181)
-     rect(x+99,39,5,24,'#c72b21')
-    }else{
-     c.translate(x,fd?94:80);c.transform(1,0,-.24,1,0,0)
-     const darkInk='#0e1a2d'
-     fill('M-97 4L-71 -30H-40L-66 4Z',darkInk)
-     fill('M-91 4L-73 -22H-49L-68 4Z',fd?'#ff5c16':'#eb3234')
-     text('7',-68,1,26,'#fff')
-     text('SUMMIT',20,-7,32,darkInk,'900','sans-serif',129)
-     text('R O T A R Y',22,10,14,darkInk,'800','sans-serif',123)
-    }
-    c.restore()
    }
    if(id===4){
     if(reverse){c.translate(1296,0);c.scale(-1,1)}
@@ -434,8 +416,8 @@ export function finish(id,spec,ink=false){
    rect(0,0,512,256,grad(0,256,'#0a102599','#677eaa61','#15233763','#050e1c5a'))
    if(ink)reflection()
   })
-  // Keep the door lettering readable from both sides.
-  if(id===4||ink){
+  // Only the Civic needs separate left/right UVs for its factory badge.
+  if(id===4){
    region(0,768,1024,128,1024,210,side)
    region(0,896,1024,128,1024,210,()=>side(true))
   }else region(0,768,1024,256,1024,210,side)
