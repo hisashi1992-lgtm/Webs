@@ -16,8 +16,8 @@ function quad(batch,a,b,c,d,colors,us,vs){
  batch.idx.push(i,i+1,i+2,i,i+2,i+3)
 }
 const samples=[0,.137,.245,.39,.485,.56,.64,.716,.79,.861,.922,.967,.992,1]
-export function shell(id,s,L,b,m,brakes){
- const [paint,high,low,deep]=palette(id),fd=id===1,nsx=id===5,civic=id===4
+export function shell(id,s,L,b,m,brakes,ink=false){
+ const [paint,high,low,deep]=palette(id,ink),fd=id===1,nsx=id===5,civic=id===4
  const rows=s.body.map(([z,w,y,h])=>[z,w,y,h??y])
  const first=rows[0],last=rows.at(-1),start=first[0],end=last[0],R=s.radius+.022
  // Wrapped rear volume with model-specific curvature, setback and valance.
@@ -89,7 +89,7 @@ export function shell(id,s,L,b,m,brakes){
    const texU=z=>.006+.988*(z-start)/(end-start)
    const texV=(p,z)=>{
     const v=.246-.242*clamp((sample(rows,z)[2]-.035-p.y)/(sample(rows,z)[2]-.166))
-    return civic?v*.5+(f<0?.125:0):v
+    return civic||ink?v*.5+(f<0?.125:0):v
    }
    for(let j=1;j<prev.length;j++){
     const A=prev[j-1],B=nxt[j-1],C=nxt[j],D=prev[j]
@@ -135,6 +135,31 @@ export function shell(id,s,L,b,m,brakes){
    b.q(lip(a,u),lip(z,u),lip(z,u+.009),lip(a,u+.009),shade(paint,.55))
    b.q(lip(a,u+.009),lip(z,u+.009),lip(z,u+.026),lip(a,u+.026),shade(paint,1.23))
   }
+  if(ink){
+   // Stainless hood edge, fender top and black lower lip. Stay on the
+   // original stations so the accents follow each car's actual contours.
+   for(let j=1;j<rows.length;j++){
+    const a=rows[j-1][0],z=rows[j][0],lit=(a<-.8||a>.56)
+    const at=(t,u)=>deck(t,u).add(v(0,.005,0))
+    b.q(at(a,.955),at(z,.955),at(z,.973),at(a,.973),lit?'#f8edce':high)
+    if(lit)b.q(at(a,.746),at(z,.81),at(z,.85),at(a,.751),shade(high,1.11))
+   }
+   const trim=rubber
+   b.box(f*(s.w-.054),.129,(s.front+s.rear)/2,.124,.076,s.rear-s.front-2*R-.05,trim)
+   b.box(f*(s.w+.009),.155,(s.front+s.rear)/2,.009,.012,s.rear-s.front-2*R-.07,fd?high:'#667491')
+   const lipEdge=nose(f,1).add(v(f*.032,0,-.041))
+   const corner=section(rows[1][0],f).at(-1),kick=section(s.front-R-.05,f).at(-1)
+   const lower=p=>p.clone().add(v(0,-.039,0))
+   b.q(lipEdge,corner,lower(corner),lower(lipEdge),rubber)
+   b.q(corner,kick,lower(kick),lower(corner),rubber)
+   b.tri(nose(f,1),corner,lipEdge,'#475276')
+   for(let j=1;j<samples.length;j++){
+    const u=samples[j-1]*f,d=samples[j]*f
+    const edge=(x,k)=>nose(x,1).add(v(.032*x,-.039*k,-.041))
+    b.q(edge(u,0),edge(d,0),edge(d,1),edge(u,1),rubber)
+    b.q(nose(u,1),nose(d,1),edge(d,0),edge(u,0),'#48516c')
+   }
+  }
   // Fill the tiny shoulder gap where the fender follows the wheel flare.
   for(let i=1;i<grid.length;i++){
    const z=grid[i],a=grid[i-1]
@@ -175,8 +200,8 @@ export function shell(id,s,L,b,m,brakes){
  return rear(1-mean(0)/500,mean(1)/400,.031)
 }
 
-export function cabin(id,s,b,m){
- const [paint,hi,lo]=palette(id),fd=id===1,nsx=id===5,civic=id===4
+export function cabin(id,s,b,m,ink=false){
+ const [paint,hi,lo]=palette(id,ink),fd=id===1,nsx=id===5,civic=id===4
  const back=s.hatch??4,wind=s.wind??1,roof=s.roof,base=s.body
  const top=(i,f,t)=>{
   const [z,w,h]=roof[i],edge=(fd?.066:.041)*(t*t*.31+t**8*.69)
@@ -217,10 +242,20 @@ export function cabin(id,s,b,m){
    if(panel)b.q(e,g,lowerB,lowerA,postColor)
    else{
     // Tint, a fine belt seal and the sky reflection on each pane.
-    const pane=[0,.12,.39,.48,.92,1],tints=['#111728','#273451','#495a73','#202e43','#111827']
+    const pane=[0,.12,.39,.48,.92,1],tints=ink?['#0a142f','#254374','#516e9d','#162446','#0a132b']:['#111728','#273451','#495a73','#202e43','#111827']
     for(let j=1;j<pane.length;j++){
      const a=pane[j-1],d=pane[j]
      b.q(e.clone().lerp(lowerA,a),g.clone().lerp(lowerB,a),g.clone().lerp(lowerB,d),e.clone().lerp(lowerA,d),tints[j-1],0,0,1,1,tints[j]||rubber)
+    }
+   }
+   if(ink){
+    const right=top(i,f,.906),left=top(i-1,f,.906)
+    b.rod(e,g,.02,rubber,4)
+    if(screen||hatch)b.rod(at(i-1,1),at(i,1),.012,rubber,4)
+    else{
+     b.rod(left,right,.011,'#b8d4ff',4)
+     const seam=(a,b,x)=>a.clone().lerp(b,x).add(v(0,.005,0))
+     b.q(seam(left,e,.22),seam(right,g,.22),seam(right,g,.49),seam(left,e,.47),'#6987bf')
     }
    }
    b.rod(e,g,screen?.017:.011,screen?postColor:nsx||id===6?rubber:postColor,4)
@@ -272,6 +307,12 @@ export function cabin(id,s,b,m){
    b.tri(mirror(i,.68,-.055),mirror(i+1,.68,-.055),v(x,y,z-.083),col)
   }
  }
+ if(ink&&id===2){
+  const a=v(-.29,.768,-1.49),d=v(.29,.768,-1.49)
+  b.q(a,d,v(.29,.706,-1.49),v(-.29,.706,-1.49),rubber)
+  b.q(a,d,v(.232,.762,-1.04),v(-.232,.762,-1.04),hi)
+  for(const f of sides)b.tri(v(f*.29,.768,-1.49),v(f*.29,.706,-1.49),v(f*.232,.762,-1.04),lo)
+ }
  if(nsx)for(let j=0;j<4;j++)b.box(0,.864,1.614+j*.069,1.1,.012,.035,'#661422')
  // Hood seams and raised pop-up lights on the 80s/90s coupes.
  for(const f of sides){
@@ -287,12 +328,19 @@ export function cabin(id,s,b,m){
    b.box(x,ht-.034,z-.009,ww*.824,.024,.005,white)
    b.box(x,ht-.087,z-.009,ww*.816,.009,.006,'#f4daac')
    b.box(x,ht-.133,z-.004,ww*.804,.014,.013,'#65616a')
+   if(ink){
+    b.rod(p,q,.008,rubber,4)
+    b.rod(p,a0,.007,rubber,4);b.rod(q,a1,.007,rubber,4)
+    b.box(x,ht-.117,z-.012,ww*.795,.013,.01,'#ffb34d')
+    b.box(x,ht-.069,z-.012,ww*.44,.055,.014,'#fffef4')
+    for(let i=-3;i<=3;i++)b.box(x+i*ww*.106,ht-.071,z-.018,.003,.078,.004,'#ffd998')
+   }
   }
  }
 }
 
-export function spoiler(id,s,L,b,brakes){
- const [paint,hi,lo,deep]=palette(id)
+export function spoiler(id,s,L,b,brakes,ink=false){
+ const [paint,hi,lo,deep]=palette(id,ink)
  // Sections of the aerofoil. Each row places its leading and trailing edges.
  function wing(xs,y,z,chord,t,rise,drop,main=paint,tip=hi){
   const edge=(x,f)=>{
@@ -331,9 +379,18 @@ export function spoiler(id,s,L,b,brakes){
    for(let j=2;j<8;j++)b.tri(prev[0],prev[j-1],prev[j],col)
   }
  }
- if(id===1){
+ if(ink&&id===0){
+  wing([.43,.714,.76],.903,1.984,.122,.027,.021,.021,'#11182c','#536380')
+  b.box(0,.88,1.962,1.38,.029,.064,rubber)
+ }else if(ink&&id===6){
+  wing([.45,.717,.764],.824,1.993,.166,.027,.035,.023,rubber,'#476172')
+  b.box(0,.79,1.994,1.32,.042,.069,rubber)
+ }else if(id===1){
   // The S8 spoiler sweeps outward from the hatch, then curls up at each end.
   wing([.218,.41,.532,.635],1.055,2.019,.175,.037,.039,.017)
+  if(ink){
+   wing([.218,.41,.532,.635],1.091,2.089,.041,.013,.009,.017,rubber,'#a9c5e4')
+  }
   stays([[.318,.848,1.891,.019,.018,.069],[.465,.863,1.899,.019,.037,.104],[.601,.875,1.918,.023,.054,.128],[.655,.904,1.935,.044,.048,.13],[.669,.977,1.952,.047,.024,.128],[.655,1.077,1.969,.036,.011,.107],[.643,1.113,1.978,.018,.005,.066],[.641,1.121,1.977,.009,.002,.026]])
  }else if(id===3){
   wing([.532,.76],1.157,2.098,.191,.024,.002,0)

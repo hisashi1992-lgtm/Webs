@@ -10,10 +10,16 @@ const paints=[
  ['#f12624','#ff8871','#b00918','#6e1020'],
  ['#19a990','#75edd0','#147165','#133d46']
 ]
-export const palette=i=>paints[i]
+const liveries={
+ 0:['#e9efff','#fffefa','#acbddb','#353e5b'],
+ 1:['#ffbf09','#fff49a','#e17d04','#74351b'],
+ 2:['#e8ecf3','#ffffff','#94a8c8','#434e70'],
+ 6:['#21bdaa','#acf7dd','#08716e','#153c4d']
+}
+export const palette=(i,ink=false)=>ink&&liveries[i]||paints[i]
 const black='#090e17',chrome='#dce4ec'
-export function finish(id,spec){
- const [p,hi,lo,dark]=paints[id]
+export function finish(id,spec,ink=false){
+ const [p,hi,lo,dark]=palette(id,ink)
  return texture(1024,1024,c=>{
   c.lineJoin='round';c.lineCap='round'
   function fill(d,col,edge,w=2){
@@ -132,7 +138,7 @@ export function finish(id,spec){
     rect(0,282,1000,118,grad(283,117,'#242935','#171b24','#151619','#070810','#11151a'))
     rect(0,348,1000,3,'#484955');rect(0,354,1000,6,'#080912')
    }else if(id===2){
-    rect(0,0,1000,400,grad(0,240,'#9f1920','#ee2e31','#fa3b45',lo,lo))
+    rect(0,0,1000,400,ink?grad(0,240,hi,p,lo,lo,dark):grad(0,240,'#9f1920','#ee2e31','#fa3b45',lo,lo))
     badge('RX-7',226,66,97,20);badge('mazda',774,66,93,20)
     rect(464,16,72,16,'#f2d8d1',5);oval(500,53,6,6,black,chrome,1.5)
     rect(0,83,1000,148,black)
@@ -146,8 +152,8 @@ export function finish(id,spec){
      sheen('M6 92H357L331 108H40Z')
     })
     plate(500,99,216)
-    rect(0,234,1000,166,grad(234,166,'#a9131c','#ff5f56','#f93139','#cf1420','#e42730','#870b16'))
-    rect(0,316,1000,4,'#840c17');rect(0,321,1000,3,'#ff9880')
+    rect(0,234,1000,166,ink?grad(234,166,'#586485',p,hi,p,lo,dark):grad(234,166,'#a9131c','#ff5f56','#f93139','#cf1420','#e42730','#870b16'))
+    rect(0,316,1000,4,ink?'#293246':'#840c17');rect(0,321,1000,3,ink?hi:'#ff9880')
    }else if(id===3){
     rect(0,0,1000,400,grad(0,400,'#69b1ff','#428bf6','#327ef1','#2368dd','#0946ba','#459bfe','#1660df','#1545b2','#112e78'))
     fill('M154 0C159 23 258 34 267 62L279 151H721L733 62Q735 43 813 20L846 0',null,'#0a266b',3)
@@ -218,9 +224,48 @@ export function finish(id,spec){
     rect(0,244,1000,65,grad(244,65,'#252d3b','#090c18','#212430','#0f1015'))
     plate(500,299,184)
    }
+   if(ink){
+    // Hard shadow bands and small specular cuts around the tail panel.
+    fill('M0 0H1000V10L656 7L517 15L216 8H0Z','#e4f2ff88')
+    fill('M0 390L175 372L298 379L585 381L826 373L1000 386V400H0Z','#0a153485')
+    both(()=>{
+     fill('M0 0H78L21 86L0 285Z','#0e1a393d')
+     fill('M51 16L243 9L197 15L79 23Z','#ffefcde6')
+     fill('M4 243L118 226L22 247Z','#b4e3ff7e')
+    })
+    if(id===0){
+     rect(0,72,1000,5,'#26314d')
+     rect(0,90,1000,5,'#ff6156')
+     both(()=>{
+      rect(81,131,174,32,'#ff342f5c',8)
+      rect(88,132,158,4,'#ffce98c4')
+      rect(19,283,293,5,'#526588')
+     })
+    }
+    if(id===1||id===2)both(()=>{
+     for(const x of (id===1?[159,216]:[138,220])){
+      const y=id===1?76:147,r=id===1?19:31
+      oval(x,y,r,r,'#ff372944','#ff6157',3)
+      oval(x,y-5,r*.58,r*.25,'#ffbfa355')
+     }
+    })
+   }
    const edges=c.createLinearGradient(0,0,1000,0)
    ;[[0,'#11102731'],[.055,'#30304822'],[.14,'#31122800'],[.858,'#31122800'],[.95,'#20132733'],[1,'#09082325']].forEach(([x,s])=>edges.addColorStop(x,s))
    rect(0,0,1000,400,edges)
+  }
+  // Reflected ridge, with cut-in strokes of light along the window gasket.
+  function reflection(){
+   fill('M0 5H512V91L427 62L385 70L318 52L289 61L223 47L161 75L124 66L79 77L0 127Z','#709df662')
+   fill('M0 21H512L376 30L317 51L274 34L120 88L182 47L74 76Z','#77baff55')
+   fill('M192 9L93 83L149 61L0 186V146L113 46L28 83L64 9Z','#b7e6ff37')
+   fill('M482 52L424 112L431 93L299 186L481 31Z M456 126L379 180L470 77Z','#597ee944')
+   fill('M12 12H490L348 18L180 23L84 32L65 41Z','#a7ddffbd')
+   for(let j=0;j<21;j++){
+    const x=12+j*24,y=92+26*Math.sin(j*.7)+12*Math.sin(j*4)
+    fill('M'+x+' '+y+'l-38 21 23 -6 -40 26 29 -9 -45 24 36 -10 -18 21 59 -38 -21 6 24 -25 -25 11Z','#060f2d69')
+   }
+   fill('M50 179L272 59L215 104L118 142L203 99Z','#b8e7ff44')
   }
   function glass(){
    rect(0,0,512,256,grad(2,240,'#0b1020','#172035','#2b3d5b','#111a31','#0b0f1a'))
@@ -236,6 +281,7 @@ export function finish(id,spec){
    rect(0,0,512,256,glassR)
    fill('M0 19Q231 10 512 18L512 60 454 56 417 68 401 60 355 60 277 77 172 70 83 98 0 98Z','#93b7da24')
    fill('M19 198L32 80 119 14H165L103 61Z M426 226L481 88 490 162Z','#bdceec18')
+   if(ink)reflection()
    if(id!==5)for(let j=1;j<=10;j++)rect(14,14+j*20,484,1.15,'#d9b7a337')
    fill('M0 0H512V256H0ZM14 219Q12 237 48 238H465Q501 237 498 219L493 51Q491 12 456 12H56Q22 13 20 51Z','#090e17')
    if(id!==5&&id!==4){
@@ -245,10 +291,16 @@ export function finish(id,spec){
    }
   }
   function rim(){
-   const metal=grad(25,198,...(id===4?['#fff7de','#f3eac8','#d6ccb0','#fff9f3']:id===0||id===3?['#a5b0c6','#515668','#292937','#747686']:['#ffffff','#a5aaba','#51576f','#dfe6f9']))
+   const alloys={
+    0:['#5e6880','#242938','#0b101f','#4d5166'],
+    1:['#fff1c8','#c69561','#734735','#d99443'],
+    2:['#ffffff','#a5b2c5','#66677c','#f1f5ff'],
+    6:['#d7f5fb','#73869c','#1c3644','#6f92a5']
+   }
+   const metal=grad(25,198,...(ink?alloys[id]:id===4?['#fff7de','#f3eac8','#d6ccb0','#fff9f3']:id===0||id===3?['#a5b0c6','#515668','#292937','#747686']:['#ffffff','#a5aaba','#51576f','#dfe6f9']))
    oval(128,128,128,128,'#10131a')
    oval(128,128,118,118,'#0c1018',metal,9)
-   oval(128,128,94,94,'#383945','#151823',7)
+   oval(128,128,94,94,ink?'#171824':'#383945','#151823',7)
    oval(128,128,67,67,'#20253b','#6d6e7a',3)
    for(let i=0;i<36;i++){
     const a=i*2*Math.PI/36
@@ -263,7 +315,13 @@ export function finish(id,spec){
    }
    c.restore()
    oval(128,128,33,33,metal);oval(128,128,15,15,id===4?'#cf1726':'#232637',chrome,2)
-   for(let j=0;j<5;j++)oval(128+24*Math.cos(1.257*j),128+24*Math.sin(1.257*j),5,5,black,chrome)
+   const bolts=ink&&(id===0||id===6)?4:5
+   for(let j=0;j<bolts;j++)oval(128+24*Math.cos(6.283*j/bolts),128+24*Math.sin(6.283*j/bolts),5,5,black,chrome)
+   if(ink){
+    oval(128,128,123,123,'#0000','#a0b2cb',2.5)
+    oval(128,128,112,112,'#0000','#516282',2)
+    oval(128,128,9,9,id===0?'#c92c22':'#0b1629',chrome)
+   }
   }
   function front(){
    const paired=fn=>both(fn,512)
@@ -317,6 +375,41 @@ export function finish(id,spec){
     fill('M959 91Q983 87 1024 82V94Q980 92 959 91Z','#ffe08979')
     rect(987,125,37,14,'#872033',4)
    }else if(id!==0)rect(989,57,35,14,'#872033',4)
+   if(ink){
+    const ae=id===0,fd=id===1
+    fill('M30 6H1014L960 14L461 9L278 20L98 14Z','#fff7dcdb')
+    fill('M5 41L189 14L148 31L398 16L161 51L212 36Z','#adccff42')
+    fill('M333 151H724L651 172H344Z','#14234250')
+    fill('M681 33L829 16L729 36L872 24L761 49Z','#fff4cb9c')
+    if(ae){
+     rect(0,77,1024,4,'#111427')
+     rect(0,85,1024,4,'#415173')
+     rect(0,119,1024,6,'#000614')
+    }else{
+     fill('M335 155L713 144L681 158H329Z',black)
+     fill('M328 159L662 157L625 160H328Z',fd?'#ff540d':'#e62929')
+     if(id===6){
+      rect(0,113,1024,6,'#ffc35e')
+      rect(0,121,1024,6,'#f45538')
+     }
+    }
+    c.save()
+    const x=fd?521:481
+    if(reverse){c.translate(2*x,0);c.scale(-1,1)}
+    if(ae){
+     text('雲 頂 運 輸',x,62,30,'#0c1826','900','serif',181)
+     rect(x+99,39,5,24,'#c72b21')
+    }else{
+     c.translate(x,fd?94:80);c.transform(1,0,-.24,1,0,0)
+     const darkInk='#0e1a2d'
+     fill('M-97 4L-71 -30H-40L-66 4Z',darkInk)
+     fill('M-91 4L-73 -22H-49L-68 4Z',fd?'#ff5c16':'#eb3234')
+     text('7',-68,1,26,'#fff')
+     text('SUMMIT',20,-7,32,darkInk,'900','sans-serif',129)
+     text('R O T A R Y',22,10,14,darkInk,'800','sans-serif',123)
+    }
+    c.restore()
+   }
    if(id===4){
     if(reverse){c.translate(1296,0);c.scale(-1,1)}
     badge('TYPE R',648,153,79,16,'#dc0410')
@@ -339,9 +432,10 @@ export function finish(id,spec){
    fill('M0 31Q220 -4 512 39L476 122 357 106 285 124 227 102 102 162 14 139Z','#99c3ed35')
    fill('M0 202Q266 170 512 202V256H0Z','#0a101b')
    rect(0,0,512,256,grad(0,256,'#0a102599','#677eaa61','#15233763','#050e1c5a'))
+   if(ink)reflection()
   })
-  // Separate door strips keep the Type R script readable from either side.
-  if(id===4){
+  // Keep the door lettering readable from both sides.
+  if(id===4||ink){
    region(0,768,1024,128,1024,210,side)
    region(0,896,1024,128,1024,210,()=>side(true))
   }else region(0,768,1024,256,1024,210,side)

@@ -1,10 +1,11 @@
+import {loadValley} from './valley.js'
 import {layouts,raceState,step,cars,clock,clamp} from './race.js'
 import {model,routeGraphic,tach} from './ui.js'
 import * as audio from './sound.js'
 const $=id=>document.getElementById(id)
 const el=Object.fromEntries(Array.from(document.querySelectorAll('[id]'),e=>[e.id,e]))
 let sector=-1
-let state='menu',id=3,opp=1,track=layouts.findIndex(l=>l.data.slug==="genting"),r,world,last,accum,countdown,call,raf=0
+let state='menu',id=0,opp=1,nightRun=true,track=layouts.findIndex(l=>l.data.slug==="genting"),r,world,last,accum,countdown,call,raf=0
 const opts={left:false,right:false,brake:false,drift:false}
 const keys={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'brake',KeyA:'left',KeyD:'right',KeyS:'brake',Space:'drift',ShiftLeft:'drift',ShiftRight:'drift'}
 const fingers=new Map(),down=new Set(),buttons=[...document.querySelectorAll('[data-key]')]
@@ -53,43 +54,65 @@ el.close.onclick=dismiss
 el.dialog.addEventListener('cancel',e=>{e.preventDefault();dismiss()})
 el.dialog.addEventListener('click',e=>{if(e.target!==el.dialog)return
  const q=el.dialog.getBoundingClientRect();if(e.clientX<q.left||e.clientX>q.right||e.clientY<q.top||e.clientY>q.bottom)dismiss()})
-const choiceKey='tougeRush.garage.v2'
+const choiceKey='tougeRush.garage.v2',nightKey='tougeRush.nightRun'
 try{
+ nightRun=localStorage.getItem(nightKey)!=='off'
  const saved=JSON.parse(localStorage.getItem(choiceKey))
  if(Array.isArray(saved)&&saved.every(Number.isInteger)&&cars[saved[0]]&&cars[saved[1]]&&saved[0]!==saved[1]&&layouts[saved[2]]){
   ;[id,opp,track]=saved
  }
 }catch{}
 // Keep old course IDs stable for saved preferences and personal records.
+const duelLink='#genting-night'
 const linkedCourse=()=>layouts.findIndex(l=>l.data.slug&&'#'+l.data.slug===location.hash)
-const byLink=linkedCourse()
-if(byLink>=0)track=byLink
+function openPreset(){
+ if(location.hash===duelLink){
+  id=0;opp=1;nightRun=true;track=layouts.findIndex(l=>l.data.slug==='genting')
+ }else{
+  const i=linkedCourse()
+  if(i>=0)track=i
+ }
+}
+openPreset()
+function clearPreset(){
+ if(location.hash!==duelLink)return
+ try{history.replaceState(null,'',location.pathname+location.search+'#genting')}catch{}
+}
 function flag(my){
  return '<i aria-hidden="true" class="nationIcon '+(my?'my':'jpFlag')+'"></i>'
 }
 const downIcon='<svg class="choose" aria-hidden="true"><use href="#down"/></svg>'
-function onMenu(){
- const course=layouts[track]
- el.trackName.textContent=course.data.name;el.courseInfo.textContent=(course.length/1000).toFixed(2)+' km · '+course.data.time
- const my=!!course.data.sections
+function onMenu(save=true){
+ const course=layouts[track],my=!!course.data.sections,night=my&&nightRun
+ el.menu.classList.toggle('nightRun',night)
+ if(night)loadValley()
+ el.menu.querySelector('.tag').textContent=night?'GENTING NIGHT RUN':'DOWNHILL DUEL'
+ el.trackName.textContent=course.data.name
+ el.courseInfo.textContent=(course.length/1000).toFixed(2)+' km · '+(night?'Night Run':course.data.time)
  el.nation.innerHTML=flag(my)+(my?'Malaysia':'Japan')
  el.course.className='track'+track
  el.path.className='route';el.path.innerHTML=routeGraphic(course)
  for(const [i,button,label] of [[id,el.chooseCar,'Your car'],[opp,el.rival,'AI rival']]){
-  button.innerHTML=model(i)+'<span>'+cars[i].name+downIcon+'</span>'
+  button.innerHTML=model(i,night)+'<span>'+cars[i].name+downIcon+'</span>'
   button.setAttribute('aria-label',label+' · '+cars[i].name)
  }
- try{localStorage.setItem(choiceKey,JSON.stringify([id,opp,track]))}catch{}
+ if(save){
+  clearPreset()
+  try{
+   localStorage.setItem(choiceKey,JSON.stringify([id,opp,track]))
+   localStorage.setItem(nightKey,nightRun?'on':'off')
+  }catch{}
+ }
 }
-onMenu()
+onMenu(false)
 const handling=['Balanced','High slip','Stable','Launch','Agile','Grip','High slip']
 function garage(isRival){
  const selected=isRival?opp:id,other=isRival?id:opp
- const order=[selected,...[3,4,5,6,1,2,0].filter(n=>n!==selected)]
+ const order=[selected,...[0,1,2,6,3,4,5].filter(n=>n!==selected)]
  dialog(isRival?'AI rival':'Your car',order.map(i=>{
   const c=cars[i]
   return `<button class="option carPick ${i===selected?'selected':''}" aria-pressed="${i===selected}" data-car="${i}">
-   ${model(i)}<span><b>${c.name}</b><small>${c.brand} ${c.driver===c.name.split(' ')[0]?'':c.driver} · ${c.drive}</small></span>
+   ${model(i,nightRun&&!!layouts[track].data.sections)}<span><b>${c.name}</b><small>${c.brand} ${c.driver===c.name.split(' ')[0]?'':c.driver} · ${c.drive}</small></span>
    <span class="spec"><strong>${Math.round(c.max*3.6)} <small>km/h</small></strong><small>${i===other?'Swap cars':handling[i]}</small></span></button>`
  }).join(''))
  for(let button of el.content.children)button.onclick=()=>{
@@ -106,15 +129,19 @@ function chooseCourse(my){
   const n=layouts.filter(l=>!!l.data.sections===local).length
   return `<button aria-pressed="${my===local}" data-region="${local}">${flag(local)}${local?'Malaysia':'Japan'} <small>${n}</small></button>`
  }).join('')
+ const lighting=my?`<div id="lighting" role="group" aria-label="Genting scenery">
+   <button data-night="true" aria-pressed="${nightRun}"><svg viewBox="0 0 24 24"><path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/></svg>Night Run</button>
+   <button data-night="false" aria-pressed="${!nightRun}">Original</button>
+  </div>`:''
  const choices=layouts.map((l,i)=>{
   if(!!l.data.sections!==my)return ''
   const {name,time,rank}=l.data
   return `<button class="option coursePick track${i} ${track===i?'selected':''}" data-track="${i}" aria-pressed="${i===track}">
    <span class="route">${routeGraphic(l)}</span>
-   <span><b>${name}</b><small>${(l.length/1000).toFixed(2)} km · ${time} · ${rank}</small>
+   <span><b>${name}</b><small>${(l.length/1000).toFixed(2)} km · ${my&&nightRun?'Night':time} · ${rank}</small>
    <small class="bends">${l.turns.length} turns · ↓ ${Math.round(-l.points[l.length].y)} m</small></span></button>`
  }).join('')
- const html='<div id="regions" role="group" aria-label="Region">'+groups+'</div>'+choices
+ const html='<div id="regions" role="group" aria-label="Region">'+groups+'</div>'+lighting+choices
  if(el.dialog.open)el.content.innerHTML=html
  else dialog('Select course',html)
  for(const button of el.content.querySelectorAll('[data-region]'))button.onclick=()=>{
@@ -123,6 +150,11 @@ function chooseCourse(my){
   chooseCourse(next)
   el.content.querySelector('#regions [aria-pressed="true"]').focus({preventScroll:true})
   el.dialog.scrollTop=0
+ }
+ for(const button of el.content.querySelectorAll('[data-night]'))button.onclick=()=>{
+  nightRun=button.dataset.night==='true'
+  vibrate(8);onMenu();chooseCourse(true)
+  el.content.querySelector('#lighting [aria-pressed="true"]').focus({preventScroll:true})
  }
  for(const button of el.content.querySelectorAll('[data-track]'))button.onclick=()=>{
   track=Number(button.dataset.track);onMenu();vibrate(9);el.dialog.close()
@@ -137,9 +169,9 @@ if(location.hash==='#malaysia')chooseCourse(true)
 addEventListener('hashchange',()=>{
  if(state!=='menu')return
  const linked=linkedCourse()
- if(linked<0&&location.hash!=='#malaysia')return
+ if(linked<0&&location.hash!=='#malaysia'&&location.hash!==duelLink)return
  el.dialog.close()
- if(linked>=0){track=linked;onMenu()}
+ if(linked>=0||location.hash===duelLink){openPreset();onMenu(false)}
  else chooseCourse(true)
 })
 el.how.onclick=()=>{
@@ -189,7 +221,13 @@ async function start(){
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
  try{
   if(!world)world=(await import('./world.js')).createWorld(el.world)
-  r=raceState(id,opp,track);world.prepare(r);world.draw(r,0)
+  r=raceState(id,opp,track)
+  r.nightRun=nightRun&&!!r.route.data.sections
+  if(r.nightRun){
+   const image=loadValley()
+   if(image.decode)await image.decode().catch(()=>{})
+  }
+  world.prepare(r);world.draw(r,0)
  }catch(e){
   console.error(e);el.loading.hidden=true;menu();dialog('Race unavailable','<p>賽道未能載入，請重新整理再試。</p><button class="primary" id="refresh">RELOAD</button>');$('refresh').onclick=()=>location.reload();return
  }
@@ -269,7 +307,7 @@ async function inspectCar(i){
    if(location.hash==='#fd')history.replaceState(null,'',location.pathname+location.search)
    state='menu';el.tools.hidden=el.menu.hidden=false;el.world.hidden=true
    el.inspect.focus({preventScroll:true})
-  })
+  },nightRun&&!!layouts[track].data.sections)
  }catch(err){
   console.error(err);el.studio.hidden=true;el.tools.hidden=false;menu()
   dialog('3D garage','<p>暫時未能載入車房，請重新整理再試。</p>')

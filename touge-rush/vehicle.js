@@ -7,11 +7,11 @@ import {shell,cabin,spoiler} from './shell.js'
 
 // Both pairs use the same rotating geometry. The radius sets the rotation
 // rate, the opening in the fender and the ride height.
-function wheel(spec,map){
+function wheel(spec,map,ink){
  const ring=new Batch(),R=spec.radius,W=spec.tyre/2,r=spec.rim
  const P=(x,y,n)=>v(x,Math.sin(n*Math.PI/10)*y,Math.cos(n*Math.PI/10)*y)
  const profile=[[-W,.912*R],[-W*.78,R],[W*.78,R],[W,R*.92],[W,r],[W-.009,r*.957]]
- const bands=['#191a23','#17171e','#292931','#15151c','#777b86']
+ const bands=ink?['#10101c','#121523','#343444','#101019','#868bad']:['#191a23','#17171e','#292931','#15151c','#777b86']
  for(let j=0;j<20;j++){
   for(let i=1;i<profile.length;i++){
    const [x,y]=profile[i-1],[z,h]=profile[i]
@@ -35,17 +35,39 @@ function exhaust(b,L,[x,y,r,h=r]){
   b.tri(pt(j,.83,.05),pt(j+1,.83,.05),v(x,y,L+.044-offset),'#07070d')
  }
 }
-export function vehicle(id){
+export function vehicle(id,nightRun=false,gpu=true){
+ const ink=nightRun&&[0,1,2,6].includes(id)
  const root=new T.Group(),body=new T.Group(),b=new Batch(),trim=new Batch(),lights=new Batch()
- const spec=bodies[id],L=cars[id].length/2,atlas=finish(id,spec)
+ const spec=bodies[id],L=cars[id].length/2,atlas=finish(id,spec,ink)
  root.add(body)
- const centre=shell(id,spec,L,b,trim,lights)
- cabin(id,spec,b,trim)
- spoiler(id,spec,L,b,lights)
+ const centre=shell(id,spec,L,b,trim,lights,ink)
+ cabin(id,spec,b,trim,ink)
+ spoiler(id,spec,L,b,lights,ink)
  for(const tip of spec.tips)exhaust(b,L,tip)
  const paint=b.mesh(),panels=trim.mesh(atlas),lamp=lights.mesh()
  body.add(paint,panels,lamp)
- const wheels=[],wh=wheel(spec,atlas)
+ const glint={value:0}
+ if(ink){
+  // The highlights travel along the actual body panels as a lamp passes.
+  for(const mat of [paint.material,panels.material]){
+   mat.onBeforeCompile=shader=>{
+    shader.uniforms.sweep=glint
+    shader.vertexShader='varying vec3 panel;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+     '#include <begin_vertex>\n panel=position;')
+    shader.fragmentShader='varying vec3 panel;uniform float sweep;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     float edge=smoothstep(.60,.82,abs(panel.x));
+     float top=smoothstep(.58,1.22,panel.y);
+     float seam=smoothstep(.71,.82,abs(panel.x))*(1.-smoothstep(.815,.87,abs(panel.x)));
+     float stripe=abs(panel.z-.75*panel.x+.42*panel.y-sweep);
+     float shine=(1.-smoothstep(.025,.19,stripe))*.47+(1.-smoothstep(.2,.89,stripe))*.15;
+     outgoingLight*=1.-.18*edge;
+     outgoingLight+=vec3(.31,.48,.84)*(.23*seam+.051*edge)*smoothstep(.28,.84,panel.y);
+     outgoingLight+=vec3(1.,.69,.34)*shine*(top+.39*edge);
+     #include <opaque_fragment>`)
+   }
+  }
+ }
+ const wheels=[],wh=wheel(spec,atlas,ink)
  for(const f of [-1,1])for(const z of [spec.front,spec.rear]){
   const copy=wh.clone()
   copy.position.set(f*(spec.w-spec.tyre/2-.008),spec.radius,z);copy.scale.x=f;copy.rotation.order="YXZ"
@@ -71,7 +93,11 @@ export function vehicle(id){
 
  for(const f of [-1,1]){
   const spr=new T.Sprite(glow);spr.position.set(f*centre.x,centre.y,centre.z)
-  spr.scale.set(id===4?.54:.76,.39,1);body.add(spr)
+  spr.scale.set(ink?1.06:id===4?.54:.76,ink?.429:.39,1);body.add(spr)
+  if(ink){
+   const streak=new T.Sprite(glow)
+   streak.position.copy(spr.position);streak.scale.set(1.38,.052,1);body.add(streak)
+  }
  }
  const beam=texture(128,256,c=>{const g=c.createRadialGradient(64,224,2,64,224,207);g.addColorStop(0,'#ffeac3c2');g.addColorStop(1,'#ffe4c100');c.fillStyle=g;c.filter='blur(8px)';c.beginPath();c.moveTo(6,16);c.lineTo(122,16);c.lineTo(73,245);c.lineTo(55,245);c.fill()})
  const light=new T.Mesh(new T.PlaneGeometry(10,19),new T.MeshBasicMaterial({map:beam,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
@@ -80,10 +106,21 @@ export function vehicle(id){
   root.position.set(p.x,p.y+.018,p.z)
   root.rotation.set(-Math.atan(p.slope)*Math.cos(a.slip),-p.h-a.slip-a.lateral*.017,0,'YXZ')
   body.rotation.z=.012*a.steer+.017*a.slip;body.rotation.x=a.braking?-.012:0
-  const brightness=night?.64:1
-  paint.material.color.setScalar(brightness);panels.material.color.setScalar(brightness)
-  glow.opacity=a.braking?.81:night?.56:.085;lamp.visible=!!a.braking
-  light.visible=night;light.material.opacity=.54
+  if(ink){
+   const lampDistance=night?((a.s+18)%36)-18:16
+   glint.value=lampDistance*.74
+   const pool=Math.max(0,1-Math.abs(lampDistance)/12)
+   if(night)paint.material.color.setRGB(.54+.43*pool,.64+.25*pool,.93-.09*pool)
+   else paint.material.color.setScalar(1)
+   panels.material.color.copy(paint.material.color)
+  }else{
+   const brightness=night?.64:1
+   paint.material.color.setScalar(brightness);panels.material.color.setScalar(brightness)
+  }
+  glow.opacity=a.braking?(ink?.96:.81):night?(ink?.63:.56):.085
+  lamp.visible=!!a.braking||ink&&!!night
+  if(ink)lamp.material.color.setRGB(a.braking?1.15:.89,a.braking?1:.26,a.braking?1:.31)
+  light.visible=night&&(!nightRun||!gpu);light.material.opacity=.54
   for(const w of wheels){w.rotation.x-=a.v*dt/spec.radius;w.rotation.y=w.position.z<0?.56*a.slip-.14*a.steer:0}
  }}
 }

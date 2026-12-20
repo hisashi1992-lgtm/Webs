@@ -81,10 +81,10 @@ export function highlandAtlas(t){
    c.closePath();c.fill()
   }
   for(let i=0;i<2;i++){
-   tile(i,'#ffdc21')
+   tile(i,t.ink?'#fef3ce':'#ffdc21')
    for(let j=0;j<2;j++){
     const s=i?1:-1,x=129+j*252
-    path([x-100*s,0,x+10*s,0,x+101*s,128,x+10*s,256,x-100*s,256,x-9*s,128],'#121419')
+    path([x-100*s,0,x+10*s,0,x+101*s,128,x+10*s,256,x-100*s,256,x-9*s,128],t.ink?'#e12a26':'#121419')
    }
   }
   const signs=[['Genting Highlands','Chin Swee'],['Awana SkyWay','Gohtong Jaya'],['Gohtong Jaya','Genting Sempah'],['Kuala Lumpur','Gombak']]
@@ -124,9 +124,9 @@ export function highlandAtlas(t){
    const colors=['#e4514d','#ff9e29','#f7d947','#74b34d','#34aeae','#438aca','#7162cb','#e65e94']
    for(let x=0;x<16;x++)for(let y=0;y<12;y++){
     const X=x*32,Y=y*21.34
-    rect(X,Y,33,22,i===2?'#425069':colors[((x>>1)+i*4+(y>>2))%8])
+    rect(X,Y,33,22,t.ink?['#273356','#323c6a','#493561','#3e356e','#24355f','#27345a','#39335d','#283256'][((x>>1)+i*4+(y>>2))%8]:i===2?'#425069':colors[((x>>1)+i*4+(y>>2))%8])
     rect(X+4,Y+4,24,15,'#141d32aa')
-    rect(X+6,Y+6,20,12,dark&&rnd()<.53?'#ffdb87':rnd()<.46?'#1e344c':'#4a6b81')
+    rect(X+6,Y+6,20,12,t.ink?(rnd()<.38?['#ffd47b','#ff9d63','#7ab2ff','#fff4d6'][rnd()*4|0]:'#10182f'):dark&&rnd()<.53?'#ffdb87':rnd()<.46?'#1e344c':'#4a6b81')
     rect(X+6,Y+6,20,2,'#ddfeff66')
     rect(X+15,Y+6,2,12,'#1f2a4c80')
    }
@@ -167,6 +167,40 @@ export function highlandAtlas(t){
   tile(29,'#efe2c4');frame('#93231c');txt('KELUAR',256,128,98,'#ac281d')
   tile(30,'#efe2bb');frame('#933021')
   txt('SELAMAT',256,76,63,'#912426');txt('JALAN',256,168,83,'#912426')
+  if(t.ink){
+   tile(20,'#071936');frame('#76b2fb',7)
+   rect(17,17,8,222,'#e64c39');rect(32,17,3,222,'#f3a35c')
+   txt('GENTING',224,96,96,'#fffbe7',338)
+   txt('雲 頂 高 原',243,186,46,'#9cceff',324)
+   path([451,63,410,123,438,123,438,190,463,190,463,123,491,123],'#ffce68')
+   // Staggered stone retaining wall. Painted bevels, seepage and moss.
+   tile(23,'#192435')
+   for(let y=0;y<7;y++)for(let x=-1;x<4;x++){
+    const a=x*128+(y%2)*64,b=y*37
+    rect(a+2,b+1,124,35,['#7c8797','#848da1','#9ba3ac','#727c92'][rnd()*4|0])
+    rect(a+2,b+1,124,3,'#d3deed')
+    rect(a+4,b+4,4,32,'#bacbcf')
+    rect(a+6,b+30,118,6,'#2b324554')
+    for(let j=0;j<13;j++)rect(a+4+rnd()*112,b+4+rnd()*23,3+rnd()*18,1+rnd()*6,rnd()<.6?'#1a242d29':'#f2e9f026')
+   }
+   for(let i=0;i<92;i++){
+    const x=rnd()*509
+    rect(x,0,rnd()*12+1,rnd()*159,'#08192936')
+    rect(x,0,9,6+rnd()*52,'#36544d99')
+    rect(x,251-rnd()*16,5,24,'#1f283055')
+   }
+   // The mirror disc samples an unused atlas tile.
+   tile(30,'#ef5717')
+   const glass=c.createLinearGradient(0,9,0,249)
+   glass.addColorStop(0,'#a4d7ff');glass.addColorStop(.46,'#2a4776')
+   glass.addColorStop(.47,'#0c1b33');glass.addColorStop(1,'#374567')
+   rect(8,4,496,248,glass)
+   path([0,140,205,114,240,119,85,187,5,235],'#142744')
+   path([40,240,210,180,253,153,318,130,300,146,249,185,195,256],'#c8d7de')
+   path([99,256,213,198,267,172,408,144,446,142,323,187,220,256],'#14213a')
+   path([0,85,300,16,60,112],'#fafdfd6a')
+   for(let i=0;i<5;i++)dot(257-i*i*8,143+i*17,3,'#ffb766')
+  }
   tile(31,'#ffbe14');frame('#232127');txt('CURAM',256,129,103,'#211b19')
  })
 }

@@ -24,7 +24,7 @@ export function software(canvas){
   w=W;h=H;halfX=w/2;halfY=h/2;canvas.width=w;canvas.height=h
   im=ctx.createImageData(w,h);pixels=new Uint32Array(im.data.buffer);zbuf=new Float32Array(w*h)
  }
- function triangle(x0,y0,z0,x1,y1,z1,x2,y2,z2,r,g,b,map,u0,v0,u1,v1,u2,v2,opacity){
+ function triangle(x0,y0,z0,x1,y1,z1,x2,y2,z2,r,g,b,map,u0,v0,u1,v1,u2,v2,opacity,alphaTest){
   let dx=x1-x0,dy=y1-y0,bx=x2-x0,by=y2-y0,area=dx*by-bx*dy
   if(Math.abs(area)<.22)return
   let minY=Math.max(0,Math.ceil(Math.min(y0,y1,y2))),maxY=Math.min(h-1,Math.floor(Math.max(y0,y1,y2)))
@@ -55,6 +55,7 @@ export function software(canvas){
      if(z<zbuf[offset])continue
      const f=1/z
      const ix=((u*f*tw)|0)&(tw-1),iy=Math.floor((1-v*f)*th)&(th-1),t=tex[iy*tw+ix]
+     if((t>>>24)<alphaTest)continue
      let red=(t&255)*r>>8,green=((t>>8)&255)*g>>8,blue=((t>>16)&255)*b>>8
      if(opacity<1){
       const a=(t>>>24)*opacity/255,d=pixels[offset]
@@ -67,7 +68,7 @@ export function software(canvas){
  }
  function mesh(o,matrix,cr,cg,cb){
   let e=matrix.elements
-  const {pos,rgb,uv,idx,tmp}=attrs(o.geometry),map=bitmap(o.material.map),alpha=o.material.opacity
+  const {pos,rgb,uv,idx,tmp}=attrs(o.geometry),map=bitmap(o.material.map),alpha=o.material.opacity,alphaTest=o.material.alphaTest*255
   for(let i=0;i<pos.length;i+=3){
    let x=pos[i],y=pos[i+1],z=pos[i+2],d=-(e[2]*x+e[6]*y+e[10]*z+e[14]),s=F/Math.max(.12,d)
    tmp[i]=halfX+(e[0]*x+e[4]*y+e[8]*z+e[12])*s
@@ -83,7 +84,7 @@ export function software(canvas){
    const t=Math.min(1,Math.max(0,((z0+z1+z2)/3-near)/(far-near))),fog=t*t*(3-2*t),v=1-fog
    const red=Math.min(255,(rgb?rgb[a]:255)*cr*v+fog*fr),green=Math.min(255,(rgb?rgb[a+1]:255)*cg*v+fog*fg),blue=Math.min(255,(rgb?rgb[a+2]:255)*cb*v+fog*fb)
    i0*=2;i1*=2;i2*=2
-   triangle(x0,y0,1/Math.max(z0,.12),x1,y1,1/Math.max(z1,.12),x2,y2,1/Math.max(z2,.12),red,green,blue,map,uv[i0],uv[i0+1],uv[i1],uv[i1+1],uv[i2],uv[i2+1],alpha)
+   triangle(x0,y0,1/Math.max(z0,.12),x1,y1,1/Math.max(z1,.12),x2,y2,1/Math.max(z2,.12),red,green,blue,map,uv[i0],uv[i0+1],uv[i1],uv[i1+1],uv[i2],uv[i2+1],alpha,alphaTest)
   }
  }
  function render(scene,cam){

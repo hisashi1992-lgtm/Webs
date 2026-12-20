@@ -20,7 +20,7 @@ const stage=()=>texture(1024,1024,(c,w,h)=>{
 })
 
 // Uses the race renderer. Only the selected car is built; idle frames cost nothing.
-export function showroom(renderer,initial,leave){
+export function showroom(renderer,initial,leave,nightRun=false){
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(25,1,.19,40)
  scene.background=stage()
  scene.fog=new T.Fog(0x202737,30,40)
@@ -72,7 +72,7 @@ export function showroom(renderer,initial,leave){
  function select(i){
   if(i===id)return
   removeCar()
-  id=i;car=vehicle(i);scene.add(car.root)
+  id=i;car=vehicle(i,nightRun);scene.add(car.root)
   $('modelName').textContent=cars[i].name
   $('make').textContent=cars[i].brand+' '+names[i]+'  ·  '+cars[i].drive
   for(let j=0;j<cars.length;j++)switches.children[j].setAttribute('aria-pressed',String(j===i))

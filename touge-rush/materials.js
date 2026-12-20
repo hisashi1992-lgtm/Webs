@@ -1,3 +1,4 @@
+import {nightSky} from './night-art.js'
 import {highlandThemes,valley} from './highland-art.js'
 import * as T from './lib/three.module.min.js'
 import {rng,texture} from './geometry.js'
@@ -10,9 +11,10 @@ export const themes=[
  {fog:0xc5d9ef,sky:['#354579','#90a4d1','#f9c7be','#fff2dd'],peaks:['#d0deea','#aebddb','#7893c3','#566ea8'],tree:['#e7f5ff','#b1c5e6','#b7cbeb','#ffffff','#d2e0f2'],land:'#e5f2ff',street:'#8794b0',edge:'#ffffff',brick:'#8998b6',hill:'#a1b2cc'},
  ...highlandThemes
 ]
-export function panorama(idx){
- const t=themes[idx],random=rng(284)
+export function panorama(idx,t=themes[idx]){
+ const random=rng(284)
  const sky=texture(4096,1024,(c,w,h)=>{
+  if(t.ink)return nightSky(c,w,h)||valley(c,w,h,highlandThemes[2])
   if(t.range)return valley(c,w,h,t)
   const g=c.createLinearGradient(0,45,0,584)
   ;[0,.45,.78,1].forEach((f,j)=>g.addColorStop(f,t.sky[j]));c.fillStyle=g;c.fillRect(0,0,w,h)
@@ -68,7 +70,7 @@ export function panorama(idx){
  const mesh=new T.Mesh(geometry,new T.MeshBasicMaterial({side:T.BackSide,map:sky,fog:false,depthWrite:false}));mesh.renderOrder=-100
  return mesh
 }
-export function pavement(){
+export function pavement(ink=false){
  let rand=rng(19)
  const map=texture(512,1024,(c,w,h)=>{
   const img=c.createImageData(w,h)
@@ -85,6 +87,23 @@ export function pavement(){
   for(let x of [82,168,345,431]){
    let g=c.createLinearGradient(x-35,0,x+35,0);g.addColorStop(0,'#11101e00');g.addColorStop(.5,'#1715331c');g.addColorStop(1,'#11101e00')
    c.fillStyle=g;c.fillRect(x-35,0,70,h)
+  }
+  if(ink){
+   // Hairline aggregate, scuffed lane edges and long flashes of moonlight.
+   for(let i=0;i<2450;i++){
+    const x=rand()*w,y=rand()*h
+    c.fillStyle=rand()>.52?'#0b0c2817':'#fcf3de36'
+    c.fillRect(x,y,rand()*3.6+.48,rand()*24)
+   }
+   for(let i=0;i<140;i++){
+    c.fillStyle='#0c122412'
+    c.fillRect(rand()*w,rand()*h,1.5+rand()*1.3,72+rand()*176)
+   }
+   for(let x of [0,w]){
+    const g=c.createLinearGradient(x,0,x+(x?-63:63),0)
+    g.addColorStop(0,'#090d1cbd');g.addColorStop(1,'#10142500')
+    c.fillStyle=g;c.fillRect(x?x-63:0,0,63,h)
+   }
   }
   for(let j=0;j<6;j++){
    let x=rand()*460,y=rand()*900;c.beginPath();c.moveTo(x,y);c.strokeStyle='#201e3336'
