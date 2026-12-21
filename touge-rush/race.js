@@ -1,3 +1,4 @@
+import {DriveControls} from './controls.js'
 import {highlandRoutes,descent} from './genting.js'
 // Distances are metres. Positive bends, steering and offsets all point to the right.
 export const cars=[
@@ -59,7 +60,7 @@ export function course(index){
 export const layouts=tracks.map((_,i)=>course(i))
 function vehicle(id,x){return {id,s:0,x,v:0,lateral:0,slip:0,steer:0,drift:0,scrape:0,gear:cars[id].cvt?'D':1,rpm:1150,lastShift:0,throttle:false,braking:false,time:0}}
 export function raceState(id,opp,idx){
- return {p:vehicle(id,-2.1),ai:vehicle(opp,2.1),route:layouts[idx],track:idx,elapsed:0,hits:0,driftDistance:0,driftChain:0,comboTime:0,collision:0,done:false,turn:0}
+ return {controls:new DriveControls(),p:vehicle(id,-2.1),ai:vehicle(opp,2.1),route:layouts[idx],track:idx,elapsed:0,hits:0,driftDistance:0,driftChain:0,comboTime:0,collision:0,done:false,turn:0}
 }
 function speedLimit(r,vehicle,boost){
  const a=cars[vehicle.id]
@@ -73,7 +74,6 @@ function speedLimit(r,vehicle,boost){
  return v
 }
 function drive(a,c,limit,dt,throttle){
- // Lift-off drag is gentle at low speed. A stationary car waits for input.
  a.throttle=throttle
  let rate=throttle?c.accel*(1-.77*Math.pow(a.v/c.max,1.65)):-(1.55+.0022*a.v*a.v)
  const assist=clamp((a.v-limit)*4.7,0,14)
@@ -101,27 +101,36 @@ function rev(a,dt){
  const target=clamp(1150+(red-1300)*a.v/gears[a.gear]+a.drift*940,1050,red+300)
  a.rpm=mix(a.rpm,target,1-Math.exp(-dt*16))
 }
-export function step(r,dir,drift,brake,dt,accelerate=false){
+export function step(r,dt,now=(r.elapsed+dt)*1000){
  if(r.done)return
  r.elapsed+=dt
  const {p,ai,route}=r,c=cars[p.id],bot=cars[ai.id],k=route.points[Math.floor(p.s)].k,
  soft=(a,b,hz)=>mix(a,b,1-Math.exp(-hz*dt)),sign=Math.sign(k),bend=clamp(Math.abs(k)*78,0,1.6)
+ const controls=r.controls
+ controls.tick(dt,now,p.v)
+ const dir=controls.dir
  p.steer=soft(p.steer,dir,dir?8.8:10.5)
  const ice=route.data.ice,traction=ice?(c.drive==="AWD"?.91:.79):1
- const sliding=drift && p.v>8 && (Math.abs(dir)>.1 || Math.abs(p.slip)>.07)
- p.drift=soft(p.drift,sliding?1:0,sliding?6:4.4)
+ const sliding=!!controls.slide,kick=sliding&&controls.kick>0
+ p.drift=soft(p.drift,sliding?1:0,sliding?10.5:6.5)
  const matching=clamp(sign*p.steer*1.65,0,1)
- // The rear axle keeps its angle under countersteer, then settles as grip returns.
- let targetSlip=sliding?(dir*.52+sign*.12)*c.slip*(ice?1.15:1):0
- p.slip=soft(p.slip,targetSlip,sliding?(p.slip*dir<0?2.9:4.9):4.8*traction)
+ // A steering flick swings the rear out, then settles into a smaller sustained angle.
+ const angle=kick?1:.53+matching*.1
+ const targetSlip=clamp(controls.slide*angle*c.slip*(ice?1.15:1),-1.05,1.05)
+ p.slip=soft(p.slip,targetSlip,kick?15.5:sliding?7.5:7*traction)
  const good=p.drift*clamp(matching+sign*p.slip*.75,0,1)
- drive(p,c,speedLimit(r,p,good*5.2),dt,accelerate&&!brake)
- if(brake)p.v=Math.max(0,p.v-19*traction*dt)
- if(drift && !good)p.v=Math.max(0,p.v-2.8*dt)
- p.braking=brake||sliding||p.braking
+ if(controls.stopped){
+  p.v=p.lateral=p.drift=p.slip=0
+  p.throttle=false;p.braking=true;p.lastShift=0;p.gear=c.cvt?'D':1
+  r.comboTime=r.driftChain=0
+ }else{
+  drive(p,c,speedLimit(r,p,good*5.2),dt,!controls.braking)
+  if(controls.braking){p.v=Math.max(0,p.v-19*traction*dt);p.braking=true}
+  if(sliding&&!good)p.v=Math.max(0,p.v-2.8*dt)
+ }
  const grip=clamp(p.v/19,0,1)
  const outward=sign*(Math.min(1,bend)*4.55+Math.max(0,bend-1)*1.45)*grip
- const input=(p.steer*6.1*c.steer + p.slip*2.35)*clamp(p.v/13,0,1)
+ const input=(p.steer*(6.1-1.9*p.drift)*c.steer + p.slip*1.55)*clamp(p.v/13,0,1)
  p.lateral=soft(p.lateral,input-outward-(dir?0:p.x*.42)*grip,(7.3-3.45*p.drift)*traction)
  p.x+=p.lateral*dt
  p.scrape=Math.max(0,p.scrape-dt)
@@ -130,7 +139,7 @@ export function step(r,dir,drift,brake,dt,accelerate=false){
   if(!p.scrape&&p.v>3){r.hits++;p.v*=.70;r.collision=.24}
   p.scrape=.38;p.x=Math.sign(p.x)*4.12;p.lateral=-Math.sign(p.x)*1.4;p.v*=1-.65*dt;p.slip*=.81
  }
- if(p.drift>.52&&Math.abs(p.slip)>.15&&!p.scrape&&Math.abs(k)>.003){
+ if(sliding&&p.drift>.52&&Math.abs(p.slip)>.15&&!p.scrape){
   r.driftChain+=p.v*dt;r.driftDistance+=p.v*dt;r.comboTime=.78
  }else{r.comboTime=Math.max(0,r.comboTime-dt);if(!r.comboTime)r.driftChain=0}
  p.s+=p.v*dt*clamp(1+p.x*k-.024*Math.abs(p.slip),.90,1.1)
@@ -151,7 +160,10 @@ export function step(r,dir,drift,brake,dt,accelerate=false){
   const clearance=(c.length+bot.length)*.5
   if(Math.abs(ai.s-p.s)<clearance && Math.abs(ai.x-p.x)<1.95){
    const d=Math.sign(ai.x-p.x)||1
-   if(Math.abs(ai.s-p.s)>clearance-.68&&Math.abs(ai.x-p.x)<1.60){
+   if(controls.stopped){
+    // Keep the stopped car fixed and let the rival pass on the open side.
+    ai.x=p.x+(p.x<0?1.95:-1.95)
+   }else if(Math.abs(ai.s-p.s)>clearance-.68&&Math.abs(ai.x-p.x)<1.60){
     const lead=p.s>ai.s?p:ai,trail=lead===p?ai:p
     trail.s=lead.s-clearance;trail.v=Math.min(trail.v,lead.v*.98)
    }else{

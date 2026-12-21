@@ -90,7 +90,6 @@
  .streaming #dash{bottom:23%;width:min(30vw,17vh)}
  .streaming #controls{bottom:max(2vh,env(safe-area-inset-bottom))}
  .streaming #controls button{height:10vh}
- .streaming #controls #pedals{--gas-height:10vh;--drift-height:7.5vh;--brake-height:9vh;--pedal-size:clamp(13px,4vw,20px)}
  #menu:not([hidden])~#tools{top:10px}
 }
 @media(max-width:370px){

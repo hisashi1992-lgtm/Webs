@@ -68,7 +68,7 @@ export function soundtrack(el,dialog,resize){
   el.music.title=name||'Soundtrack'
   el.music.setAttribute('aria-label','Soundtrack'+(name?' · '+name:''))
   el.music.classList.toggle('assigned',!!name)
-  el.musicTag.textContent=name?'♫  '+name.toUpperCase():'MANUAL THROTTLE'
+  el.musicTag.textContent=name?'♫  '+name.toUpperCase():'AUTO THROTTLE'
  }
  function select(track,car){
   const song=musicFor(track,car)

@@ -1,3 +1,4 @@
+import {HOLD_MS,TURN_MS,DRIFT_SPEED} from './controls.js'
 import {loadValley} from './valley.js'
 import {layouts,raceState,step,cars,clock,clamp} from './race.js'
 import {model,routeGraphic,tach} from './ui.js'
@@ -11,45 +12,49 @@ let state='menu',id=0,opp=1,nightRun=true,track=layouts.findIndex(l=>l.data.slug
 const music=soundtrack(el,dialog,()=>{
  if(world&&state==='ride'){world.resize();world.draw(r,0)}
 })
-const opts={left:false,right:false,accelerate:false,brake:false,drift:false}
-const keys={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'accelerate',ArrowDown:'brake',KeyA:'left',KeyD:'right',KeyW:'accelerate',KeyS:'brake',Space:'drift',ShiftLeft:'drift',ShiftRight:'drift'}
+const opts={left:false,right:false,brake:false}
+const keys={ArrowLeft:'left',ArrowRight:'right',KeyA:'left',KeyD:'right',ArrowDown:'brake',KeyS:'brake',Space:'brake'}
 const fingers=new Map(),down=new Set(),buttons=[...document.querySelectorAll('[data-key]')]
 const vibrate=ms=>{try{navigator.vibrate?.(ms)}catch{}}
-function readInput(){
+function readInput(now,cancelled=false){
  for(const k of Object.keys(opts))opts[k]=false
  for(const code of down)opts[keys[code]]=true
  for(const k of fingers.values())opts[k]=true
+ if(state==='ride')r.controls.set(Number(opts.right)-Number(opts.left),opts.brake,r.p.v,now,cancelled)
  for(const b of buttons){
   const held=opts[b.dataset.key]
   b.classList.toggle('pressed',held)
   b.setAttribute('aria-pressed',String(held))
  }
 }
-function clear(){fingers.clear();down.clear();readInput()}
+function clear(){
+ fingers.clear();down.clear();readInput(performance.now(),true)
+ r?.controls.reset()
+ el.brake.classList.remove('stopped')
+}
 for(const button of buttons){
  button.addEventListener('pointerdown',e=>{
   if(state!=='ride'||e.button!==0)return
-  // Each pedal belongs to its own finger until release, even across a
-  // neighbouring button. Only the left/right steering pair allows sliding.
+  // Capture the brake finger while the steering finger can swap directions.
   e.preventDefault();button.setPointerCapture(e.pointerId);fingers.set(e.pointerId,button.dataset.key)
-  if(button.dataset.key==='drift')vibrate(18)
-  readInput()
+  if(button.dataset.key==='brake')vibrate(10)
+  readInput(e.timeStamp)
  })
  button.addEventListener('pointermove',e=>{
   if(!fingers.has(e.pointerId)||!button.closest('#steering'))return
   const key=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-key]')?.dataset.key
-  if((key==='left'||key==='right')&&key!==fingers.get(e.pointerId)){fingers.set(e.pointerId,key);readInput()}
+  if((key==='left'||key==='right')&&key!==fingers.get(e.pointerId)){fingers.set(e.pointerId,key);readInput(e.timeStamp)}
  })
- for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,e=>{if(fingers.delete(e.pointerId))readInput()})
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,e=>{if(fingers.delete(e.pointerId))readInput(e.timeStamp,type!=='pointerup')})
  button.addEventListener('contextmenu',e=>e.preventDefault())
 }
 addEventListener('keydown',e=>{
  if(e.code==='Escape'&&state==='ride'){e.preventDefault();pause();return}
  if(e.code==='KeyP'&&!e.repeat){if(state==='ride')pause();else if(state==='pause')resume();return}
  if(e.code==='Enter'&&state==='menu'&&!el.dialog.open&&document.activeElement===document.body){start();return}
- if(state==='ride'&&keys[e.code]){e.preventDefault();if(!e.repeat){down.add(e.code);readInput()}}
+ if(state==='ride'&&keys[e.code]){e.preventDefault();if(!e.repeat){down.add(e.code);readInput(e.timeStamp)}}
 })
-addEventListener('keyup',e=>{if(down.delete(e.code))readInput()})
+addEventListener('keyup',e=>{if(down.delete(e.code))readInput(e.timeStamp)})
 addEventListener('blur',()=>{
  clear()
  // Tapping the embedded player's own controls moves focus into its iframe.
@@ -209,9 +214,9 @@ addEventListener('hashchange',()=>{
  else chooseCourse(true)
 })
 el.how.onclick=()=>{
- dialog('How to race',`<p>倒數時可以先按住右下角嘅 <b>ACCELERATE</b>，見到 GO 就起步。放開油門會滑行，按 <b>BRAKE</b> 煞車。轉波係自動嘅。</p>
- <p>左手撳 <b>◀ ▶</b> 扭軚。車速過咗 29 km/h，入彎時保持油門，用另一隻手指按住上面嘅 <b>DRIFT</b>。出彎淨係放開 DRIFT 就可以繼續加速。</p>
- <p>電腦用 <b>W / ↑</b> 加速，<b>A D / ← →</b> 扭軚，<b>Space / Shift</b> 飄移，<b>S / ↓</b> 煞車，<b>P</b> 暫停。</p>
+ dialog('How to race',`<p>見到 <b>GO!</b> 就會自動加速同轉波。左手撳 <b>◀ ▶</b> 扭軚，右手輕撳 <b>BRAKE</b> 減速。按住 ${HOLD_MS/1000} 秒會即停，放手就再起步。</p>
+ <p>車速到 ${Math.ceil(DRIFT_SPEED*3.6)} km/h，輕撳一下 <b>BRAKE</b>，放手後 ${TURN_MS/1000} 秒內撳左或右，車尾就會甩出去。保持方向繼續飄，快速轉去另一邊可以接住飄，放開方向就會回正。</p>
+ <p>電腦用 <b>A D / ← →</b> 扭軚，<b>Space / S / ↓</b> 煞車，<b>P</b> 暫停。</p>
  <button id="ok" class="primary">GOT IT</button>`)
  $('ok').onclick=dismiss
 }
@@ -314,7 +319,10 @@ function updateHud(){
  }
  if(!turn&&n-p.s<105)hint='FINISH'
  if(hint!==lastHint){lastHint=hint;el.warning.innerHTML=hint}
- el.driftTag.textContent=p.s===0&&!opts.accelerate?'HOLD ACCELERATE':r.comboTime>0?'DRIFT  '+Math.floor(r.driftChain)+' m':p.drift>.48?'DRIFT':''
+ const controls=r.controls
+ el.brake.classList.toggle('stopped',controls.stopped)
+ el.driftTag.textContent=controls.stopped?'STOPPED':controls.readyUntil?'TURN TO DRIFT':
+  r.comboTime>0?'DRIFT  '+Math.floor(r.driftChain)+' m':controls.slide?'DRIFT':''
  el.flash.style.opacity=r.collision*3
  if(Math.abs(meterValue-p.rpm)>42){meterValue=p.rpm;tach(el.meter,p.rpm)}
 }
@@ -325,7 +333,7 @@ function frame(now){
  accum+=elapsed
  while(accum>=delta){
   countdown-=delta
-  if(countdown<=0)step(r,Number(opts.right)-Number(opts.left),opts.drift,opts.brake,delta,opts.accelerate)
+  if(countdown<=0)step(r,delta,now)
   accum-=delta
  }
  if(r.hits>prevHits)vibrate(42)
