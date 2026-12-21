@@ -58,7 +58,7 @@ function save(name,value){
 export function soundtrack(el,dialog,resize){
  let enabled=setting('enabled','on')!=='off',volume=Number(setting('volume','45')),audible=true
  if(!Number.isFinite(volume)||volume<0||volume>100)volume=45
- let selection=null,current=null,paused=false,player,ready=false,local,url,wait,notice,version=0
+ let selection=null,current=null,paused=false,player,ready=false,local,url,wait,notice,buffering,pending,version=0
  const files=new Map()
  const loaded=fileStore(store=>store.getAll()).then(rows=>{
   for(const row of rows)files.set(row.id,row.file)
@@ -82,7 +82,8 @@ export function soundtrack(el,dialog,resize){
  }
  function stop(){
   ++version;current=null;ready=false;paused=false
-  clearTimeout(wait)
+  clearTimeout(wait);clearTimeout(buffering)
+  clearTimeout(notice);el.notice.hidden=true;pending=null
   if(player){try{player.destroy()}catch{}player=null}
   el.video.replaceChildren()
   if(local){local.pause();local.removeAttribute('src');local.load();local=null}
@@ -90,6 +91,7 @@ export function soundtrack(el,dialog,resize){
   if(!el.radio.hidden)dock(false)
  }
  function message(text){
+  if(!el.loading.hidden){pending=text;return}
   clearTimeout(notice)
   el.notice.textContent=text;el.notice.hidden=false
   notice=setTimeout(()=>{el.notice.hidden=true},4300)
@@ -104,15 +106,24 @@ export function soundtrack(el,dialog,resize){
  }
  function pause(){
   paused=true
+  clearTimeout(buffering)
   local?.pause()
   if(ready)player.pauseVideo()
+ }
+ // The iframe can be ready while its media is still buffering.
+ function watchPlayback(){
+  clearTimeout(buffering)
+  buffering=setTimeout(()=>{
+   if(!ready||paused||document.hidden||player.getPlayerState?.()===1)return
+   message('音樂未開始，試撳 YouTube 播放鍵，或返車房用 ♫ 加入本機音檔。')
+  },12000)
  }
  function resume(){
   paused=false
   if(document.hidden||!current)return
   const token=version
   if(local)local.play().catch(()=>{if(token===version&&!paused){stop();message('音檔未能播放，請喺 ♫ 重新揀歌。')}})
-  if(ready)player.playVideo()
+  if(ready){watchPlayback();player.playVideo()}
  }
  async function play(){
   if(!selection||!enabled||!audible){stop();return}
@@ -143,7 +154,11 @@ export function soundtrack(el,dialog,resize){
    const target=document.createElement('div')
    el.video.replaceChildren(target)
    wait=setTimeout(fail,15000)
-   const tap=()=>{if(token===version&&!paused)message('撳 YouTube 播放鍵開始音樂。')}
+   const tap=()=>{
+    if(token!==version||paused)return
+    clearTimeout(buffering)
+    message('撳 YouTube 播放鍵開始音樂。')
+   }
    player=new YT.Player(target,{
     width:'100%',height:'100%',videoId:song.id,
     playerVars:{origin:location.origin,playsinline:1,rel:0,loop:1,playlist:song.id},
@@ -154,7 +169,12 @@ export function soundtrack(el,dialog,resize){
       if(!paused)resume()
      },
      onStateChange:e=>{
-      if(token===version&&e.data===1&&(paused||document.hidden))e.target.pauseVideo()
+      if(token!==version)return
+      if(e.data===1){
+       clearTimeout(buffering);pending=null;el.notice.hidden=true
+       if(paused||document.hidden)e.target.pauseVideo()
+      }else if(e.data===3&&!paused)watchPlayback()
+      else if(e.data===2)clearTimeout(buffering)
      },
      onError:fail,onAutoplayBlocked:tap
     }
@@ -221,5 +241,8 @@ export function soundtrack(el,dialog,resize){
  }
  el.endMusic.onclick=stop
  el.music.onclick=settings
- return {play,select,stop,pause,resume,sound(on){audible=on;level()}}
+ return {play,select,stop,pause,resume,
+  loaded(){if(pending){message(pending);pending=null}},
+  sound(on){audible=on;level()}
+ }
 }

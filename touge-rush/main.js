@@ -200,6 +200,7 @@ el.course.onclick=()=>chooseCourse(!!layouts[track].data.sections)
 if(location.hash==='#malaysia')chooseCourse(true)
 addEventListener('hashchange',()=>{
  if(state!=='menu')return
+ if(location.hash==='#fd'){el.dialog.close();inspectCar(1);return}
  const linked=linkedCourse()
  if(linked<0&&location.hash!=='#malaysia'&&location.hash!==duelLink)return
  el.dialog.close()
@@ -274,6 +275,7 @@ async function start(){
   console.error(e);el.loading.hidden=true;menu();dialog('Race unavailable','<p>賽道未能載入，請重新整理再試。</p><button class="primary" id="refresh">RELOAD</button>');$('refresh').onclick=()=>location.reload();return
  }
  el.menu.hidden=el.how.hidden=el.inspect.hidden=el.music.hidden=el.loading.hidden=true;el.hud.hidden=el.world.hidden=el.hold.hidden=false
+ music.loaded()
  sector=-1
  for(const tick of el.line.querySelectorAll('.split'))tick.remove()
  const sections=r.route.data.sections
