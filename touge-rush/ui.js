@@ -3,18 +3,19 @@ export function model(id,ink=false){
  if(id>2)return expandedModel(id)
  const ae=id===0,fd=id===1,paint=cars[id].color
  const roof=ae?'M12 48 18 38 72 30 111 8 166 8 215 29 228 30 229 53 212 58H15Z':fd?'M9 54Q5 32 72 29Q103 6 134 7Q161 7 192 24L218 28Q231 32 231 50L225 58H14Z':'M10 53 13 40 75 29 115 9 154 9 207 25 228 27 231 51 218 58H14Z'
- const glass=ae?'M80 29 113 11 137 11 137 29ZM142 11 165 11 204 28 142 29Z':fd?'M78 29Q107 9 135 10L145 11 150 27ZM149 12Q166 14 184 25L155 27Z':'M83 29 117 12 142 12 144 28ZM147 12 155 12 195 26 149 28Z'
- const dark=ae?'#aeb8d3':fd?'#e89106':'#98a9bf',spokes=ae?8:fd?5:7
+ let glass=ae?'M80 29 113 11 137 11 137 29ZM142 11 165 11 204 28 142 29Z':fd?'M78 29Q107 9 135 10L145 11 150 27ZM149 12Q166 14 184 25L155 27Z':'M83 29 117 12 142 12 144 28ZM147 12 155 12 195 26 149 28Z'
+ let dark=ae?'#aeb8d3':fd?'#e89106':'#98a9bf',spokes=ae?8:fd?5:7
  return `<svg class="model" viewBox="0 0 240 76" aria-hidden="true">
  <ellipse cx="120" cy="62" rx="116" ry="7" fill="#060812" opacity=".75"/>
  ${ae?'':`<path d="M199 27 198 17 216 17 220 29H224L222 15H197L195 22ZM188 11H233V16H192Z" fill="${paint}"/>`}
  <path d="${roof}" fill="${paint}" stroke="#090e1d" stroke-width="2"/>
+ ${fd?'<path d="M16 39Q35 30 73 29L64 33 35 36Z" fill="#080b14" stroke="#111625" stroke-width="2"/>':''}
  <path d="M13 42 193 38 230 35V52L215 59H12Z" fill="${dark}"/>
  <path d="M12 46 227 43 227 51 11 53Z" fill="${ae?'#0c1222':paint}"/>
  ${ae?'<path fill="#141829" d="M7 46H232V52H7ZM8 56H224V61H8Z M17 39H224V42H15Z"/>':'<path fill="#381e3c" opacity=".44" d="M12 54 221 53 214 57 11 59Z M77 36 159 32 153 34Z"/>'}
  <path d="${glass}" fill="#161e30" stroke="#090d19" stroke-width="1.8"/>
  <path d="M95 26 115 14 131 13 111 26ZM155 14 168 21 161 25Z" fill="#4e617e"/>
- <path d="M21 39 75 30 176 30 74 33Z" fill="white" opacity=".85"/>
+ <path d="M21 39 75 30 176 30 74 33Z" fill="white" opacity="${fd?.26:.85}"/>
  <path d="M78 30 76 43 80 54H141L147 29" stroke="#0b0e1966" fill="none" stroke-width="1.6"/>
  <path fill="#181a2b" d="M81 27Q79 23 92 24L94 30H81Z M129 33H140V36H129Z"/>
  <path fill="#ff4733" stroke="#290e14" d="M215 32H230V41H218Z"/>
@@ -53,13 +54,40 @@ export function tach(canvas,rpm){
 }
 
 // Side profiles for the taller hatchback, long Skyline, low NSX and first RX-7.
+const profiles={
+ 7:{
+  shape:'M6 57 7 38 18 33 75 28 111 10 148 10 188 26 229 29 233 50 227 58Z',
+  glass:'M82 28 113 13 137 13 137 28ZM142 13 148 13 179 26 142 27Z',
+  wing:'M197 29 202 21 218 20 223 29H217L214 24H205L202 29ZM191 17H230V22H190Z',
+  dark:'#29303d',spokes:5,alloy:'#9ba6b7'
+ },
+ 8:{
+  shape:'M7 56 10 36 33 31 69 28 99 7Q130 2 157 7L190 24 225 27 231 43 227 58Z',
+  glass:'M76 28 102 10 132 9 133 27ZM138 9 155 10 179 25 138 27Z',
+  wing:'M197 26 199 7H220L223 28H214V12H204L203 26ZM190 5H229V11H190Z M34 32V26L49 25 63 29Z',
+  dark:'#0b338c',spokes:6,alloy:'#ffcb62'
+ },
+ 9:{
+  shape:'M6 59 8 35 69 27 105 5 156 5 190 23 228 26 231 50 221 58Z',
+  glass:'M77 27 108 8 128 8 128 26ZM133 8 156 8 179 24 133 26Z',
+  wing:'M197 24 203 7H220L225 28H218L216 16 206 16 203 25ZM189 3H228V8H189Z M200 11H222V15H200Z',
+  dark:'#9d1021',spokes:10,alloy:'#fff'
+ },
+ 10:{
+  shape:'M4 58 10 43 29 32 66 26 96 10Q115 1 154 7L200 20 225 23 234 47 224 59Z',
+  glass:'M74 26 103 11 138 10 143 25ZM144 10 153 10 186 22 150 24Z',
+  wing:'M193 21 198 14H212L218 25H208L206 17H201L198 22ZM188 12 221 10 223 15 190 17Z',
+  dark:'#656e81',spokes:10,alloy:'#717888'
+ }
+}
 function expandedModel(id){
- const g=id===3,c=id===4,n=id===5,body=cars[id].color
- const shape=g?'M6 55 7 39 18 34 75 29 104 11 148 11 191 27 228 28 234 46 231 59 9 59Z':c?'M12 57 14 42 24 35 71 28 110 5 173 5 201 10 219 32 222 55 206 59H19Z':n?'M5 59 8 46 24 40 64 33 107 14 136 14 178 27 231 30 236 53 220 59Z':'M8 58 11 43 87 30 118 10 156 10 211 29 226 31 230 53 221 59Z'
- const glass=g?'M82 29 106 14 133 14 135 29ZM140 14 150 14 180 27 141 29Z':c?'M78 28 112 9 139 9 135 28ZM145 9 183 10 202 27 141 28Z':n?'M66 34 106 15 134 15 153 24 148 34 142 34 138 19 134 19 135 33ZM153 28 155 23 174 28Z':'M94 29 119 13 141 13 141 29ZM145 13 155 13 196 29 149 29Z'
- const dark=g?'#0d3b91':c?'#beb6a3':n?'#a11e16':'#106c64'
- const wing=g?'M195 29 197 13H222L225 29H219L217 17H201L201 29ZM185 10H234V16H185Z':c?'M184 6 216 4 216 9 191 12Z':n?'M195 19 231 19 232 33 227 33 226 24 191 24Z':'M198 29H232V33H208Z'
- const spokes=c?7:g?6:n?5:8
+ const custom=profiles[id],g=id===3,c=id===4,n=id===5,body=cars[id].color
+ let shape=g?'M6 55 7 39 18 34 75 29 104 11 148 11 191 27 228 28 234 46 231 59 9 59Z':c?'M12 57 14 42 24 35 71 28 110 5 173 5 201 10 219 32 222 55 206 59H19Z':n?'M5 59 8 46 24 40 64 33 107 14 136 14 178 27 231 30 236 53 220 59Z':'M8 58 11 43 87 30 118 10 156 10 211 29 226 31 230 53 221 59Z'
+ let glass=g?'M82 29 106 14 133 14 135 29ZM140 14 150 14 180 27 141 29Z':c?'M78 28 112 9 139 9 135 28ZM145 9 183 10 202 27 141 28Z':n?'M66 34 106 15 134 15 153 24 148 34 142 34 138 19 134 19 135 33ZM153 28 155 23 174 28Z':'M94 29 119 13 141 13 141 29ZM145 13 155 13 196 29 149 29Z'
+ let dark=g?'#0d3b91':c?'#beb6a3':n?'#a11e16':'#106c64'
+ let wing=g?'M195 29 197 13H222L225 29H219L217 17H201L201 29ZM185 10H234V16H185Z':c?'M184 6 216 4 216 9 191 12Z':n?'M195 19 231 19 232 33 227 33 226 24 191 24Z':'M198 29H232V33H208Z'
+ let spokes=c?7:g?6:n?5:8
+ if(custom)({shape,glass,wing,dark,spokes}=custom)
  return `<svg class="model" viewBox="0 0 240 76" aria-hidden="true">
  <ellipse cx="120" cy="62" rx="115" ry="7" fill="#030612"/>
  <path d="${wing}" fill="${body}"/><path d="${shape}" fill="${body}" stroke="#070c19" stroke-width="1.9"/>
@@ -74,10 +102,12 @@ function expandedModel(id){
  <path fill="#ffeac0" d="M11 42 31 39 27 44 11 46Z"/>
  <path fill="#16182a" d="M9 49H27L25 54H9Z"/>
  <path d="${c?'M205 26H216L221 41H207Z':'M218 32H231V41H218Z'}" fill="#ff252c" stroke="#540e1d" stroke-width="1.6"/>
+ ${id===9?'<path d="M128 26V54H161L171 32V25M16 32L49 28M23 29L55 25" stroke="#641621" fill="none" stroke-width="1.6"/><path d="M154 32H166V35H154Z" fill="#841b27"/>':''}
+ ${id===10?'<path d="M72 38 88 35 77 53Z" fill="#0d1421"/><path d="M12 42 37 31 30 39Z" fill="#fff"/>':''}
  ${n?'<path d="M135 45 164 37 158 51 129 53Z" fill="#341924"/>':''}
  ${g?'<path fill="#132859" d="M76 45 87 44 82 54H76ZM188 11H232V14H188Z"/>':''}
  ${c?'<path d="M144 53 149 49 159 49 155 53Z" fill="#de172c"/>':''}
  ${[c?53:51,c?182:188].map(x=>`<g transform="translate(${x},54)"><path d="M-22 1C-22-28 22-28 22 1Z" fill="#050813" stroke="${dark}" stroke-width="2"/><circle r="18.6" fill="#070a10"/><circle r="13.8" fill="#191d2b" stroke="#afbad3" stroke-width="1.5"/>
- ${Array.from({length:spokes},(_,i)=>`<path d="M-2.8-13H2L1.4 0H-1.5Z" fill="${c?'#fff9db':g?'#99a6be':'#d8dfed'}" transform="rotate(${i*360/spokes})"/>`).join('')}
+ ${Array.from({length:spokes},(_,i)=>`<path d="M-2.8-13H2L1.4 0H-1.5Z" fill="${custom?.alloy|| (c?'#fff9db':g?'#99a6be':'#d8dfed')}" transform="rotate(${i*360/spokes})"/>`).join('')}
  <circle r="3.7" fill="${c?'#c51b24':'#8f9baa'}"/></g>`).join('')}</svg>`
 }

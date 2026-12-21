@@ -115,12 +115,17 @@ export function shell(id,s,L,b,m,brakes,ink=false){
    return v(f*u*Math.abs(top.x),mix(mid,h,Math.sin(u*1.95))+.012*(1-u)-u**9*(h-top.y),z)
   }
   // Tangent highlights accentuate the shoulder outside the glass.
-  const pts=[0,.46,.652,.762,.83,.905,.955,1]
+  const pts=[0,.46,.652,.716,.762,.83,.905,.955,1]
   for(let j=1;j<rows.length;j++){
    const a=rows[j-1][0],z=rows[j][0]
    for(let k=1;k<pts.length;k++){
     const u=pts[k-1],d=pts[k]
     const gloss=(q,t)=>{
+     // Black bonnet between the FD's yellow pop-ups and curved front wings.
+     if(fd&&a>=-2.02&&z<=-.983&&d<=.716){
+      const gleam=Math.max(0,1-Math.abs(q-.53-.1*Math.sin(5*t))*6)
+      return color('#080b13').clone().lerp(color('#343a49'),.24+.62*gleam+.14*Math.cos(t*9))
+     }
      const bright=clamp(1-Math.abs(q-.93-.024*Math.sin(4*t))*14)
      return color(paint).clone().lerp(color(high),bright*(f===1?.86:.64)).multiplyScalar(q>.995?.78:1)
     }
@@ -131,9 +136,38 @@ export function shell(id,s,L,b,m,brakes,ink=false){
   for(let j=1;j<rows.length&&rows[j][0]<=-.55;j++){
    const z=rows[j][0],a=rows[j-1][0]
    const lip=(at,u)=>deck(at,u).add(v(0,.004,0))
-   const u=fd||nsx?.46:.762
+   const u=fd?.716:nsx?.46:.762
    b.q(lip(a,u),lip(z,u),lip(z,u+.009),lip(a,u+.009),shade(paint,.55))
    b.q(lip(a,u+.009),lip(z,u+.009),lip(z,u+.026),lip(a,u+.026),shade(paint,1.23))
+  }
+  // Details sit on the same cross-sections as the bonnet.
+  const skin=(z,u,y=.009)=>deck(z,u).add(v(0,y,0))
+  if(fd){
+   for(const z of [-1.55,-1.474,-1.398]){
+    b.q(skin(z,.205),skin(z,.49),skin(z+.048,.48),skin(z+.048,.2),'#03040b')
+    b.rod(skin(z,.205,.015),skin(z,.49,.015),.007,'#444959',4)
+   }
+  }else if(id===8){
+   const a=skin(-1.59,0,.114),p=skin(-1.59,.36,.104),q=skin(-1.04,.29,.018),d=skin(-1.04,0,.018)
+   b.q(a,p,q,d,paint,0,0,1,1,high)
+   b.q(a,p,skin(-1.59,.36),skin(-1.59,0),rubber)
+   b.tri(p,skin(-1.59,.36,-.003),q,low)
+   b.rod(p,a,.013,high,5);b.rod(p,q,.014,paint,5)
+   b.rod(skin(-1.59,0),a,.009,paint,4)
+   b.q(skin(-1.51,.449),skin(-1.51,.626),skin(-1.202,.609),skin(-1.222,.43),deep)
+   for(let k=0;k<4;k++)b.rod(skin(-1.46+k*.063,.446,.018),skin(-1.46+k*.063,.61,.017),.01,low,4)
+  }else if(id===9){
+   for(let k=0;k<5;k++){
+    const z=-1.72+k*.105
+    b.q(skin(z,.041),skin(z+.06,.467),skin(z+.14,.438),skin(z+.09,.041),rubber)
+    b.rod(skin(z,.04,.015),skin(z+.06,.467,.016),.009,low,4)
+   }
+  }else if(id===10){
+   const a=skin(-2.228,.625),c=skin(-1.653,.89,.021),d=skin(-1.945,.895,.017)
+   b.q(a,skin(-1.945,.709,.021),c,d,'#27354a')
+   b.rod(a,d,.028,'#fdf9e9',5);b.rod(d,c,.018,'#d1e3fb',5)
+   b.rod(a,skin(-1.945,.715,.022),.018,'#91a5bf',5)
+   b.q(skin(-1.733,.307),skin(-1.733,.491),skin(-1.375,.384),skin(-1.375,.362),rubber)
   }
   if(ink){
    // Stainless hood edge, fender top and black lower lip. Stay on the
@@ -191,7 +225,11 @@ export function shell(id,s,L,b,m,brakes,ink=false){
   [[101,83,47,48],[216,96,37,37]],
   [[71,67,42,22,1],[67,149,47,14,1]],
   [[226,92,126,15,1]],
-  [[171,162,71,30,1]]
+  [[171,162,71,30,1]],
+  [[97,101,47,49],[226,101,43,46]],
+  [[152,139,115,19,1]],
+  [[110,80,76,19,1],[196,133,64,14,1]],
+  [[117,102,47,47],[240,106,36,36]]
  ][id]
  for(let f of sides)for(const [x,y,w,h,r] of pairs)lens(f<0?x:1000-x,y,w,h,r)
  if(fd||id===3||id===2)lens(500,id===3?18:24,fd?71:id===3?51:32,5,true)
@@ -238,8 +276,15 @@ export function cabin(id,s,b,m,ink=false){
    const e=top(i-1,f,1),g=top(i,f,1)
    if(width<1)b.q(at(i-1,1),at(i,1),g,e,id===6||nsx?rubber:postColor)
    const lowerA=foot(e.z,f),lowerB=foot(g.z,f)
-   const panel=civic&&hatch
-   if(panel)b.q(e,g,lowerB,lowerA,postColor)
+   const panel=(civic||id>=7)&&hatch
+   if(panel){
+    if(id>=7&&i===back+1){
+     const corner=foot(e.z+.22,f,.007)
+     b.tri(e,corner,lowerA,'#192541')
+     b.q(e,g,lowerB,corner,postColor)
+     b.rod(e,corner,.015,rubber,5)
+    }else b.q(e,g,lowerB,lowerA,postColor)
+   }
    else{
     // Tint, a fine belt seal and the sky reflection on each pane.
     const pane=[0,.12,.39,.48,.92,1],tints=ink?['#0a142f','#254374','#516e9d','#162446','#0a132b']:['#111728','#273451','#495a73','#202e43','#111827']
@@ -268,7 +313,7 @@ export function cabin(id,s,b,m,ink=false){
   const head=sample(roof,s.pillar),post=v((head[1]+.006)*f,head[2]-(fd?.077:.048),s.pillar)
   const bottom=foot(s.pillar+(civic?.025:fd?.117:.059),f,.018);bottom.y+=.027
   b.rod(post,bottom,fd?.04:.027,rubber,5)
-  if(!fd&&id!==5&&id!==6&&id!==4){
+  if(id<7&&!fd&&id!==5&&id!==6&&id!==4){
    const a=top(back,f,1),d=foot(a.z+(id===0?.602:.421),f,.008)
    d.y+=.034
    const k=top(roof.length-1,f,1)
@@ -317,7 +362,7 @@ export function cabin(id,s,b,m,ink=false){
  // Hood seams and raised pop-up lights on the 80s/90s coupes.
  for(const f of sides){
   const a=base[0][0],x=f*s.w*.676
-  if(id!==3&&!civic){
+  if(id<7&&id!==3&&!civic){
    const z=a+.154,ht=sample(base,z+.179)[2]+.092,ww=fd?.227:nsx?.258:.279
    const left=x-ww/2,right=x+ww/2
    const p=v(left,ht,z),q=v(right,ht,z),r=v(right,ht-.151,z),t=v(left,ht-.151,z)
@@ -379,7 +424,24 @@ export function spoiler(id,s,L,b,brakes,ink=false){
    for(let j=2;j<8;j++)b.tri(prev[0],prev[j-1],prev[j],col)
   }
  }
- if(ink&&id===0){
+ if(id===7){
+  wing([.21,.48,.712],1.04,2.089,.191,.047,.023,.024)
+  stays([[.592,.889,1.977,.075,0,.163],[.632,.935,2.001,.033,0,.121],[.65,1.021,2.054,.022,0,.099]])
+  b.box(0,1.038,2.185,.621,.021,.009,'#aa0d1e')
+ }else if(id===8){
+  wing([.29,.61,.742],1.205,1.966,.208,.055,.026,.019)
+  stays([[.611,.893,1.862,.085,0,.165],[.668,.981,1.884,.039,0,.144],[.707,1.176,1.91,.024,0,.109],[.711,1.224,1.923,.017,0,.083]])
+  b.box(0,1.203,2.073,.482,.024,.018,'#970e28')
+  brakes.box(0,1.204,2.085,.46,.018,.008,'#ff4532')
+ }else if(id===9){
+  wing([.425,.706],1.244,1.984,.196,.033,.024,0)
+  wing([.417,.711],1.143,1.976,.156,.023,.021,0,rubber,'#3e4550')
+  stays([[.593,.919,1.887,.081,0,.159],[.683,1.025,1.911,.032,0,.196],[.713,1.246,1.95,.021,0,.129],[.717,1.304,1.977,.013,0,.081]])
+ }else if(id===10){
+  wing([.25,.515,.757,.81],1.176,2.108,.226,.064,.027,.069)
+  stays([[.68,.997,2.016,.086,0,.132],[.635,1.076,2.053,.064,0,.112],[.569,1.138,2.096,.039,0,.087]])
+  b.box(0,1.17,2.222,.541,.02,.009,'#c61724')
+ }else if(ink&&id===0){
   wing([.43,.714,.76],.903,1.984,.122,.027,.021,.021,'#11182c','#536380')
   b.box(0,.88,1.962,1.38,.029,.064,rubber)
  }else if(ink&&id===6){

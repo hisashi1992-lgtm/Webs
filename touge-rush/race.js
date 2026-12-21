@@ -7,9 +7,13 @@ export const cars=[
  {name:'GT-R R34',driver:'Skyline',brand:'Nissan',drive:'AWD',color:'#347afa',max:56.5,accel:9.95,steer:.94,grip:.99,slip:.79,red:8100,sound:.8,six:true},
  {name:'Civic EK9',driver:'Type R',brand:'Honda',drive:'FF',color:'#fff5dc',max:46.5,accel:8.95,steer:1.09,grip:1.075,slip:.71,red:8550,sound:1.09},
  {name:'NSX NA1',driver:'NSX',brand:'Honda',drive:'MR',color:'#ff4425',max:54.5,accel:9.3,steer:1.025,grip:1.045,slip:.91,red:8200,sound:1.49},
- {name:'RX-7 FB',driver:'Savanna',brand:'Mazda',drive:'FR',color:'#27c2a1',max:47.8,accel:8.9,steer:1.06,grip:1.02,slip:1.13,red:7350,sound:1.33}
+ {name:'RX-7 FB',driver:'Savanna',brand:'Mazda',drive:'FR',color:'#27c2a1',max:47.8,accel:8.9,steer:1.06,grip:1.02,slip:1.13,red:7350,sound:1.33},
+ {name:'GT-R R32',driver:'BNR32',brand:'Nissan',drive:'AWD',color:'#5a6271',max:53.5,accel:9.7,steer:.98,grip:1.03,slip:.87,red:8000,sound:.84},
+ {name:'Impreza STI',driver:'GC8',brand:'Subaru',drive:'AWD',color:'#1758c6',max:50.5,accel:9.65,steer:1.04,grip:1.09,slip:.86,red:7900,sound:.69},
+ {name:'Lancer Evo VI',driver:'CP9A',brand:'Mitsubishi',drive:'AWD',color:'#e92d29',max:51.5,accel:9.8,steer:1.08,grip:1.07,slip:.83,red:7600,sound:.96},
+ {name:'GT-R R35',driver:'R35',brand:'Nissan',drive:'AWD',color:'#dedfe4',max:62,accel:11.4,steer:.94,grip:1.08,slip:.72,red:7100,sound:.75,six:true}
 ]
-cars.forEach((c,i)=>{c.length=[4.22,4.34,4.34,4.58,4.08,4.44,4.24][i]})
+cars.forEach((c,i)=>{c.length=[4.22,4.34,4.34,4.58,4.08,4.44,4.24,4.54,4.35,4.35,4.71][i]})
 export const tracks=[
  {name:'Akane Pass',jp:'茜峠',time:'Sunset',rank:'Easy',grade:.067,seed:37,pace:.951,
  bends:[[98,95,58],[70,110,-77],[80,90,50],[28,76,-56],[56,142,143],[49,92,-43],[61,105,-107],[38,88,64],[64,115,-76],[48,126,136],[68,80,-39],[45,100,-57],[75,88,45]]},
@@ -21,7 +25,7 @@ export const tracks=[
  bends:[[112,104,82],[42,88,-68],[45,83,70],[76,112,-155],[62,120,149],[34,85,-55],[41,90,64],[59,117,-156],[52,110,144],[65,101,-88],[46,90,75],[60,119,-131],[32,70,43],[30,82,-51],[80,117,146],[55,91,-56],[60,89,75],[60,123,-150],[83,99,65]]},
  {name:'Shio Coast',jp:'潮見岬',time:'Daylight',rank:'Easy',grade:.047,seed:4431,pace:.952,
  bends:[[185,114,-65],[64,119,83],[46,100,-50],[108,85,45],[84,110,-82],[30,94,67],[78,91,-40],[125,124,93],[90,121,-111],[39,95,59],[93,84,-35],[57,89,49],[158,95,-68],[53,88,47],[65,119,-42]]},
- {name:'Yuki Ridge',jp:'雪見岳',time:'Snow',rank:'Hard',grade:.103,seed:3842,pace:1.006,ice:true,
+ {name:'Yuki Ridge',slug:'yuki-ridge',jp:'雪見岳',time:'Snow',rank:'Hard',grade:.103,seed:3842,pace:1.006,ice:true,
  bends:[[101,85,-58],[46,79,78],[43,94,-101],[53,106,146],[39,90,-72],[28,98,63],[38,108,-155],[38,105,151],[36,101,-153],[73,82,71],[25,77,-57],[36,95,102],[30,94,-127],[98,84,68],[27,78,-62],[60,88,71],[21,88,-85],[47,116,158],[55,113,-162],[48,81,52],[36,90,-82],[72,115,147],[37,114,-134],[64,89,86],[35,83,-51]]},
  ...highlandRoutes
 ]

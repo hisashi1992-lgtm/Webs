@@ -8,7 +8,11 @@ const paints=[
  ['#2365df','#85caff','#183a99','#101e59'],
  ['#f5f2e6','#ffffff','#bbb9b7','#666475'],
  ['#f12624','#ff8871','#b00918','#6e1020'],
- ['#19a990','#75edd0','#147165','#133d46']
+ ['#19a990','#75edd0','#147165','#133d46'],
+ ['#5a6271','#c4ccd8','#333b4b','#161b27'],
+ ['#1758c6','#84c8ff','#0d3696','#091b57'],
+ ['#e92d29','#ff9483','#aa1120','#540d1b'],
+ ['#dedfe4','#ffffff','#949ba9','#3f485a']
 ]
 const nightPaints={
  0:['#e9efff','#fffefa','#acbddb','#353e5b'],
@@ -93,7 +97,67 @@ export function finish(id,spec,ink=false){
   }
   function rear(){
    rect(0,0,1000,400,grad(0,400,hi,p,p,lo,hi,p,p,lo,dark))
-   if(id===1){
+   if(id===7){
+    rect(0,32,1000,143,grad(30,145,'#10131e','#404355','#191e2b','#333b46','#15151e'))
+    both(()=>{
+     for(const [x,r] of [[97,62],[226,58]]){
+      oval(x,101,r+5,r+7,'#0c1017','#707182',3)
+      lens(x,101,r)
+     }
+     rect(12,182,147,21,'#df691f',4);rect(159,182,119,21,silver,3)
+     flutes(17,183,256,17)
+     fill('M0 260H286L293 271H0Z','#222a3e')
+    })
+    hatch(357,49,286,132);plate(500,58,222)
+    badge('NISSAN',321,70,65,17);badge('GT',687,100,54,24);badge('R',687,137,47,42,'#ff2539')
+    text('S K Y L I N E',500,228,34,dark)
+    text('S K Y L I N E',500,225,34,'#c3c6cd')
+    rect(0,330,1000,70,grad(330,67,'#0b0d19','#343c4a','#12161d'))
+   }else if(id===8){
+    rect(0,47,1000,130,grad(47,130,lo,p,lo,dark))
+    both(()=>{
+     fill('M0 44L281 50L314 81 293 169 0 173Z',red,'#390d1d',5)
+     fill('M3 54L274 60L297 84 287 101 0 103Z',silver)
+     rect(1,55,108,48,grad(55,48,'#c44619','#ffc258','#fd6921'))
+     flutes(9,60,270,97)
+     fill('M0 106H298L297 111H0Z','#580e23')
+     rect(0,234,324,4,lo)
+    })
+    text('S U B A R U',500,109,39,chrome)
+    badge('IMPREZA',399,156,132,20);badge('STi',636,160,62,34,'#ff226a')
+    hatch(344,196,312,140);plate(500,211,221)
+    rect(0,362,1000,39,black)
+   }else if(id===9){
+    both(()=>{
+     fill('M0 34L252 50Q302 51 319 95L280 166H178L141 118 0 112Z',red,'#411629',5)
+     fill('M11 44L110 50 89 103 0 101Z',grad(43,61,'#bd3418','#ff9c28','#f56b1b'))
+     fill('M203 63L267 65 306 96 288 113 206 106Z',silver)
+     flutes(37,59,215,46);flutes(167,116,105,30)
+     fill('M13 174H302L352 190',null,dark,3)
+     hatch(31,276,156,47)
+     for(let j=0;j<2;j++)rect(42,285+j*17,135,6,lo,3)
+    })
+    fill('M500 46L518 73 500 102 482 73ZM500 102H464L447 130H483ZM500 102H536L553 130H517Z',chrome,dark,2)
+    badge('LANCER',344,164,98,20);badge('EVOLUTION VI',711,191,178,19)
+    hatch(351,205,298,136);plate(500,218,212)
+    rect(0,351,1000,55,grad(351,48,dark,black))
+   }else if(id===10){
+    fill('M0 253L138 273 313 259 368 202H632L687 259 862 273 1000 253V401H0Z',grad(230,170,'#222734','#080b14','#30343d','#090a14'),black,3)
+    both(()=>{
+     for(const [x,y,r] of [[117,102,65],[240,106,51]]){
+      oval(x,y,r+6,r+6,black,'#55536a',3);lens(x,y,r)
+      oval(x,y,.55*r,.55*r,'#410c19','#ff453e',6)
+      oval(x,y,.27*r,.27*r,'#9e1528')
+     }
+     fill('M36 230L238 239 199 257 60 249Z',red,black,3)
+     fill('M314 350L345 316 340 398H311Z',black,'#4a5464')
+     fill('M309 38L338 152 360 172H501',null,lo,3)
+    })
+    hatch(355,181,290,124);plate(500,190,206)
+    oval(500,91,33,32,lo,chrome,6);rect(462,81,76,21,black,6)
+    badge('NISSAN',500,98,69,16);badge('GT',674,145,61,24);badge('R',674,183,52,46,'#cf0b29')
+    rect(452,339,96,31,'#8c1421',4)
+   }else if(id===1){
     // FD. The upper garnish arches over the emblem. The two lamp pods drop
     // below it while the reversing lenses sit in the bumper, next to the plate.
     rect(0,0,1000,400,grad(0,400,hi,p,p,'#ffbf09','#f7ab04',p,'#ffb409',lo,dark))
@@ -295,6 +359,10 @@ export function finish(id,spec,ink=false){
     0:['#484e5c','#191c24','#0e1015','#323642'],
     1:['#f7f9ff','#b9c5d5','#626c7d','#e4e9f3'],
     2:['#ffffff','#a5b2c5','#66677c','#f1f5ff'],
+    7:['#a1afbd','#586279','#2b2e37','#848697'],
+    8:['#ffe696','#eab751','#925020','#f8cd65'],
+    9:['#ffffff','#f3f3f3','#8f98b3','#ffffff'],
+    10:['#a3aab6','#505365','#171b24','#606671'],
     6:['#d7f5fb','#73869c','#1c3644','#6f92a5']
    }
    const metal=grad(25,198,...(alloys[id]||(id===4?['#fff7de','#f3eac8','#d6ccb0','#fff9f3']:id===3?['#a5b0c6','#515668','#292937','#747686']:['#ffffff','#a5aaba','#51576f','#dfe6f9'])))
@@ -327,6 +395,33 @@ export function finish(id,spec,ink=false){
   function front(){
    const paired=fn=>both(fn,512)
    rect(0,0,512,210,grad(0,210,hi,p,lo,p,lo,dark))
+   if(id>=7){
+    const gtr=id===10,sti=id===8,evo=id===9
+    fill(gtr?'M129 10H383L364 74 407 185H105L148 74Z':'M117 24H395L361 79H151Z',black,lo,5)
+    if(!gtr)fill('M111 107H401L370 177H142Z',black,dark,4)
+    for(let j=0;j<7;j++)rect(153,112+j*9,206,4,'#505563')
+    paired(()=>{
+     if(gtr){
+      fill('M4 13L93 1 132 68 78 52Z',silver,black,4)
+      fill('M12 116L107 105 75 177H19Z',black)
+      rect(19,129,65,7,'#f6fcff',4)
+     }else{
+      fill(sti?'M4 21L145 31 147 71 28 68Z':evo?'M6 11L161 33 140 72 34 60Z':'M4 18L145 24 136 69 7 67Z',grad(18,54,'#192436','#d4d8e2','#fcfaf4','#4c5370'),black,4)
+      for(const x of [63,110])oval(x,46,19,17,'#fffade','#c6d9f5',4)
+      fill('M9 24L39 27 34 60 11 58Z','#ffa638')
+      hatch(15,95,97,84)
+      if(sti||evo){
+       oval(64,137,sti?35:28,sti?35:28,grad(101,70,'#8f93b3','#fff7d1','#ffcf61'),chrome,4)
+       oval(62,129,20,9,'#fffef6')
+      }else rect(23,124,77,15,'#bec6d2',3)
+     }
+    })
+    if(evo)fill('M256 29L266 43 256 57 246 43ZM256 57H239L230 71H247ZM256 57H273L282 71H265Z','#ef3030')
+    else if(sti){oval(256,52,23,13,'#133c85',chrome,2);badge('✦',256,58,27,18)}
+    else badge('GT-R',gtr?325:256,56,52,22)
+    rect(0,186,512,27,black)
+    return
+   }
    const wide=id===1||id===5
    if(id===0)rect(0,74,512,140,grad(74,140,'#292837','#080d19','#191b25'))
    if(!wide){rect(139,20,234,55,black,8);rect(153,31,206,4,'#44495d')}
@@ -352,7 +447,7 @@ export function finish(id,spec,ink=false){
    fill('M0 25Q410 18 1024 43L1024 90Q542 40 0 86Z','#0811232c')
    sheen('M0 16Q542 3 1024 16L1024 23Q455 16 0 21Z')
    fill('M0 63L1024 56V60L0 65Z','#ffffff4a')
-   const handle=[620,637,614,605,625,578,630][id],a=handle+18
+   const handle=[620,637,614,605,625,578,630,620,606,553,622][id],a=handle+18
    if(id===0){rect(0,80,1024,130,black);rect(0,93,1024,22,p);rect(0,125,1024,3,'#585866')}
    else if(id!==1&&id!==5){rect(0,109,1024,id===6?28:11,id===6?black:'#11152855');rect(0,107,1024,2,hi)}
    fill('M324 1L313 78 326 164H'+(a-25)+'L'+a+' 13V0',null,'#15131f8a',2)
@@ -366,6 +461,11 @@ export function finish(id,spec,ink=false){
    if(id!==1){
     rect(handle-30,21,38,13,dark,4);rect(handle-29,19,37,6,id===0?black:p,3)
    }
+   if(id===9){
+    fill('M790 4L760 57 709 74 666 164H549',null,'#331421bb',2)
+    rect(703,18,38,13,dark,4);rect(704,16,37,7,p,3)
+   }
+   if(id===10)fill('M277 81L345 59 320 152 295 153Z',black,chrome,3)
    rect(56,44,29,9,'#ffac33',4)
    if(id===4)fill('M978 0L1024 0V87H984Z',grad(0,87,'#730311','#dc1c21','#9d0a1d'))
    else if(id===1){

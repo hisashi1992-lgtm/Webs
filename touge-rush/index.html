@@ -4,23 +4,27 @@
 <meta name="theme-color" content="#080a11"><title>TOUGE RUSH · 峠ラッシュ</title>
 
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='7' fill='%23070a11'/%3E%3Cpath fill='%23ddff36' d='M4 29 13 7h6l-9 22Zm9 0 9-22h6l-9 22Zm9 0 9-22h3l-9 22Z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=pedals1">
+<link rel="stylesheet" href="style.css?v=grid1">
+<link rel="stylesheet" href="music.css?v=grid1">
 <!-- Keep the menu and lazy-loaded 3D world on the same course definitions. -->
 <script type="importmap">
 {
   "imports": {
-    "./race.js": "./race.js?v=pedals1",
-    "./world.js": "./world.js?v=pedals1",
-    "./materials.js": "./materials.js?v=pedals1",
-    "./highlands.js": "./highlands.js?v=pedals1",
-    "./highland-art.js": "./highland-art.js?v=pedals1",
-    "./software.js": "./software.js?v=pedals1",
-    "./vehicle.js": "./vehicle.js?v=pedals1",
-    "./shell.js": "./shell.js?v=pedals1",
-    "./finish.js": "./finish.js?v=pedals1",
-    "./sound.js": "./sound.js?v=pedals1",
-    "./ui.js": "./ui.js?v=pedals1",
-    "./showroom.js": "./showroom.js?v=pedals1"
+    "./chassis.js": "./chassis.js?v=grid1",
+    "./lineup.js": "./lineup.js?v=grid1",
+    "./music.js": "./music.js?v=grid1",
+    "./race.js": "./race.js?v=grid1",
+    "./world.js": "./world.js?v=grid1",
+    "./materials.js": "./materials.js?v=grid1",
+    "./highlands.js": "./highlands.js?v=grid1",
+    "./highland-art.js": "./highland-art.js?v=grid1",
+    "./software.js": "./software.js?v=grid1",
+    "./vehicle.js": "./vehicle.js?v=grid1",
+    "./shell.js": "./shell.js?v=grid1",
+    "./finish.js": "./finish.js?v=grid1",
+    "./sound.js": "./sound.js?v=grid1",
+    "./ui.js": "./ui.js?v=grid1",
+    "./showroom.js": "./showroom.js?v=grid1"
   }
 }
 </script>
@@ -32,7 +36,7 @@
 <symbol id="shrink" viewBox="0 0 24 24"><path d="M9 3v6H3m18 0h-6V3M9 21v-6H3m12 6v-6h6"/></symbol>
 <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path d="M9.4 9a2.7 2.7 0 1 1 4.1 2.2c-1.1.6-1.5 1-1.5 2.1m0 3.5v.05"/></symbol>
 <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
-<symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+<symbol id="closeIcon" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
 <symbol id="flag" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M3 29 7 3h24l-2.7 17H7.6L6 29ZM10 5l-.7 4.3h4.5l.7-4.3zm4 4.3-.7 4.3h4.5l.7-4.3ZM19 5l-.7 4.3h4.5l.7-4.3zm4 4.3-.7 4.3h4.5l.7-4.3Zm-14.3 4.3L8 18h4.5l.7-4.4zm9 0L17 18h4.5l.7-4.4Z"/></symbol>
 <symbol id="edit" viewBox="0 0 24 24"><path d="M4 16 16 4q1.5-1.5 3 0l1 1q1.5 1.5 0 3L8 20l-5 1zM14 6l4 4"/></symbol>
 <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
@@ -54,7 +58,7 @@
   <div class="selectTrack"><div class="eyebrow">COURSE<span id="nation"></span></div>
    <button id="course" aria-haspopup="dialog"><span id="path"></span><span id="courseText"><b id="trackName"></b><span id="courseInfo"></span></span><svg><use href="#down"/></svg></button>
   </div>
-  <div class="race"><div class="eyebrow"><span class="ready"></span>MANUAL THROTTLE</div><button id="start"><svg><use href="#flag"/></svg><span>START RACE</span></button></div>
+  <div class="race"><div class="eyebrow"><span class="ready"></span><span id="musicTag">MANUAL THROTTLE</span></div><button id="start"><svg><use href="#flag"/></svg><span>START RACE</span></button></div>
  </section>
 </main>
 <div id="hud" hidden>
@@ -82,7 +86,7 @@
  <div id="turntable"></div>
  <header><div class="eyebrow"><i class="speed"></i> 3D GARAGE</div>
  <h2 id="modelName" aria-live="polite"></h2><div id="make"></div></header>
- <button id="dismissStudio" aria-label="關閉車房"><svg><use href="#close"/></svg></button>
+ <button id="dismissStudio" aria-label="關閉車房"><svg><use href="#closeIcon"/></svg></button>
  <div class="studioActions">
   <div id="rotateTip"><svg viewBox="0 0 32 22"><path d="M10 4C-3 6-2 15 9 17M22 4C35 6 34 15 21 17L24 13M21 17L26 19M16 1V12"/></svg>Drag to rotate</div>
   <div id="models" aria-label="Cars"></div>
@@ -92,12 +96,19 @@
 </section>
 <nav id="tools">
  <button id="inspect" aria-label="3D Garage" title="3D 車房">3D</button>
+ <button id="music" aria-label="Soundtrack" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M9 18V6L20 3V15M9 10L20 7"/><ellipse cx="6" cy="18" rx="3" ry="2.6" fill="currentColor"/><ellipse cx="17" cy="15" rx="3" ry="2.6" fill="currentColor"/></svg></button>
  <button id="how" aria-label="玩法" title="玩法"><svg><use href="#help"/></svg></button>
  <button id="sound" aria-label="音效" title="音效"><svg><use href="#vol"/></svg></button>
  <button id="screen" aria-label="全螢幕" title="全螢幕"><svg><use href="#expand"/></svg></button>
  <button id="hold" aria-label="暫停" title="暫停" hidden><svg><use href="#pause"/></svg></button>
 </nav>
-<dialog id="dialog"><div class="dHead"><h2 id="title"></h2><button id="close" aria-label="關閉"><svg><use href="#close"/></svg></button></div><div id="content"></div></dialog>
+<aside id="radio" aria-label="YouTube music" hidden>
+ <div id="video"></div>
+ <div class="radioInfo"><div><b id="radioSong"></b><small id="radioArtist"></small></div>
+ <button id="endMusic" aria-label="Stop music" title="Stop music"><svg><use href="#closeIcon"/></svg></button></div>
+</aside>
+<div id="notice" role="status" hidden></div>
+<dialog id="dialog"><div class="dHead"><h2 id="title"></h2><button id="close" aria-label="關閉"><svg><use href="#closeIcon"/></svg></button></div><div id="content"></div></dialog>
 <div id="loading" hidden><i class="speed"></i><b>LOADING</b></div>
-<script type="module" src="main.js?v=pedals1"></script>
+<script type="module" src="main.js?v=grid1"></script>
 </body></html>

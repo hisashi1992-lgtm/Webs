@@ -1,11 +1,16 @@
 import {loadValley} from './valley.js'
 import {layouts,raceState,step,cars,clock,clamp} from './race.js'
 import {model,routeGraphic,tach} from './ui.js'
+import {garageIds,carPair,recordResult,cleared,unlocked,prize,traits,hasWin,refreshWins} from './lineup.js'
+import {soundtrack} from './music.js'
 import * as audio from './sound.js'
 const $=id=>document.getElementById(id)
 const el=Object.fromEntries(Array.from(document.querySelectorAll('[id]'),e=>[e.id,e]))
 let sector=-1
 let state='menu',id=0,opp=1,nightRun=true,track=layouts.findIndex(l=>l.data.slug==="genting"),r,world,last,accum,countdown,call,raf=0
+const music=soundtrack(el,dialog,()=>{
+ if(world&&state==='ride'){world.resize();world.draw(r,0)}
+})
 const opts={left:false,right:false,accelerate:false,brake:false,drift:false}
 const keys={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'accelerate',ArrowDown:'brake',KeyA:'left',KeyD:'right',KeyW:'accelerate',KeyS:'brake',Space:'drift',ShiftLeft:'drift',ShiftRight:'drift'}
 const fingers=new Map(),down=new Set(),buttons=[...document.querySelectorAll('[data-key]')]
@@ -45,10 +50,15 @@ addEventListener('keydown',e=>{
  if(state==='ride'&&keys[e.code]){e.preventDefault();if(!e.repeat){down.add(e.code);readInput()}}
 })
 addEventListener('keyup',e=>{if(down.delete(e.code))readInput()})
-addEventListener('blur',()=>{clear();if(state==='ride')pause()})
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clear();if(state==='ride')pause()}})
+addEventListener('blur',()=>{
+ clear()
+ // Tapping the embedded player's own controls moves focus into its iframe.
+ setTimeout(()=>{if(state==='ride'&&!el.video.contains(document.activeElement)&&!document.hasFocus())pause()},0)
+})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clear();if(state==='ride')pause();else if(state==='menu')music.stop()}})
 addEventListener('resize',()=>{if(world&&state!=='studio'){world.resize();if(r&&state!=='menu')world.draw(r,0)}})
 function dialog(title,html){
+ if(state==='menu')music.stop()
  el.title.textContent=title;el.content.innerHTML=html;el.dialog.showModal();el.dialog.scrollTop=0
 }
 function dismiss(){
@@ -65,7 +75,7 @@ try{
  nightRun=localStorage.getItem(nightKey)!=='off'
  const saved=JSON.parse(localStorage.getItem(choiceKey))
  if(Array.isArray(saved)&&saved.every(Number.isInteger)&&cars[saved[0]]&&cars[saved[1]]&&saved[0]!==saved[1]&&layouts[saved[2]]){
-  ;[id,opp,track]=saved
+  ;[id,opp]=carPair(saved[0],saved[1]);track=saved[2]
  }
 }catch{}
 // Keep old course IDs stable for saved preferences and personal records.
@@ -89,6 +99,8 @@ function flag(my){
 }
 const downIcon='<svg class="choose" aria-hidden="true"><use href="#down"/></svg>'
 function onMenu(save=true){
+ ;[id,opp]=carPair(id,opp)
+ music.select(track,id)
  const course=layouts[track],my=!!course.data.sections,night=my&&nightRun
  el.menu.classList.toggle('nightRun',night)
  if(night)loadValley()
@@ -111,21 +123,34 @@ function onMenu(save=true){
  }
 }
 onMenu(false)
-const handling=['Balanced','High slip','Stable','Launch','Agile','Grip','High slip']
+// Night and original lighting share the same course and the same win.
+function trophy(){
+ const count=cleared()
+ return `<div class="trophy"><span>${unlocked()?'GT-R R35 · UNLOCKED':'SECRET CAR · WIN EVERY COURSE'}</span>
+  <strong>${count} / ${layouts.length}</strong>
+  <div class="wins">${layouts.map((l,i)=>`<i class="${hasWin(i)?'won':''}" title="${l.data.name}"></i>`).join('')}</div></div>`
+}
+addEventListener('storage',e=>{
+ if(e.key===null||e.key.startsWith('tougeRush.win.')){
+  refreshWins()
+  if(state==='menu'&&!el.dialog.open)onMenu(false)
+ }
+})
 function garage(isRival){
  const selected=isRival?opp:id,other=isRival?id:opp
- const order=[selected,...[0,1,2,6,3,4,5].filter(n=>n!==selected)]
+ const order=[selected,...garageIds().filter(n=>n!==selected)]
  dialog(isRival?'AI rival':'Your car',order.map(i=>{
   const c=cars[i]
   return `<button class="option carPick ${i===selected?'selected':''}" aria-pressed="${i===selected}" data-car="${i}">
    ${model(i,nightRun&&!!layouts[track].data.sections)}<span><b>${c.name}</b><small>${c.brand} ${c.driver===c.name.split(' ')[0]?'':c.driver} · ${c.drive}</small></span>
-   <span class="spec"><strong>${Math.round(c.max*3.6)} <small>km/h</small></strong><small>${i===other?'Swap cars':handling[i]}</small></span></button>`
- }).join(''))
- for(let button of el.content.children)button.onclick=()=>{
+   <span class="spec"><strong>${Math.round(c.max*3.6)} <small>km/h</small></strong><small>${i===other?'Swap cars':traits[i]}</small></span></button>`
+ }).join('')+trophy())
+ for(const button of el.content.querySelectorAll('[data-car]'))button.onclick=()=>{
   const pick=+button.dataset.car
   if(isRival){if(pick===id)id=opp;opp=pick}
   else{if(pick===opp)opp=id;id=pick}
   vibrate(8);onMenu();el.dialog.close()
+  if(!isRival||pick===other)music.play()
  }
 }
 el.chooseCar.onclick=()=>garage(false)
@@ -133,7 +158,8 @@ el.rival.onclick=()=>garage(true)
 function chooseCourse(my){
  const groups=[true,false].map(local=>{
   const n=layouts.filter(l=>!!l.data.sections===local).length
-  return `<button aria-pressed="${my===local}" data-region="${local}">${flag(local)}${local?'Malaysia':'Japan'} <small>${n}</small></button>`
+  const won=layouts.filter((l,i)=>!!l.data.sections===local&&hasWin(i)).length
+  return `<button aria-pressed="${my===local}" data-region="${local}">${flag(local)}${local?'Malaysia':'Japan'} <small>${won}/${n}</small></button>`
  }).join('')
  const lighting=my?`<div id="lighting" role="group" aria-label="Genting scenery">
    <button data-night="true" aria-pressed="${nightRun}"><svg viewBox="0 0 24 24"><path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/></svg>Night Run</button>
@@ -144,7 +170,7 @@ function chooseCourse(my){
   const {name,time,rank}=l.data
   return `<button class="option coursePick track${i} ${track===i?'selected':''}" data-track="${i}" aria-pressed="${i===track}">
    <span class="route">${routeGraphic(l)}</span>
-   <span><b>${name}</b><small>${(l.length/1000).toFixed(2)} km · ${my&&nightRun?'Night':time} · ${rank}</small>
+   <span><b>${name}${hasWin(i)?' <em class="winLabel">WON</em>':''}</b><small>${(l.length/1000).toFixed(2)} km · ${my&&nightRun?'Night':time} · ${rank}</small>
    <small class="bends">${l.turns.length} turns · ↓ ${Math.round(-l.points[l.length].y)} m</small></span></button>`
  }).join('')
  const html='<div id="regions" role="group" aria-label="Region">'+groups+'</div>'+lighting+choices
@@ -163,7 +189,7 @@ function chooseCourse(my){
   el.content.querySelector('#lighting [aria-pressed="true"]').focus({preventScroll:true})
  }
  for(const button of el.content.querySelectorAll('[data-track]'))button.onclick=()=>{
-  track=Number(button.dataset.track);onMenu();vibrate(9);el.dialog.close()
+  track=Number(button.dataset.track);onMenu();vibrate(9);el.dialog.close();music.play()
   const slug=layouts[track].data.slug
   if(slug||location.hash==='#malaysia'||linkedCourse()>=0){
    try{history.replaceState(null,'',location.pathname+location.search+(slug?'#'+slug:''))}catch{}
@@ -187,7 +213,7 @@ el.how.onclick=()=>{
  <button id="ok" class="primary">GOT IT</button>`)
  $('ok').onclick=dismiss
 }
-el.sound.onclick=()=>{const on=audio.toggle();el.sound.querySelector('use').setAttribute('href',on?'#vol':'#mute');el.sound.setAttribute('aria-pressed',on);if(on)audio.cue()}
+el.sound.onclick=()=>{const on=audio.toggle();music.sound(on);el.sound.querySelector('use').setAttribute('href',on?'#vol':'#mute');el.sound.setAttribute('aria-pressed',on);if(on)audio.cue()}
 if(!document.fullscreenEnabled)el.screen.hidden=true
 el.screen.onclick=async()=>{
  try{
@@ -198,32 +224,40 @@ el.screen.onclick=async()=>{
 }
 document.addEventListener('fullscreenchange',()=>{el.screen.querySelector('use').setAttribute('href',document.fullscreenElement?'#shrink':'#expand')})
 function menu(){
- state='menu';cancelAnimationFrame(raf);audio.silence();clear();el.dialog.close()
- el.hud.hidden=el.hold.hidden=el.world.hidden=true;el.menu.hidden=el.how.hidden=el.inspect.hidden=false
+ state='menu';music.stop();cancelAnimationFrame(raf);audio.silence();clear();el.dialog.close()
+ el.hud.hidden=el.hold.hidden=el.world.hidden=true;el.menu.hidden=el.how.hidden=el.inspect.hidden=el.music.hidden=false
+ onMenu(false)
 }
 function pause(){
  if(state!=='ride')return
- state='pause';clear();audio.silence();cancelAnimationFrame(raf)
+ state='pause';music.pause();clear();audio.silence();cancelAnimationFrame(raf)
  dialog('Paused','<button class="primary" id="resume">RESUME</button><button class="secondary" id="again">RESTART</button><button class="secondary" id="exit">GARAGE</button>')
  $('resume').onclick=resume;$('again').onclick=start;$('exit').onclick=menu
 }
 el.hold.onclick=pause
-function resume(){el.dialog.close();state='ride';audio.init();last=performance.now();raf=requestAnimationFrame(frame)}
+function resume(){el.dialog.close();state='ride';audio.init();music.resume();world.resize();last=performance.now();raf=requestAnimationFrame(frame)}
 function finish(){
- state='end';audio.silence();clear();audio.cue(r.won?987:349,.8)
+ state='end';music.stop();audio.silence();clear();audio.cue(r.won?987:349,.8)
+ const result=recordResult(track,r.won)
  let best=null
  try{const key='tougeRush.time.'+track+'.'+id;best=Number(localStorage.getItem(key));if(!best||best>r.p.time){best=r.p.time;localStorage.setItem(key,best)}}catch{}
  dialog(r.won?'Victory · 1st':'Finish · 2nd',`<p>${r.route.data.name}　 ${cars[id].name} vs ${cars[opp].name}</p>
  <div class="stat">時間<strong>${clock(r.p.time)}</strong></div>
  ${best?'<div class="stat">個人最佳<strong>'+clock(best)+'</strong></div>':''}
  <div class="stat">飄移距離<strong>${Math.round(r.driftDistance)} m</strong></div>
- <button class="primary" id="again">RACE AGAIN</button><button class="secondary" id="exit">GARAGE</button>`)
+ ${trophy()}
+ ${result.saved===false?'<p>儲存空間無法使用，今次勝場只會喺本頁保留。</p>':''}
+ ${result.unlocked?`<div class="reward">${model(prize)}<span>NEW CAR<br><b>GT-R R35</b></span></div>
+ <button class="primary" id="drivePrize">USE GT-R R35</button>`:''}
+ <button class="${result.unlocked?'secondary':'primary'}" id="again">RACE AGAIN</button><button class="secondary" id="exit">GARAGE</button>`)
+ if(result.unlocked)$('drivePrize').onclick=()=>{id=prize;onMenu();menu()}
  $('again').onclick=start;$('exit').onclick=menu
 }
 el.start.onclick=start
 async function start(){
  if(state==='loading')return
- state='loading';el.dialog.close();el.loading.hidden=false;audio.init();audio.cue(480,.17);clear();vibrate(15)
+ refreshWins();[id,opp]=carPair(id,opp)
+ state='loading';el.dialog.close();music.select(track,id);music.play();el.loading.hidden=false;audio.init();audio.cue(480,.17);clear();vibrate(15)
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
  try{
   if(!world)world=(await import('./world.js')).createWorld(el.world)
@@ -233,11 +267,13 @@ async function start(){
    const image=loadValley()
    if(image.decode)await image.decode().catch(()=>{})
   }
+  el.world.hidden=false
+  el.menu.hidden=true
   world.prepare(r);world.draw(r,0)
  }catch(e){
   console.error(e);el.loading.hidden=true;menu();dialog('Race unavailable','<p>賽道未能載入，請重新整理再試。</p><button class="primary" id="refresh">RELOAD</button>');$('refresh').onclick=()=>location.reload();return
  }
- el.menu.hidden=el.how.hidden=el.inspect.hidden=el.loading.hidden=true;el.hud.hidden=el.world.hidden=el.hold.hidden=false
+ el.menu.hidden=el.how.hidden=el.inspect.hidden=el.music.hidden=el.loading.hidden=true;el.hud.hidden=el.world.hidden=el.hold.hidden=false
  sector=-1
  for(const tick of el.line.querySelectorAll('.split'))tick.remove()
  const sections=r.route.data.sections
@@ -300,7 +336,7 @@ function frame(now){
 // Optional close-up inspection of the same mesh used on the mountain.
 async function inspectCar(i){
  if(state!=='menu')return
- state='loading';el.loading.hidden=false
+ state='loading';music.stop();el.loading.hidden=false
  try{
   const [modelView,raceView]=await Promise.all([import('./showroom.js'),import('./world.js')])
   if(!world)world=raceView.createWorld(el.world)
@@ -313,6 +349,7 @@ async function inspectCar(i){
    if(location.hash==='#fd')history.replaceState(null,'',location.pathname+location.search)
    state='menu';el.tools.hidden=el.menu.hidden=false;el.world.hidden=true
    el.inspect.focus({preventScroll:true})
+   if(pick!==null)music.play()
   },nightRun&&!!layouts[track].data.sections)
  }catch(err){
   console.error(err);el.studio.hidden=true;el.tools.hidden=false;menu()

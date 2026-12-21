@@ -14,7 +14,7 @@ export function createWorld(node){
  node.replaceChildren(canvas)
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches
  const cam=new T.PerspectiveCamera(58,1,.12,700),scene=new T.Scene()
- let city,player,rival,ink=false,level=-1,quality=1,frames=0,sample=0,slide=0,smokes=[],burst=0
+ let gridRoom=0,city,player,rival,ink=false,level=-1,quality=1,frames=0,sample=0,slide=0,smokes=[],burst=0
  const smokeMap=texture(64,64,c=>{
   const g=c.createRadialGradient(32,32,2,32,32,31)
   g.addColorStop(0,'#e2e8fa');g.addColorStop(.47,'#e0e5f696');g.addColorStop(1,'#e0e3ff00')
@@ -25,7 +25,10 @@ export function createWorld(node){
   scene.add(s);s.visible=false;smokes.push(s)
  }
  function resize(){
-  let w=innerWidth,h=innerHeight
+  let w=node.clientWidth||innerWidth,h=node.clientHeight||innerHeight
+  // A larger canvas shifts the vanishing point away from the music dock.
+  // Pull the starting grid back just enough to keep both cars in view.
+  gridRoom=w>innerWidth?Math.min(5,Math.max(0,(216+h*.46-w/2)*.064)):0
   cam.aspect=w/h
   const scale=Math.min(gl?Math.min(devicePixelRatio,1.6):1,Math.sqrt((gl?1570000:490000)/(w*h)))*quality
   renderer.setSize(Math.floor(w*scale),Math.floor(h*scale),false)
@@ -65,7 +68,7 @@ export function createWorld(node){
   slide+=(p.x-slide)*(dt===0?1:1-Math.exp(-6.8*dt))
   const intro=1-clamp(p.s/57,0,1),offset=portrait?Math.max(0,4.98/cam.aspect-5):ink?Math.max(.34,6.7/cam.aspect-4):.34
   const room=ink&&portrait?(1-intro)*(Math.max(0,.48/cam.aspect-1)*4+1.5*Math.abs(p.slip)):0
-  const back=(portrait?7.1:ink?5.94:6.45)+intro*offset+room,high=(portrait?2.29:2.245)+intro*offset*.31
+  const back=(portrait?7.1:ink?5.94:6.45)+intro*(offset+gridRoom)+room,high=(portrait?2.29:2.245)+intro*(offset+gridRoom)*.31
   const a=route.at(p.s-back,slide*(portrait?.95:.84)*(1-intro*(ink||portrait?1:.58)))
   const shimmy=r.collision*(Math.random()-.5)*.8
   cam.position.set(a.x+shimmy,a.y+high+shimmy*.6,a.z)

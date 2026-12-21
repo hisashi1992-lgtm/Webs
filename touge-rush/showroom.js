@@ -3,8 +3,7 @@ import {cars,clamp} from './race.js'
 import {texture,freeTree} from './geometry.js'
 import {vehicle} from './vehicle.js'
 
-const codes=['AE86','FD','FC','R34','EK9','NSX','FB']
-const names=['Trueno','FD3S','FC3S','Skyline','Type R','NA1','Savanna']
+import {garageIds,badges} from './lineup.js'
 const stage=()=>texture(1024,1024,(c,w,h)=>{
  const sky=c.createLinearGradient(0,0,0,h)
  for(const [p,col] of [[0,'#080c17'],[.21,'#1a2231'],[.48,'#414b5c'],[.56,'#546072'],[.65,'#353d4c'],[.91,'#10141f'],[1,'#0b0d15']])sky.addColorStop(p,col)
@@ -26,13 +25,13 @@ export function showroom(renderer,initial,leave,nightRun=false){
  scene.fog=new T.Fog(0x202737,30,40)
  const $=id=>document.getElementById(id)
  const view=$('studio'),switches=$('models'),brake=$('testBrake')
- const events=new AbortController()
+ const events=new AbortController(),ids=garageIds()
  function on(target,type,fn){target.addEventListener(type,fn,{signal:events.signal})}
- let car,id,angle=.14,tilt=.117,active=null,frame=0,lit=false
+ let car,id,angle=initial===1?-2.32:.49,tilt=initial===1?.24:.166,active=null,frame=0,lit=false
  function draw(){
   frame=0
   const ratio=cam.aspect,d=9.4,a=Math.abs(Math.sin(angle)),b=Math.abs(Math.cos(angle))
-  const h=id===4?1.44:id===3?1.35:id===0?1.31:1.24
+  const h=id>=7?1.39:id===4?1.44:id===3?1.35:id===0?1.31:1.24
   const depth=(cars[id].length/2)*b+.9*a
   const width=(cars[id].length*a+1.92*b)/(d-1.99*Math.pow(b,6))
   const height=(h+depth*Math.sin(tilt)*1.54)/(d-depth*.75)
@@ -74,17 +73,18 @@ export function showroom(renderer,initial,leave,nightRun=false){
   removeCar()
   id=i;car=vehicle(i,nightRun);scene.add(car.root)
   $('modelName').textContent=cars[i].name
-  $('make').textContent=cars[i].brand+' '+names[i]+'  ·  '+cars[i].drive
-  for(let j=0;j<cars.length;j++)switches.children[j].setAttribute('aria-pressed',String(j===i))
+  $('make').textContent=cars[i].brand+' '+cars[i].driver+'  ·  '+cars[i].drive
+  ids.forEach((n,j)=>switches.children[j].setAttribute('aria-pressed',String(n===i)))
   illuminate()
  }
  function close(pick){
   events.abort();cancelAnimationFrame(frame);removeCar();scene.background.dispose()
   view.hidden=true;leave(pick)
  }
- switches.replaceChildren(...codes.map((name,i)=>{
+ switches.style.setProperty('--count',ids.length)
+ switches.replaceChildren(...ids.map(i=>{
   const key=document.createElement('button')
-  key.textContent=name;key.setAttribute('aria-label',cars[i].name)
+  key.dataset.car=i;key.textContent=badges[i];key.setAttribute('aria-label',cars[i].name)
   on(key,'click',()=>select(i))
   return key
  }))

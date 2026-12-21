@@ -36,14 +36,14 @@ function exhaust(b,L,[x,y,r,h=r]){
  }
 }
 export function vehicle(id,nightRun=false,gpu=true){
- const ink=nightRun&&[0,1,2,6].includes(id)
+ const ink=nightRun&&id!==4&&id!==5
  const root=new T.Group(),body=new T.Group(),b=new Batch(),trim=new Batch(),lights=new Batch()
  const spec=bodies[id],L=cars[id].length/2,atlas=finish(id,spec,ink)
  root.add(body)
  const centre=shell(id,spec,L,b,trim,lights,ink)
  cabin(id,spec,b,trim,ink)
  spoiler(id,spec,L,b,lights,ink)
- for(const tip of spec.tips)exhaust(b,L,tip)
+ for(const tip of spec.tips)exhaust(b,id>=7?L+.078:L,tip)
  const paint=b.mesh(),panels=trim.mesh(atlas),lamp=lights.mesh()
  body.add(paint,panels,lamp)
  const glint={value:0}
