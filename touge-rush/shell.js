@@ -162,6 +162,18 @@ export function shell(id,s,L,b,m,brakes,ink=false){
     b.q(skin(z,.041),skin(z+.06,.467),skin(z+.14,.438),skin(z+.09,.041),rubber)
     b.rod(skin(z,.04,.015),skin(z+.06,.467,.016),.009,low,4)
    }
+  }else if(id===11){
+   // Follow the bonnet tessellation so the swept lamps stay flush.
+   const tip=skin(-1.621,.955,.006)
+   for(let k=2;k<pts.length;k++){
+    const u=pts[k-1],d=pts[k]
+    const near=q=>skin(start,q,.005),mid=q=>skin(-1.854,q,.005)
+    if(u>=.716){
+     b.q(near(u),near(d),mid(d),mid(u),u>.955?rubber:'#dce5ea',0,0,1,1,'#67738e')
+     b.tri(mid(u),mid(d),tip,u>.95?rubber:'#8899af')
+    }else b.tri(near(u),near(d),mid(.716),'#b4cadc')
+   }
+   b.rod(skin(-1.854,.716,.005),tip,.006,rubber,4)
   }else if(id===10){
    const a=skin(-2.228,.625),c=skin(-1.653,.89,.021),d=skin(-1.945,.895,.017)
    b.q(a,skin(-1.945,.709,.021),c,d,'#27354a')
@@ -174,6 +186,7 @@ export function shell(id,s,L,b,m,brakes,ink=false){
    // original stations so the accents follow each car's actual contours.
    for(let j=1;j<rows.length;j++){
     const a=rows[j-1][0],z=rows[j][0],lit=(a<-.8||a>.56)
+    if(id===11&&z<=-1.621)continue
     const at=(t,u)=>deck(t,u).add(v(0,.005,0))
     b.q(at(a,.955),at(z,.955),at(z,.973),at(a,.973),lit?'#f8edce':high)
     if(lit)b.q(at(a,.746),at(z,.81),at(z,.85),at(a,.751),shade(high,1.11))
@@ -229,7 +242,8 @@ export function shell(id,s,L,b,m,brakes,ink=false){
   [[97,101,47,49],[226,101,43,46]],
   [[152,139,115,19,1]],
   [[110,80,76,19,1],[196,133,64,14,1]],
-  [[117,102,47,47],[240,106,36,36]]
+  [[117,102,47,47],[240,106,36,36]],
+  [[63,29,41,15,1],[146,45,41,9,1],[64,111,41,7,1]]
  ][id]
  for(let f of sides)for(const [x,y,w,h,r] of pairs)lens(f<0?x:1000-x,y,w,h,r)
  if(fd||id===3||id===2)lens(500,id===3?18:24,fd?71:id===3?51:32,5,true)
@@ -274,11 +288,11 @@ export function cabin(id,s,b,m,ink=false){
     }
    }
    const e=top(i-1,f,1),g=top(i,f,1)
-   if(width<1)b.q(at(i-1,1),at(i,1),g,e,id===6||nsx?rubber:postColor)
+   if(width<1)b.q(at(i-1,1),at(i,1),g,e,id===6||nsx||id===11&&hatch?rubber:postColor)
    const lowerA=foot(e.z,f),lowerB=foot(g.z,f)
    const panel=(civic||id>=7)&&hatch
    if(panel){
-    if(id>=7&&i===back+1){
+    if(id>=7&&id!==11&&i===back+1){
      const corner=foot(e.z+.22,f,.007)
      b.tri(e,corner,lowerA,'#192541')
      b.q(e,g,lowerB,corner,postColor)
@@ -331,6 +345,15 @@ export function cabin(id,s,b,m,ink=false){
    b.rod(p,v(f*.748,.912,.655),.027,rubber,4)
   }
   if(id===6)b.rod(top(4,f,1).add(v(0,-.026,0)),foot(.71,f,.012),.039,paint,5)
+  if(id===11){
+   const pillar=foot(1.097,f,.014),edge=top(5,f,1)
+   b.rod(edge,pillar,.024,rubber,4)
+   // The garnishes sit directly on the sloping sides of the hatch.
+   const upper=top(7,f,1),lower=top(8,f,1)
+   const seam=top(8,f,.912)
+   b.rod(upper,lower,.009,'#fc2341',4,.015)
+   b.rod(top(7,f,.909),seam,.009,rubber,4)
+  }
   if(civic){
    const p=top(roof.length-1,f,1),q=top(roof.length-2,f,1)
    const z=base.at(-1)[0]
@@ -424,7 +447,19 @@ export function spoiler(id,s,L,b,brakes,ink=false){
    for(let j=2;j<8;j++)b.tri(prev[0],prev[j-1],prev[j],col)
   }
  }
- if(id===7){
+ if(id===11){
+  // Small roof spoiler following the glass, integrated third brake light.
+  wing([.28,.54,.658],1.468,1.481,.237,.041,-.012,.04)
+  for(const f of sides){
+   const a=v(f*.63,1.399,1.52),c=v(f*.65,1.417,1.334)
+   b.tri(a,c,v(f*.654,1.309,1.526),rubber)
+   b.rod(c,a,.019,paint,5)
+  }
+  b.box(0,1.428,1.595,.55,.036,.02,rubber)
+  b.box(0,1.433,1.61,.496,.018,.012,'#b91424')
+  brakes.box(0,1.433,1.619,.489,.017,.009,'#ff473c')
+  b.rod(v(0,1.476,1.091),v(0,1.554,1.215),.051,rubber,6,.013)
+ }else if(id===7){
   wing([.21,.48,.712],1.04,2.089,.191,.047,.023,.024)
   stays([[.592,.889,1.977,.075,0,.163],[.632,.935,2.001,.033,0,.121],[.65,1.021,2.054,.022,0,.099]])
   b.box(0,1.038,2.185,.621,.021,.009,'#aa0d1e')

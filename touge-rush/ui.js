@@ -1,5 +1,6 @@
 import {cars} from './race.js'
 export function model(id,ink=false){
+ if(id===11)return myviProfile(cars[id].color)
  if(id>2)return expandedModel(id)
  const ae=id===0,fd=id===1,paint=cars[id].color
  const roof=ae?'M12 48 18 38 72 30 111 8 166 8 215 29 228 30 229 53 212 58H15Z':fd?'M9 54Q5 32 72 29Q103 6 134 7Q161 7 192 24L218 28Q231 32 231 50L225 58H14Z':'M10 53 13 40 75 29 115 9 154 9 207 25 228 27 231 51 218 58H14Z'
@@ -110,4 +111,25 @@ function expandedModel(id){
  ${[c?53:51,c?182:188].map(x=>`<g transform="translate(${x},54)"><path d="M-22 1C-22-28 22-28 22 1Z" fill="#050813" stroke="${dark}" stroke-width="2"/><circle r="18.6" fill="#070a10"/><circle r="13.8" fill="#191d2b" stroke="#afbad3" stroke-width="1.5"/>
  ${Array.from({length:spokes},(_,i)=>`<path d="M-2.8-13H2L1.4 0H-1.5Z" fill="${custom?.alloy|| (c?'#fff9db':g?'#99a6be':'#d8dfed')}" transform="rotate(${i*360/spokes})"/>`).join('')}
  <circle r="3.7" fill="${c?'#c51b24':'#8f9baa'}"/></g>`).join('')}</svg>`
+}
+
+// Five-door hatch profile with the same two-tone rims as the race model.
+function myviProfile(paint){
+ return `<svg class="model" viewBox="0 0 240 76" aria-hidden="true">
+ <ellipse cx="120" cy="63" rx="115" ry="7" fill="#050812"/>
+ <path fill="${paint}" stroke="#110c18" stroke-width="1.5" d="M6 60 8 43Q11 34 28 31L57 26 87 7Q97 2 114 2L174 3 197 6 206 4 211 7 202 10 222 29 227 46 231 56 223 61H9Z"/>
+ <path fill="#0d1527" d="M61 27 91 8 113 5 168 6 192 10 208 24 169 19 117 23Z"/>
+ <path fill="#52648a" d="M71 24 95 9 116 7 104 21ZM140 8 166 8 181 17 139 20Z"/>
+ <path fill="#101222" d="M127 5H133L137 22H130Z M66 26 70 21 81 22 83 26Z M8 47H24L19 56H8Z"/>
+ <path fill="#740d2d" d="M11 46 96 37 185 28 221 29 225 48 212 60H10Z"/>
+ <path fill="${paint}" d="M53 44 89 41 183 32 183 48 74 55Z"/>
+ <path fill="none" stroke="#51172a" stroke-width="1.4" d="M68 28 66 43 73 55H132L134 22M132 55H154L178 26 174 18"/>
+ <path fill="#ffdfe4" d="M23 34 62 27 191 21 80 28Z M111 29H124V32H111Z M159 25H170V28H159Z"/>
+ <path fill="#ff3145" stroke="#740e25" d="M203 19 219 23 225 38 215 38Z"/>
+ <path fill="#f8f9ff" d="M11 39 37 31 27 39 12 43Z M214 28H222V31H216Z M9 48H13V54H9Z"/>
+ <path fill="#151420" d="M5 57H229L224 62H8Z"/>
+ ${[51,190].map(x=>`<g transform="translate(${x} 55)">
+ <circle r="19.8" fill="#070913"/><circle r="12.8" fill="#242737" stroke="#cad3e1" stroke-width="1.4"/>
+ ${Array.from({length:5},(_,j)=>`<path d="M-2 0 -6 -11 -2 -12 0 -5 3 -12 5 -11 2 0Z" transform="rotate(${72*j})" fill="#c4ccda"/>`).join('')}
+ <circle r="3.1" fill="#626b82"/></g>`).join('')}</svg>`
 }

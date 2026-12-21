@@ -12,7 +12,8 @@ const paints=[
  ['#5a6271','#c4ccd8','#333b4b','#161b27'],
  ['#1758c6','#84c8ff','#0d3696','#091b57'],
  ['#e92d29','#ff9483','#aa1120','#540d1b'],
- ['#dedfe4','#ffffff','#949ba9','#3f485a']
+ ['#dedfe4','#ffffff','#949ba9','#3f485a'],
+ ['#ce1c42','#ff8291','#8c0a30','#490b22']
 ]
 const nightPaints={
  0:['#e9efff','#fffefa','#acbddb','#353e5b'],
@@ -95,9 +96,51 @@ export function finish(id,spec,ink=false){
    rect(479,y,42,34,'#36303a',9);rect(481,y+1,38,31,chrome,8);rect(484,y+3,32,27,base,6)
    fill('M487 '+(y+3)+'l4 1 3 10h12l3 -10 4 -1 -2 27h-4l-1 -11h-12l-1 11h-4Z',chrome)
   }
+  function perodua(x,y,r){
+   c.save();c.translate(x,y);c.scale(r/30,r/30)
+   oval(0,0,30,22,'#11212a','#202532',4)
+   oval(0,0,29,21,'#102329',grad(-21,42,'#fff','#8792a0','#e6f4fa'),3)
+   fill('M-25 1Q-25 -17 2 -17Q-12 -7 -13 13Q-23 9 -25 1Z','#139363')
+   fill('M-8 16Q-6 -15 11 -15Q24 -15 24 -3Q23 7 1 9L-1 16Z','#e32a35',chrome,2)
+   fill('M4 2Q7 -10 15 -9Q23 -2 4 2Z','#182631')
+   c.restore()
+  }
+  function myviPlate(x,y,w){
+   const h=w*.235
+   rect(x-w/2-3,y-3,w+6,h+6,'#303342',4)
+   rect(x-w/2,y,w,h,'#07080a',3)
+   text(spec.plate,x,y+h*.78,h*.77,'#f6f7fa','bold','sans-serif',w*.91)
+  }
   function rear(){
    rect(0,0,1000,400,grad(0,400,hi,p,p,lo,hi,p,p,lo,dark))
-   if(id===7){
+   if(id===11){
+    // Swept combination lamps, scalloped tailgate and black lower valance.
+    rect(0,0,1000,400,grad(0,400,lo,p,'#e82b48',p,lo,hi,p,p,lo,dark))
+    fill('M151 13H849L793 104 755 197Q500 220 245 197L203 113Z',grad(25,179,p,'#ea3051',p,lo),dark,3)
+    fill('M213 80L389 101H611L787 80 735 151H265Z',grad(87,65,lo,dark,lo))
+    fill('M198 53L439 65H561L802 53 755 73 579 81H421L245 73Z',grad(53,28,'#202532','#444451','#090c14'))
+    fill('M210 61L440 69H560L790 61 756 68 569 78H431L244 68Z',silver)
+    both(()=>{
+     fill('M0 0L102 2 143 26 262 45 216 86 149 97 124 134 6 124Z',grad(4,130,'#511229','#b6031e','#700215','#2d0715'),black,5)
+     fill('M5 5L91 10 127 35 228 49 205 63 103 53 78 35 25 35 17 105 1 111Z','#ff303f')
+     fill('M11 55L80 53 120 69 201 71 177 87 109 92 90 101 3 95Z',grad(50,51,'#a2a8b3','#fffdeb','#737986'),'#61091b',3)
+     flutes(14,59,73,33)
+     fill('M4 100L116 104 106 125 2 116Z','#ed1c30')
+     fill('M22 11L83 16 101 30 48 24Z','#ffb2af')
+     fill('M50 164L180 142 217 186 127 161Z','#f99eb04d')
+     fill('M8 248L147 256 188 336 58 313Z',grad(242,90,dark,black,'#1a1d24'),lo,3)
+     fill('M23 257L91 263 121 311 64 302Z',red,'#100f18',3)
+     fill('M45 268L82 272 101 299 65 292Z','#fe2639')
+     for(let j=0;j<4;j++)rect(104+j*5,269+j*12,35,4,'#4a414d',2)
+     oval(242,275,7,7,lo,hi,1.5)
+    })
+    perodua(500,54,34)
+    myviPlate(500,99,271)
+    badge('MYVI',831,155,112,24,chrome)
+    fill('M0 328L105 335 256 308H744L895 335 1000 328V400H0Z',grad(305,89,'#252630','#0b0d16','#1b1f28','#07080f'))
+    fill('M151 367L273 320H727L849 367 716 342H284Z',grad(320,47,'#9fa7b8','#434856','#121620'))
+    for(let i=0;i<6;i++)fill('M'+(304+77*i)+' 351l-7 48h15v-46Z','#363c48')
+   }else if(id===7){
     rect(0,32,1000,143,grad(30,145,'#10131e','#404355','#191e2b','#333b46','#15151e'))
     both(()=>{
      for(const [x,r] of [[97,62],[226,58]]){
@@ -349,9 +392,9 @@ export function finish(id,spec,ink=false){
    if(id!==5)for(let j=1;j<=10;j++)rect(14,14+j*20,484,1.15,'#d9b7a337')
    fill('M0 0H512V256H0ZM14 219Q12 237 48 238H465Q501 237 498 219L493 51Q491 12 456 12H56Q22 13 20 51Z','#090e17')
    if(id!==5&&id!==4){
-    const d=id===1||id===2?'M116 251L120 220 124 190 130 64 140 59 136 196 123 253Z':id===3||id===6?'M245 239L232 219 167 207 43 210 40 204 191 201 248 225Z':'M194 249L141 198 122 176 102 52 109 51 131 175 198 237Z'
+    const d=id===11?'M277 242L256 216 188 211 51 217 48 208 189 200 265 207 289 241Z':id===1||id===2?'M116 251L120 220 124 190 130 64 140 59 136 196 123 253Z':id===3||id===6?'M245 239L232 219 167 207 43 210 40 204 191 201 248 225Z':'M194 249L141 198 122 176 102 52 109 51 131 175 198 237Z'
     fill(d,black,'#29334a',2)
-    oval(id===1||id===2?118:id===0?194:244,241,10,6,black)
+    oval(id===11?282:id===1||id===2?118:id===0?194:244,241,10,6,black)
    }
   }
   function rim(){
@@ -359,6 +402,7 @@ export function finish(id,spec,ink=false){
     0:['#484e5c','#191c24','#0e1015','#323642'],
     1:['#f7f9ff','#b9c5d5','#626c7d','#e4e9f3'],
     2:['#ffffff','#a5b2c5','#66677c','#f1f5ff'],
+    11:['#eef4ff','#798596','#394251','#cbd6e8'],
     7:['#a1afbd','#586279','#2b2e37','#848697'],
     8:['#ffe696','#eab751','#925020','#f8cd65'],
     9:['#ffffff','#f3f3f3','#8f98b3','#ffffff'],
@@ -377,6 +421,11 @@ export function finish(id,spec,ink=false){
    rect(47,79,39,99,id===0||id===6?'#484854':'#a51f21',11)
    c.save();c.translate(128,128)
    for(let i=0;i<spec.spokes;i++){
+    if(id===11){
+     fill('M-11 -24L-17 -65 -1 -115H16L0 -64 9 -24Z',metal,black,2)
+     fill('M-13 -59L-1 -108 2 -108 -7 -61 0 -32Z','#f0f2fc')
+     c.rotate(Math.PI/5);continue
+    }
     fill(id===0?'M-13 -24Q-22 -53 -12 -106L-19 -117H19L12 -106Q22 -53 13 -24Z':
      id===1?'M-21 -21L-14 -101L-22 -119H22L14 -101L21 -21Z':id===6?'M-7 -14L-14 -115H4L6 -13Z':'M-14 -20L-17 -87L-23 -116H22L17 -87L14 -20Z',metal,'#191c26',2)
     fill('M-12 -28L-13 -106 -10 -111 -8 -22Z',id===0?'#bcd3ff32':'#ffffff55')
@@ -384,7 +433,7 @@ export function finish(id,spec,ink=false){
    }
    c.restore()
    oval(128,128,33,33,metal);oval(128,128,15,15,id===4?'#cf1726':'#232637',chrome,2)
-   const bolts=id===0||id===6?4:5
+   const bolts=id===0||id===6||id===11?4:5
    for(let j=0;j<bolts;j++)oval(128+24*Math.cos(6.283*j/bolts),128+24*Math.sin(6.283*j/bolts),5,5,black,chrome)
    if(ink){
     oval(128,128,123,123,'#0000','#a0b2cb',2.5)
@@ -395,6 +444,28 @@ export function finish(id,spec,ink=false){
   function front(){
    const paired=fn=>both(fn,512)
    rect(0,0,512,210,grad(0,210,hi,p,lo,p,lo,dark))
+   if(id===11){
+    fill('M101 24L256 35 411 24 384 79 407 151 377 183H135L105 151 128 79Z',black,dark,3)
+    for(let y=54;y<177;y+=12){
+     for(let x=142+(y%24?7:0);x<377;x+=15)fill('M'+x+' '+y+'l6 -4 6 4 -6 4Z','#202635','#353842',1)
+    }
+    paired(()=>{
+     fill('M2 4L87 15 156 43 128 68 37 46Z',grad(8,52,'#090e16','#616c88','#d5d9e2','#0d1426'),black,3)
+     for(const x of [58,94])oval(x,x===58?29:39,12,11,'#fffefa','#969cb1',3)
+     fill('M6 10L84 21 140 44 82 26 22 20Z','#f7fdff')
+     fill('M19 24L39 29 29 34Z','#ffac39')
+     fill('M111 29L230 50 236 58 130 43Z',chrome)
+     fill('M130 52L228 61 234 68 151 63Z','#6e7485')
+     fill('M6 89L83 101 122 177 39 171Z',black,dark,3)
+     fill('M24 99L46 111 68 160 48 154Z','#d5f1ff')
+     fill('M31 104L42 113 60 153 51 145Z','#fff')
+     fill('M95 109L145 180 92 143Z',lo)
+    })
+    perodua(256,52,23);myviPlate(256,95,178)
+    fill('M0 175L149 185H363L512 175V212H0Z',black)
+    fill('M92 185H420L392 193H120Z','#939cae')
+    return
+   }
    if(id>=7){
     const gtr=id===10,sti=id===8,evo=id===9
     fill(gtr?'M129 10H383L364 74 407 185H105L148 74Z':'M117 24H395L361 79H151Z',black,lo,5)
@@ -447,7 +518,7 @@ export function finish(id,spec,ink=false){
    fill('M0 25Q410 18 1024 43L1024 90Q542 40 0 86Z','#0811232c')
    sheen('M0 16Q542 3 1024 16L1024 23Q455 16 0 21Z')
    fill('M0 63L1024 56V60L0 65Z','#ffffff4a')
-   const handle=[620,637,614,605,625,578,630,620,606,553,622][id],a=handle+18
+   const handle=[620,637,614,605,625,578,630,620,606,553,622,555][id],a=handle+18
    if(id===0){rect(0,80,1024,130,black);rect(0,93,1024,22,p);rect(0,125,1024,3,'#585866')}
    else if(id!==1&&id!==5){rect(0,109,1024,id===6?28:11,id===6?black:'#11152855');rect(0,107,1024,2,hi)}
    fill('M324 1L313 78 326 164H'+(a-25)+'L'+a+' 13V0',null,'#15131f8a',2)
@@ -465,6 +536,21 @@ export function finish(id,spec,ink=false){
     fill('M790 4L760 57 709 74 666 164H549',null,'#331421bb',2)
     rect(703,18,38,13,dark,4);rect(704,16,37,7,p,3)
    }
+   if(id===11){
+    // Two passenger doors on each side and the wraparound lamp edges.
+    fill('M802 0L772 45 716 72 688 164H544',null,'#48081dcc',2)
+    fill('M308 115L794 64 694 135 351 154Z','#4e081c48')
+    fill('M312 123L733 78 663 94Z','#ffb3b638')
+    for(const x of [525,735]){
+     rect(x-2,16,44,16,dark,6)
+     rect(x,16,40,9,grad(16,9,'#fefefe','#afb8c6','#747980'),4)
+    }
+    fill('M0 0H125L92 22 44 32 0 26Z',grad(0,33,'#7986a1','#fffbef','#a5acbd'),black,2)
+    fill('M929 3L1024 0V50L994 57 956 29Z',grad(1,55,'#70081b','#ff1534','#920620'),dark,3)
+    fill('M960 26L1024 25V41L982 37Z',grad(26,15,'#c3d4e4','#fffeeb','#989ba7'))
+    fill('M261 174L798 162 730 194H290Z',black)
+    fill('M296 172L732 168 672 174H333Z','#818698')
+   }
    if(id===10)fill('M277 81L345 59 320 152 295 153Z',black,chrome,3)
    rect(56,44,29,9,'#ffac33',4)
    if(id===4)fill('M978 0L1024 0V87H984Z',grad(0,87,'#730311','#dc1c21','#9d0a1d'))
@@ -475,13 +561,13 @@ export function finish(id,spec,ink=false){
     rect(898,0,126,207,soft)
     fill('M959 91Q983 87 1024 82V94Q980 92 959 91Z','#ffe08979')
     rect(987,125,37,14,'#872033',4)
-   }else if(id!==0)rect(989,57,35,14,'#872033',4)
+   }else if(id!==0&&id!==11)rect(989,57,35,14,'#872033',4)
    if(ink){
     const ae=id===0
     fill('M30 6H1014L960 14L461 9L278 20L98 14Z','#fff7dcdb')
-    fill('M5 41L189 14L148 31L398 16L161 51L212 36Z','#adccff42')
+    if(id!==11)fill('M5 41L189 14L148 31L398 16L161 51L212 36Z','#adccff42')
     fill('M333 151H724L651 172H344Z','#14234250')
-    fill('M681 33L829 16L729 36L872 24L761 49Z','#fff4cb9c')
+    if(id!==11)fill('M681 33L829 16L729 36L872 24L761 49Z','#fff4cb9c')
     if(ae){
      rect(0,77,1024,4,'#111427')
      rect(0,85,1024,4,'#415173')

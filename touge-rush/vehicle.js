@@ -43,7 +43,7 @@ export function vehicle(id,nightRun=false,gpu=true){
  const centre=shell(id,spec,L,b,trim,lights,ink)
  cabin(id,spec,b,trim,ink)
  spoiler(id,spec,L,b,lights,ink)
- for(const tip of spec.tips)exhaust(b,id>=7?L+.078:L,tip)
+ for(const tip of spec.tips)exhaust(b,id===11?L+.019:id>=7?L+.078:L,tip)
  const paint=b.mesh(),panels=trim.mesh(atlas),lamp=lights.mesh()
  body.add(paint,panels,lamp)
  const glint={value:0}

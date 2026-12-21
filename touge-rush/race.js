@@ -11,9 +11,10 @@ export const cars=[
  {name:'GT-R R32',driver:'BNR32',brand:'Nissan',drive:'AWD',color:'#5a6271',max:53.5,accel:9.7,steer:.98,grip:1.03,slip:.87,red:8000,sound:.84},
  {name:'Impreza STI',driver:'GC8',brand:'Subaru',drive:'AWD',color:'#1758c6',max:50.5,accel:9.65,steer:1.04,grip:1.09,slip:.86,red:7900,sound:.69},
  {name:'Lancer Evo VI',driver:'CP9A',brand:'Mitsubishi',drive:'AWD',color:'#e92d29',max:51.5,accel:9.8,steer:1.08,grip:1.07,slip:.83,red:7600,sound:.96},
- {name:'GT-R R35',driver:'R35',brand:'Nissan',drive:'AWD',color:'#dedfe4',max:62,accel:11.4,steer:.94,grip:1.08,slip:.72,red:7100,sound:.75,six:true}
+ {name:'GT-R R35',driver:'R35',brand:'Nissan',drive:'AWD',color:'#dedfe4',max:62,accel:11.4,steer:.94,grip:1.08,slip:.72,red:7100,sound:.75,six:true},
+ {name:'Myvi',driver:'1.5 AV',brand:'Perodua',drive:'FF',color:'#ce1c42',max:46,accel:8.35,steer:1.115,grip:1.075,slip:.74,red:6500,sound:1.06,cvt:true}
 ]
-cars.forEach((c,i)=>{c.length=[4.22,4.34,4.34,4.58,4.08,4.44,4.24,4.54,4.35,4.35,4.71][i]})
+cars.forEach((c,i)=>{c.length=[4.22,4.34,4.34,4.58,4.08,4.44,4.24,4.54,4.35,4.35,4.71,3.895][i]})
 export const tracks=[
  {name:'Akane Pass',jp:'茜峠',time:'Sunset',rank:'Easy',grade:.067,seed:37,pace:.951,
  bends:[[98,95,58],[70,110,-77],[80,90,50],[28,76,-56],[56,142,143],[49,92,-43],[61,105,-107],[38,88,64],[64,115,-76],[48,126,136],[68,80,-39],[45,100,-57],[75,88,45]]},
@@ -56,7 +57,7 @@ export function course(index){
  return {data,length,points,at,turns,map,path:nodes.map(p=>map(p).map(n=>n.toFixed(1)).join(',')).join(' ')}
 }
 export const layouts=tracks.map((_,i)=>course(i))
-function vehicle(id,x){return {id,s:0,x,v:0,lateral:0,slip:0,steer:0,drift:0,scrape:0,gear:1,rpm:1150,lastShift:0,throttle:false,braking:false,time:0}}
+function vehicle(id,x){return {id,s:0,x,v:0,lateral:0,slip:0,steer:0,drift:0,scrape:0,gear:cars[id].cvt?'D':1,rpm:1150,lastShift:0,throttle:false,braking:false,time:0}}
 export function raceState(id,opp,idx){
  return {p:vehicle(id,-2.1),ai:vehicle(opp,2.1),route:layouts[idx],track:idx,elapsed:0,hits:0,driftDistance:0,driftChain:0,comboTime:0,collision:0,done:false,turn:0}
 }
@@ -73,6 +74,7 @@ function speedLimit(r,vehicle,boost){
 }
 function drive(a,c,limit,dt,throttle){
  // Lift-off drag is gentle at low speed. A stationary car waits for input.
+ a.throttle=throttle
  let rate=throttle?c.accel*(1-.77*Math.pow(a.v/c.max,1.65)):-(1.55+.0022*a.v*a.v)
  const assist=clamp((a.v-limit)*4.7,0,14)
  if(assist>0)rate=Math.min(rate,-assist)
@@ -80,7 +82,15 @@ function drive(a,c,limit,dt,throttle){
  a.v=clamp(a.v+dt*rate,0,c.max)
 }
 function rev(a,dt){
- const spec=cars[a.id],red=spec.red,gears=spec.six?[0,14,22,30,38,46,57]:[0,15,24,33,41.5,spec.max]
+ const spec=cars[a.id],red=spec.red
+ if(spec.cvt){
+  // The CVT holds revs under load and drops back smoothly when coasting.
+  const cruise=1100+a.v*69,load=1100+Math.min(4300,a.v*255)+a.v*16
+  const target=(a.throttle?load:cruise)+a.drift*310
+  a.rpm=mix(a.rpm,Math.min(red,target),1-Math.exp(-dt*6))
+  return
+ }
+ const gears=spec.six?[0,14,22,30,38,46,57]:[0,15,24,33,41.5,spec.max]
  a.lastShift=Math.max(0,a.lastShift-dt)
  if(!a.lastShift){
   const g=a.gear
@@ -105,8 +115,7 @@ export function step(r,dir,drift,brake,dt,accelerate=false){
  let targetSlip=sliding?(dir*.52+sign*.12)*c.slip*(ice?1.15:1):0
  p.slip=soft(p.slip,targetSlip,sliding?(p.slip*dir<0?2.9:4.9):4.8*traction)
  const good=p.drift*clamp(matching+sign*p.slip*.75,0,1)
- p.throttle=accelerate&&!brake
- drive(p,c,speedLimit(r,p,good*5.2),dt,p.throttle)
+ drive(p,c,speedLimit(r,p,good*5.2),dt,accelerate&&!brake)
  if(brake)p.v=Math.max(0,p.v-19*traction*dt)
  if(drift && !good)p.v=Math.max(0,p.v-2.8*dt)
  p.braking=brake||sliding||p.braking

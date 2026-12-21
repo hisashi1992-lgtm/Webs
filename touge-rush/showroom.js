@@ -27,11 +27,11 @@ export function showroom(renderer,initial,leave,nightRun=false){
  const view=$('studio'),switches=$('models'),brake=$('testBrake')
  const events=new AbortController(),ids=garageIds()
  function on(target,type,fn){target.addEventListener(type,fn,{signal:events.signal})}
- let car,id,angle=initial===1?-2.32:.49,tilt=initial===1?.24:.166,active=null,frame=0,lit=false
+ let car,id,angle=initial===1||initial===11?-2.32:.49,tilt=initial===1||initial===11?.24:.166,active=null,frame=0,lit=false
  function draw(){
   frame=0
   const ratio=cam.aspect,d=9.4,a=Math.abs(Math.sin(angle)),b=Math.abs(Math.cos(angle))
-  const h=id>=7?1.39:id===4?1.44:id===3?1.35:id===0?1.31:1.24
+  const h=id===11?1.515:id>=7?1.39:id===4?1.44:id===3?1.35:id===0?1.31:1.24
   const depth=(cars[id].length/2)*b+.9*a
   const width=(cars[id].length*a+1.92*b)/(d-1.99*Math.pow(b,6))
   const height=(h+depth*Math.sin(tilt)*1.54)/(d-depth*.75)

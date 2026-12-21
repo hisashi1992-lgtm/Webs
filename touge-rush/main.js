@@ -80,6 +80,7 @@ try{
 }catch{}
 // Keep old course IDs stable for saved preferences and personal records.
 const duelLink='#genting-night'
+const garageLink=()=>location.hash==='#myvi'?11:location.hash==='#fd'?1:null
 const linkedCourse=()=>layouts.findIndex(l=>l.data.slug&&'#'+l.data.slug===location.hash)
 function openPreset(){
  if(location.hash===duelLink){
@@ -200,7 +201,7 @@ el.course.onclick=()=>chooseCourse(!!layouts[track].data.sections)
 if(location.hash==='#malaysia')chooseCourse(true)
 addEventListener('hashchange',()=>{
  if(state!=='menu')return
- if(location.hash==='#fd'){el.dialog.close();inspectCar(1);return}
+ if(garageLink()!==null){el.dialog.close();inspectCar(garageLink());return}
  const linked=linkedCourse()
  if(linked<0&&location.hash!=='#malaysia'&&location.hash!==duelLink)return
  el.dialog.close()
@@ -348,7 +349,7 @@ async function inspectCar(i){
     if(pick===opp)opp=id
     id=pick;onMenu()
    }
-   if(location.hash==='#fd')history.replaceState(null,'',location.pathname+location.search)
+   if(garageLink()!==null)history.replaceState(null,'',location.pathname+location.search)
    state='menu';el.tools.hidden=el.menu.hidden=false;el.world.hidden=true
    el.inspect.focus({preventScroll:true})
    if(pick!==null)music.play()
@@ -359,4 +360,4 @@ async function inspectCar(i){
  }finally{el.loading.hidden=true}
 }
 el.inspect.onclick=()=>inspectCar(id)
-if(location.hash==='#fd')inspectCar(1)
+if(garageLink()!==null)inspectCar(garageLink())

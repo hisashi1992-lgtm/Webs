@@ -2,9 +2,9 @@
 // Never recycle an ID: best times and older garages refer to these numbers.
 import {layouts} from './race.js'
 export const prize=10
-const starters=[0,1,2,7,3,8,9]
-export const badges=['AE86','FD','FC','R34','EK9','NSX','FB','R32','STI','EVO','R35']
-export const traits=['Balanced','High slip','Stable','Launch','Agile','Grip','High slip','Traction','Snow grip','Agile','Launch']
+const starters=[0,1,2,7,3,8,9,11]
+export const badges=['AE86','FD','FC','R34','EK9','NSX','FB','R32','STI','EVO','R35','MYVI']
+export const traits=['Balanced','High slip','Stable','Launch','Agile','Grip','High slip','Traction','Snow grip','Agile','Launch','Nimble']
 const flags=layouts.map(l=>'tougeRush.win.v1.'+(l.data.slug||l.data.name))
 const wins=new Set(),temporary=new Set()
 export function refreshWins(){

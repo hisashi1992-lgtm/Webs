@@ -344,10 +344,14 @@ dialog:has(.carPick),dialog:has(.coursePick){width:min(810px,94vw);padding:24px}
 .reward{display:flex;align-items:center;gap:16px;font:800 13px Barlow;letter-spacing:.06em}
 .reward svg{stroke:none;width:54%;height:auto;fill:initial}
 .reward b{font:italic 800 30px Tall}
-#content:has(.carPick:nth-child(8)) .carPick:first-child{grid-column:auto}
-#content:has(.carPick:nth-child(8)) .carPick:first-child b{font-size:21px}
-#content:has(.carPick:nth-child(8)) .spec strong{font-size:17px}
+#content:has(.carPick:nth-child(8):nth-last-child(2)) .carPick:first-child{grid-column:auto}
+#content:has(.carPick:nth-child(8):nth-last-child(2)) .carPick:first-child b{font-size:21px}
+#content:has(.carPick:nth-child(8):nth-last-child(2)) .spec strong{font-size:17px}
 @media(max-width:420px){
  #models button{font-size:clamp(14px,4vw,17px)}
  .trophy{font-size:12px;letter-spacing:.02em}
+}
+
+@media(max-width:660px){
+ #models:has(button:nth-child(9)) button{font-size:clamp(13px,3.65vw,16px)}
 }
