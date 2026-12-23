@@ -1,3 +1,4 @@
+import {kualaLumpur,klNight} from './city.js'
 import {midnight} from './night-art.js'
 import {highlands} from './highlands.js'
 import * as T from './lib/three.module.min.js'
@@ -14,7 +15,7 @@ export function createWorld(node){
  node.replaceChildren(canvas)
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches
  const cam=new T.PerspectiveCamera(58,1,.12,700),scene=new T.Scene()
- let city,player,rival,ink=false,level=-1,quality=1,frames=0,sample=0,slide=0,smokes=[],burst=0
+ let city,player,rivals=[],ink=false,level=-1,quality=1,frames=0,sample=0,slide=0,smokes=[],burst=0
  const smokeMap=texture(64,64,c=>{
   const g=c.createRadialGradient(32,32,2,32,32,31)
   g.addColorStop(0,'#e2e8fa');g.addColorStop(.47,'#e0e5f696');g.addColorStop(1,'#e0e3ff00')
@@ -31,21 +32,22 @@ export function createWorld(node){
   renderer.setSize(Math.floor(w*scale),Math.floor(h*scale),false)
  }
  function prepare(r){
-  const highland=!!r.route.data.sections,styled=!highland||!!r.nightRun
+  const urban=!!r.route.data.city,highland=!urban&&!!r.route.data.sections,styled=!highland||!!r.nightRun
   if(level!==r.track||ink!==styled){
    ink=styled
    if(city){scene.remove(city.root);city.dispose?.();freeTree(city.root)}
    level=r.track
-   const theme=highland&&ink?midnight:themes[level]
-   city=highland?highlands(level,r.route,ink,!!gl):terrain(level,r.route,!!gl)
+   const theme=urban?klNight:highland&&ink?midnight:themes[level]
+   city=urban?kualaLumpur(r.route,!!gl):highland?highlands(level,r.route,ink,!!gl):terrain(level,r.route,!!gl)
    scene.add(city.root)
    const [near,far]=theme.range
    scene.fog=new T.Fog(theme.fog,near,far)
    scene.background=new T.Color(theme.fog)
   }
-  for(const car of [player,rival])if(car){scene.remove(car.root);freeTree(car.root)}
-  player=vehicle(r.p.id,ink,!!gl);rival=vehicle(r.ai.id,ink,!!gl)
-  scene.add(player.root,rival.root)
+  for(const car of [player,...rivals])if(car){scene.remove(car.root);freeTree(car.root)}
+  player=vehicle(r.p.id,ink,!!gl)
+  rivals=r.rivals.map(a=>vehicle(a.id,ink,!!gl))
+  scene.add(player.root,...rivals.map(a=>a.root))
   for(let s of smokes)s.visible=false
   resize();lastPuff=0;slide=0;burst=0;sample=0;frames=0
  }
@@ -56,16 +58,22 @@ export function createWorld(node){
  }
  let lastPuff=0
  function draw(r,dt){
-  const {p,ai,route}=r,place=route.at(p.s,p.x),other=route.at(ai.s,ai.x),portrait=cam.aspect<1.05
-  const headlights=(route.data.sections&&ink)||themes[level].night||themes[level].dusk
-  player.update(p,place,dt,headlights);rival.update(ai,other,dt,headlights)
-  rival.root.visible=ai.s-p.s>-5.1
-  city.headlights?.(player,rival)
+  const {p,route}=r,place=route.at(p.s,p.x),portrait=cam.aspect<1.05
+  const headlights=route.data.city||(route.data.sections&&ink)||themes[level].night||themes[level].dusk
+  player.update(p,place,dt,headlights)
+  for(let i=0;i<rivals.length;i++){
+   const ai=r.rivals[i],rival=rivals[i]
+   rival.root.visible=ai.s-p.s>-5.1&&ai.s-p.s<210
+   if(rival.root.visible)rival.update(ai,route.at(ai.s,ai.x),dt,headlights)
+  }
+  city.headlights?.(player,...rivals)
   const speed=p.v/50
   slide+=(p.x-slide)*(dt===0?1:1-Math.exp(-6.8*dt))
   const intro=1-clamp(p.s/57,0,1),offset=portrait?Math.max(0,4.98/cam.aspect-5):ink?Math.max(.34,6.7/cam.aspect-4):.34
   const room=ink&&portrait?(1-intro)*(Math.max(0,.48/cam.aspect-1)*4+1.5*Math.abs(p.slip)):0
-  const back=(portrait?7.1:ink?5.94:6.45)+intro*offset+room,high=(portrait?2.29:2.245)+intro*offset*.31
+  const grid=route.data.city?intro:0
+  const back=(portrait?7.1:ink?5.94:6.45)+intro*offset+room+grid*2.4
+  const high=(portrait?2.29:2.245)+intro*offset*.31+grid*1.06
   const a=route.at(p.s-back,slide*(portrait?.95:.84)*(1-intro*(ink||portrait?1:.58)))
   const shimmy=r.collision*(Math.random()-.5)*.8
   cam.position.set(a.x+shimmy,a.y+high+shimmy*.6,a.z)
@@ -92,7 +100,10 @@ export function createWorld(node){
   city.update(p.s,cam,r.elapsed)
   if(r.elapsed-lastPuff>.055||lastPuff>r.elapsed){
    if(p.drift>.31)for(let f of [-1,1])puff(player,f)
-   if(ai.drift>.32&&ai.s>p.s)for(let f of [-1,1])puff(rival,f)
+   for(let i=0;i<rivals.length;i++){
+    const ai=r.rivals[i]
+    if(ai.drift>.32&&ai.s>p.s&&ai.s-p.s<52)for(let f of [-1,1])puff(rivals[i],f)
+   }
    lastPuff=r.elapsed
   }
   for(let s of smokes)if(s.visible){

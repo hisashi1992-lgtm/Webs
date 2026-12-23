@@ -3,8 +3,8 @@
 // the car's slip angle. No shadow maps, extra render targets or ray marches.
 import * as T from './lib/three.module.min.js'
 const beamGLSL=`
-uniform vec4 lead, chase;
-uniform vec2 brakes;
+uniform vec4 cars[COUNT];
+uniform vec2 lights[COUNT];
 varying vec3 vRoad;
 vec3 lamps(vec4 car, float power, float carHeight){
  vec2 delta = vRoad.xz-car.xy;
@@ -21,17 +21,19 @@ vec3 lamps(vec4 car, float power, float carHeight){
         vec3(1.,.03,.012)*back*flare*flare*power*cutoff;
 }
 `
-export function nightLight(road,metal,signs){
- const lead=new T.Vector4(),chase=new T.Vector4(),brakes=new T.Vector2(),heights=new T.Vector2()
+export function nightLight(road,metal,signs,count=2){
+ const cars=Array.from({length:count},()=>new T.Vector4())
+ const lights=cars.map(()=>new T.Vector2())
  function install(material,asphalt){
-  material.customProgramCacheKey=()=>asphalt?'night-asphalt-1':'night-roadside-1'
+  material.customProgramCacheKey=()=>(asphalt?'night-asphalt-':'night-roadside-')+count
   material.onBeforeCompile=shader=>{
-   for(const [name,value] of Object.entries({lead,chase,brakes,heights}))shader.uniforms[name]={value}
+   for(const [name,value] of Object.entries({cars,lights}))shader.uniforms[name]={value}
    shader.vertexShader='varying vec3 vRoad;\n'+shader.vertexShader.replace('#include <begin_vertex>',
     '#include <begin_vertex>\n vRoad = position;')
-   shader.fragmentShader='uniform vec2 heights;\n'+beamGLSL+shader.fragmentShader
+   shader.fragmentShader=beamGLSL.replaceAll('COUNT',String(count))+shader.fragmentShader
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-    vec3 light=lamps(lead,brakes.x,heights.x)+lamps(chase,brakes.y,heights.y);
+    vec3 light=vec3(0.);
+    for(int i=0;i<${count};i++)light+=lamps(cars[i],lights[i].x,lights[i].y);
     ${asphalt?`
     vec3 grain=sampledDiffuseColor.rgb;
     outgoingLight+=light*grain*.81;
@@ -46,10 +48,12 @@ export function nightLight(road,metal,signs){
   const a=-car.rotation.y
   vec.set(car.position.x,car.position.z,Math.sin(a),-Math.cos(a))
  }
- return (player,rival)=>{
-  place(lead,player.root);place(chase,rival.root)
-  heights.set(player.root.position.y,rival.root.position.y)
-  brakes.set(player.glow.opacity*.55,rival.glow.opacity*.55)
-  if(!rival.root.visible)chase.x+=1000
+ return (...models)=>{
+  for(let i=0;i<count;i++){
+   const model=models[i]
+   place(cars[i],model.root)
+   lights[i].set(model.glow.opacity*.55,model.root.position.y)
+   if(!model.root.visible)cars[i].x+=1000
+  }
  }
 }

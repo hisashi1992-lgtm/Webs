@@ -1,13 +1,16 @@
+import {loadSkyline} from './miharja.js'
 import {japanArt} from './japan-art.js'
 import {HOLD_MS,TURN_MS,DRIFT_SPEED} from './controls.js'
 import {loadValley} from './valley.js'
-import {layouts,raceState,step,cars,clock,clamp} from './race.js'
+import {layouts,raceState,gridIds,position,step,cars,clock,clamp} from './race.js'
 import {model,routeGraphic,tach} from './ui.js'
 import {garageIds,carPair,recordResult,cleared,unlocked,prize,traits,hasWin,refreshWins} from './lineup.js'
 import {soundtrack} from './music.js'
 import * as audio from './sound.js'
 const $=id=>document.getElementById(id)
 const el=Object.fromEntries(Array.from(document.querySelectorAll('[id]'),e=>[e.id,e]))
+const markers=[el.aiDot,el.aiTwo,el.aiThree]
+const nightMode=()=>layouts[track].data.city||(nightRun&&!!layouts[track].data.sections)
 let sector=-1
 let state='menu',id=0,opp=1,nightRun=true,track=layouts.findIndex(l=>l.data.slug==="genting"),r,world,last,accum,countdown,call,raf=0
 const music=soundtrack(el,dialog)
@@ -84,7 +87,7 @@ try{
 // Keep old course IDs stable for saved preferences and personal records.
 const duelLink='#genting-night'
 const garageLink=()=>location.hash==='#myvi'?11:location.hash==='#fd'?1:null
-const linkedCourse=()=>layouts.findIndex(l=>l.data.slug&&'#'+l.data.slug===location.hash)
+const linkedCourse=()=>layouts.findIndex(l=>l.data.slug&&'#'+l.data.slug===(location.hash==='#loke-yew'?'#miharja':location.hash))
 function openPreset(){
  if(location.hash===duelLink){
   id=0;opp=1;nightRun=true;track=layouts.findIndex(l=>l.data.slug==='genting')
@@ -105,13 +108,16 @@ const downIcon='<svg class="choose" aria-hidden="true"><use href="#down"/></svg>
 function onMenu(save=true){
  ;[id,opp]=carPair(id,opp)
  music.select(track,id)
- const course=layouts[track],my=!!course.data.sections,night=my&&nightRun
+ const course=layouts[track],my=!!course.data.sections,city=!!course.data.city,night=nightMode()
  el.menu.classList.toggle('nightRun',night)
- if(night)loadValley()
+ el.menu.classList.toggle('city',city)
+ el.rivalLabel.textContent=city?'AI RIVAL + 2':'AI RIVAL'
+ if(city)loadSkyline()
+ else if(night)loadValley()
  if(!my)japanArt()
- el.menu.querySelector('.tag').textContent=night?'GENTING NIGHT RUN':'DOWNHILL DUEL'
+ el.menu.querySelector('.tag').textContent=city?'KL · FOUR CAR VS':night?'GENTING NIGHT RUN':'DOWNHILL DUEL'
  el.trackName.textContent=course.data.name
- el.courseInfo.textContent=(course.length/1000).toFixed(2)+' km · '+(night?'Night Run':course.data.time)
+ el.courseInfo.textContent=(course.length/1000).toFixed(2)+' km · '+(city?'4 cars · Night':night?'Night Run':course.data.time)
  el.nation.innerHTML=flag(my)+(my?'Malaysia':'Japan')
  el.course.className='track'+track
  el.path.className='route';el.path.innerHTML=routeGraphic(course)
@@ -144,10 +150,12 @@ addEventListener('storage',e=>{
 function garage(isRival){
  const selected=isRival?opp:id,other=isRival?id:opp
  const order=[selected,...garageIds().filter(n=>n!==selected)]
- dialog(isRival?'AI rival':'Your car',order.map(i=>{
+ const pack=isRival&&layouts[track].data.city
+ const others=pack?'<p class="gridInfo">Also racing · '+gridIds(id,opp,track).slice(2).map(i=>cars[i].name).join(' & ')+'</p>':''
+ dialog(isRival?pack?'Choose one of three rivals':'AI rival':'Your car',others+order.map(i=>{
   const c=cars[i]
   return `<button class="option carPick ${i===selected?'selected':''}" aria-pressed="${i===selected}" data-car="${i}">
-   ${model(i,nightRun&&!!layouts[track].data.sections)}<span><b>${c.name}</b><small>${c.brand} ${c.driver===c.name.split(' ')[0]?'':c.driver} · ${c.drive}</small></span>
+   ${model(i,nightMode())}<span><b>${c.name}</b><small>${c.brand} ${c.driver===c.name.split(' ')[0]?'':c.driver} · ${c.drive}</small></span>
    <span class="spec"><strong>${Math.round(c.max*3.6)} <small>km/h</small></strong><small>${i===other?'Swap cars':traits[i]}</small></span></button>`
  }).join('')+trophy())
  for(const button of el.content.querySelectorAll('[data-car]'))button.onclick=()=>{
@@ -166,17 +174,18 @@ function chooseCourse(my){
   const won=layouts.filter((l,i)=>!!l.data.sections===local&&hasWin(i)).length
   return `<button aria-pressed="${my===local}" data-region="${local}">${flag(local)}${local?'Malaysia':'Japan'} <small>${won}/${n}</small></button>`
  }).join('')
- const lighting=my?`<div id="lighting" role="group" aria-label="Genting scenery">
+ const lighting=my?`<div id="lighting" role="group" aria-label="Genting scenery"><span>Genting</span>
    <button data-night="true" aria-pressed="${nightRun}"><svg viewBox="0 0 24 24"><path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/></svg>Night Run</button>
    <button data-night="false" aria-pressed="${!nightRun}">Original</button>
   </div>`:''
- const choices=layouts.map((l,i)=>{
-  if(!!l.data.sections!==my)return ''
-  const {name,time,rank}=l.data
+ const courses=layouts.map((l,i)=>({l,i})).filter(({l})=>!!l.data.sections===my)
+ courses.sort((a,b)=>(b.l.data.field||2)-(a.l.data.field||2))
+ const choices=courses.map(({l,i})=>{
+  const {name,time,rank,city}=l.data
   return `<button class="option coursePick track${i} ${track===i?'selected':''}" data-track="${i}" aria-pressed="${i===track}">
    <span class="route">${routeGraphic(l)}</span>
-   <span><b>${name}${hasWin(i)?' <em class="winLabel">WON</em>':''}</b><small>${(l.length/1000).toFixed(2)} km · ${my&&nightRun?'Night':time} · ${rank}</small>
-   <small class="bends">${l.turns.length} turns · ↓ ${Math.round(-l.points[l.length].y)} m</small></span></button>`
+   <span><b>${name}${hasWin(i)?' <em class="winLabel">WON</em>':''}</b><small>${(l.length/1000).toFixed(2)} km · ${my&&nightRun?'Night':time} · ${city?'4 CAR VS':rank}</small>
+   <small class="bends">${city?'Taman Miharja → KL':l.turns.length+' turns · ↓ '+Math.round(-l.points[l.length].y)+' m'}</small></span></button>`
  }).join('')
  const html='<div id="regions" role="group" aria-label="Region">'+groups+'</div>'+lighting+choices
  if(el.dialog.open)el.content.innerHTML=html
@@ -247,10 +256,15 @@ function finish(){
  const result=recordResult(track,r.won)
  let best=null
  try{const key='tougeRush.time.'+track+'.'+id;best=Number(localStorage.getItem(key));if(!best||best>r.p.time){best=r.p.time;localStorage.setItem(key,best)}}catch{}
- dialog(r.won?'Victory · 1st':'Finish · 2nd',`<p>${r.route.data.name}　 ${cars[id].name} vs ${cars[opp].name}</p>
+ const place=position(r),pack=r.field.length>2
+ const title=r.won?'Victory · 1st':'Finish · '+['1st','2nd','3rd','4th'][place-1]
+ const order=pack?[...r.field].sort((a,b)=>position(r,a)-position(r,b)):[]
+ const standings=order.map((car,i)=>`<div class="resultRow ${car===r.p?'me':''}"><b>${i+1}</b><span>${cars[car.id].name}${car===r.p?' · YOU':''}</span><span>${car.time?clock(car.time):Math.ceil(r.route.length-car.s)+' m left'}</span></div>`).join('')
+ dialog(title,`<p>${r.route.data.name}　 ${pack?'4 CAR VS':cars[id].name+' vs '+cars[opp].name}</p>
+ ${pack?'<div class="standings">'+standings+'</div><div class="raceStats">':''}
  <div class="stat">時間<strong>${clock(r.p.time)}</strong></div>
  ${best?'<div class="stat">個人最佳<strong>'+clock(best)+'</strong></div>':''}
- <div class="stat">飄移距離<strong>${Math.round(r.driftDistance)} m</strong></div>
+ <div class="stat">飄移距離<strong>${Math.round(r.driftDistance)} m</strong></div>${pack?'</div>':''}
  ${trophy()}
  ${result.saved===false?'<p>儲存空間無法使用，今次勝場只會喺本頁保留。</p>':''}
  ${result.unlocked?`<div class="reward">${model(prize)}<span>NEW CAR<br><b>GT-R R35</b></span></div>
@@ -269,8 +283,8 @@ async function start(){
  try{
   if(!world)world=(await import('./world.js')).createWorld(el.world)
   r=raceState(id,opp,track)
-  r.nightRun=nightRun&&!!r.route.data.sections
-  const images=r.nightRun?[loadValley()]:r.route.data.sections?[]:japanArt()
+  r.nightRun=nightMode()
+  const images=r.route.data.city?[loadSkyline()]:r.nightRun?[loadValley()]:r.route.data.sections?[]:japanArt()
   await Promise.all(images.map(image=>image.decode?.().catch(()=>{})))
   el.world.hidden=false
   el.menu.hidden=true
@@ -282,6 +296,9 @@ async function start(){
  sector=-1
  for(const tick of el.line.querySelectorAll('.split'))tick.remove()
  const sections=r.route.data.sections
+ el.fieldSize.textContent='/ '+r.field.length
+ el.line.classList.toggle('pack',r.field.length===4)
+ markers.forEach((dot,i)=>{dot.hidden=!r.rivals[i]})
  el.progress.classList.toggle('enduro',sections?.length>1)
  if(sections?.length>1)for(const part of sections.slice(1)){
   const tick=document.createElement('span')
@@ -302,11 +319,11 @@ function updateHud(){
    sector=i;el.courseTitle.textContent=parts[i].name+'  '+(i+1)+'/'+parts.length
   }
  }
- el.rank.textContent=p.s>r.ai.s?'1':'2';el.timer.textContent=clock(r.elapsed)
+ el.rank.textContent=position(r);el.timer.textContent=clock(r.elapsed)
  el.distance.textContent=((n-Math.min(n,p.s))/1000).toFixed(2)+' KM'
  el.velocity.textContent=Math.round(p.v*3.6);el.gear.textContent=p.gear
  const self=Math.min(100,100*p.s/n)+'%'
- el.fill.style.width=self;el.myDot.style.left=self;el.aiDot.style.left=Math.min(100,100*r.ai.s/n)+'%'
+ el.fill.style.width=self;el.myDot.style.left=self;r.rivals.forEach((car,i)=>{markers[i].style.left=Math.min(100,100*car.s/n)+'%'})
  let t=countdown>0?Math.ceil(countdown):countdown>-.72?'GO!':''
  if(t!==call){call=t;el.call.textContent=t;if(t)audio.cue(t==='GO!'?1024:525,t==='GO!'?.52:.24)}
  let hint=''
@@ -358,7 +375,7 @@ async function inspectCar(i){
    state='menu';el.tools.hidden=el.menu.hidden=false;el.world.hidden=true
    el.inspect.focus({preventScroll:true})
    if(pick!==null)music.play()
-  },nightRun&&!!layouts[track].data.sections)
+  },nightMode())
  }catch(err){
   console.error(err);el.studio.hidden=true;el.tools.hidden=false;menu()
   dialog('3D garage','<p>暫時未能載入車房，請重新整理再試。</p>')

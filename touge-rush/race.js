@@ -1,3 +1,4 @@
+import {miharja,citySlope} from './miharja.js'
 import {DriveControls} from './controls.js'
 import {highlandRoutes,descent} from './genting.js'
 // Distances are metres. Positive bends, steering and offsets all point to the right.
@@ -29,7 +30,7 @@ export const tracks=[
  bends:[[185,114,-65],[64,119,83],[46,100,-50],[108,85,45],[84,110,-82],[30,94,67],[78,91,-40],[125,124,93],[90,121,-111],[39,95,59],[93,84,-35],[57,89,49],[158,95,-68],[53,88,47],[65,119,-42]]},
  {name:'Yuki Ridge',slug:'yuki-ridge',jp:'雪見岳',time:'Snow',rank:'Hard',grade:.103,seed:3842,pace:1.006,ice:true,
  bends:[[101,85,-58],[46,79,78],[43,94,-101],[53,106,146],[39,90,-72],[28,98,63],[38,108,-155],[38,105,151],[36,101,-153],[73,82,71],[25,77,-57],[36,95,102],[30,94,-127],[98,84,68],[27,78,-62],[60,88,71],[21,88,-85],[47,116,158],[55,113,-162],[48,81,52],[36,90,-82],[72,115,147],[37,114,-134],[64,89,86],[35,83,-51]]},
- ...highlandRoutes
+ ...highlandRoutes,miharja
 ]
 export const clamp=(n,min,max)=>Math.min(max,Math.max(min,n))
 const mix=(a,b,t)=>a+(b-a)*t
@@ -44,7 +45,7 @@ export function course(index){
  const length=k.length+120,points=[]
  let x=0,y=0,z=0,h=0
  for(let i=0;i<=length+340;i++){
-  const curve=k[i]||0,slope=data.sections?descent(data,i):data.grade+.022*Math.sin(i/51)+.014*Math.cos(i/29)
+  const curve=k[i]||0,slope=data.city?citySlope(i):data.sections?descent(data,i):data.grade+.022*Math.sin(i/51)+.014*Math.cos(i/29)
   points.push({x,y,z,h,slope,k:curve})
   x+=Math.sin(h+curve/2);z-=Math.cos(h+curve/2);y-=slope;h+=curve
  }
@@ -59,8 +60,28 @@ export function course(index){
 }
 export const layouts=tracks.map((_,i)=>course(i))
 function vehicle(id,x){return {id,s:0,x,v:0,lateral:0,slip:0,steer:0,drift:0,scrape:0,gear:cars[id].cvt?'D':1,rpm:1150,lastShift:0,throttle:false,braking:false,time:0}}
+// Keep the opponent picked in the garage. Fill the front row from the active
+// roster, including the local Myvi, without duplicating either selected car.
+export function gridIds(id,opp,idx){
+ const grid=[id,opp]
+ if(layouts[idx].data.field===4)grid.push(...[11,8,9,3].filter(i=>!grid.includes(i)).slice(0,2))
+ return grid
+}
 export function raceState(id,opp,idx){
- return {controls:new DriveControls(),p:vehicle(id,-2.1),ai:vehicle(opp,2.1),route:layouts[idx],track:idx,elapsed:0,hits:0,driftDistance:0,driftChain:0,comboTime:0,collision:0,done:false,turn:0}
+ const grid=gridIds(id,opp,idx)
+ const slots=grid.length===4?[[-2.52,0],[2.52,1.2],[-1.49,7.5],[1.49,8.7]]:[[-2.1,0],[2.1,0]]
+ const field=grid.map((car,i)=>({...vehicle(car,slots[i][0]),s:slots[i][1],lane:slots[i][0]}))
+ return {controls:new DriveControls(),p:field[0],ai:field[1],field,rivals:field.slice(1),route:layouts[idx],track:idx,elapsed:0,hits:0,driftDistance:0,driftChain:0,comboTime:0,collision:0,done:false,turn:0}
+}
+export function position(r,car=r.p){
+ let place=1
+ for(const other of r.field){
+  if(other===car)continue
+  if(car.time){
+   if(other.time&&other.time<car.time)place++
+  }else if(other.time||other.s>=car.s)place++
+ }
+ return place
 }
 function speedLimit(r,vehicle,boost){
  const a=cars[vehicle.id]
@@ -73,9 +94,9 @@ function speedLimit(r,vehicle,boost){
  }
  return v
 }
-function drive(a,c,limit,dt,throttle){
+function drive(a,c,limit,dt,throttle,acceleration=1){
  a.throttle=throttle
- let rate=throttle?c.accel*(1-.77*Math.pow(a.v/c.max,1.65)):-(1.55+.0022*a.v*a.v)
+ let rate=throttle?c.accel*acceleration*(1-.77*Math.pow(a.v/c.max,1.65)):-(1.55+.0022*a.v*a.v)
  const assist=clamp((a.v-limit)*4.7,0,14)
  if(assist>0)rate=Math.min(rate,-assist)
  a.braking=assist>3
@@ -101,10 +122,90 @@ function rev(a,dt){
  const target=clamp(1150+(red-1300)*a.v/gears[a.gear]+a.drift*940,1050,red+300)
  a.rpm=mix(a.rpm,target,1-Math.exp(-dt*16))
 }
+// The pack evaluates passing lanes before moving, so each driver sees the
+// same field, even in a three-wide squeeze. A small bias prevents weaving.
+function planLane(r,a,i){
+ const k=r.route.points[Math.floor(a.s)+14].k
+ const preferred=clamp(k*129,-2.7,2.7)+[.62,-1.35,1.05][i]+.92*Math.sin(a.s/78+i*3)
+ let chosen=a.lane,best=Infinity
+ for(const lane of [-3.45,-1.72,0,1.72,3.45]){
+  let cost=Math.abs(lane-preferred)+.45*Math.abs(lane-a.x)+(lane===a.lane?0:1.3)
+  for(const b of r.field){
+   if(a===b||b.time)continue
+   const gap=b.s-a.s
+   if(gap< -9||gap>Math.max(19,6+(a.v-b.v)*1.55))continue
+   // Never aim through a car which is already alongside.
+   if(Math.abs(gap)<7&&(lane-b.x)*(a.x-b.x)<=0)cost+=24
+   const space=Math.abs(lane-b.x)
+   if(space<2.55)cost+=(2.55-space)*(gap< -5?2:gap<9?9:4)
+  }
+  if(cost<best){chosen=lane;best=cost}
+ }
+ return chosen
+}
+function drivePack(r,dt){
+ const {p,rivals,route}=r
+ for(const [i,a] of rivals.entries()){
+  if(a.time||a.s<24)continue
+  a.think=(a.think||0)-dt
+  if(a.think<=0){a.think=.15+i*.024;a.lane=planLane(r,a,i)}
+ }
+ for(const [i,a] of rivals.entries()){
+  if(a.time){coast(a,route,dt);continue}
+  const c=cars[a.id],gap=p.s-a.s,k=route.points[Math.floor(a.s)+9].k
+  const pace=route.data.pace+[.002,.016,-.008][i]+clamp(gap*.0012,-.084,.105)
+  // Limit the leading cars' straight-line advantage against slower starters.
+  const max=Math.min(c.max,cars[p.id].max*.979)
+  const limit=Math.min(max,speedLimit(r,a,1.25))*pace
+  const launch=[.98,1.04,.905][i]+clamp(gap*.002,-.14,.17)
+  drive(a,c,limit,dt,true,launch)
+  a.lateral=mix(a.lateral,clamp((a.lane-a.x)*1.8,-4.2,4.2),1-Math.exp(-6*dt))
+  a.x=clamp(a.x+a.lateral*dt,-4.1,4.1)
+  a.slip=mix(a.slip,clamp(k*(12+i*2),-.43,.43),1-Math.exp(-5*dt))
+  a.drift=clamp((Math.abs(a.slip)-.14)*5,0,1)
+  a.s+=a.v*dt*(1+a.x*k)
+ }
+ resolvePack(r)
+ for(const a of rivals)if(!a.time&&a.s>=route.length)a.time=r.elapsed-(a.s-route.length)/Math.max(1,a.v)
+}
+function coast(a,route,dt){
+ a.s=Math.min(route.length+165,a.s+a.v*dt);a.v=Math.max(0,a.v-dt*6)
+}
+function resolvePack(r){
+ const {field,p,controls}=r
+ // Resolve all six possible pairs. Repeat only when a nudge may have put a
+ // third car in contact. A held brake pins the player to the road.
+ for(let pass=0;pass<12;pass++){
+  let touching=false
+  for(let i=0;i<field.length-1;i++)for(let j=i+1;j<field.length;j++){
+   const a=field[i],b=field[j],length=(cars[a.id].length+cars[b.id].length)*.5
+   const dx=Math.abs(a.x-b.x),ds=Math.abs(a.s-b.s)
+   if(a.time||b.time||ds>=length||dx>=1.96)continue
+   touching=true
+   const pinned=a===p&&controls.stopped
+   const front=a.s>b.s?a:b,back=front===a?b:a
+   if(ds>length-.62&&dx<1.72&&!(pinned&&back===p)){
+    back.s=front.s-length-.002
+    back.v=Math.min(back.v,front.v*.993)
+    continue
+   }
+   const side=b.x>=a.x?1:-1
+   if(pinned){
+    b.x=a.x+(Math.abs(a.x+side*1.97)<=4.1?side:-side)*1.97
+   }else{
+    const mid=clamp((a.x+b.x)*.5,-3.12,3.12)
+    a.x=mid-side*.985;b.x=mid+side*.985
+    a.lateral*=.84
+   }
+   b.lateral*=.84
+  }
+  if(!touching)break
+ }
+}
 export function step(r,dt,now=(r.elapsed+dt)*1000){
  if(r.done)return
  r.elapsed+=dt
- const {p,ai,route}=r,c=cars[p.id],bot=cars[ai.id],k=route.points[Math.floor(p.s)].k,
+ const {p,ai,route}=r,c=cars[p.id],k=route.points[Math.floor(p.s)].k,
  soft=(a,b,hz)=>mix(a,b,1-Math.exp(-hz*dt)),sign=Math.sign(k),bend=clamp(Math.abs(k)*78,0,1.6)
  const controls=r.controls
  controls.tick(dt,now,p.v)
@@ -136,15 +237,16 @@ export function step(r,dt,now=(r.elapsed+dt)*1000){
  p.scrape=Math.max(0,p.scrape-dt)
  r.collision=Math.max(0,r.collision-dt)
  if(Math.abs(p.x)>4.18){
-  if(!p.scrape&&p.v>3){r.hits++;p.v*=.70;r.collision=.24}
+  if(!p.scrape&&p.v>3){r.hits++;p.v*=route.data.city ? .50 : .70;r.collision=.24}
   p.scrape=.38;p.x=Math.sign(p.x)*4.12;p.lateral=-Math.sign(p.x)*1.4;p.v*=1-.65*dt;p.slip*=.81
  }
  if(sliding&&p.drift>.52&&Math.abs(p.slip)>.15&&!p.scrape){
   r.driftChain+=p.v*dt;r.driftDistance+=p.v*dt;r.comboTime=.78
  }else{r.comboTime=Math.max(0,r.comboTime-dt);if(!r.comboTime)r.driftChain=0}
  p.s+=p.v*dt*clamp(1+p.x*k-.024*Math.abs(p.slip),.90,1.1)
- if(!ai.time){
-  const q=route.points[Math.floor(ai.s)+9],dif=p.s-ai.s
+ if(r.rivals.length>1)drivePack(r,dt)
+ else if(!ai.time){
+  const bot=cars[ai.id],q=route.points[Math.floor(ai.s)+9],dif=p.s-ai.s
   let pace=route.data.pace+clamp(dif*.0022,-.113,.155)
   const top=speedLimit(r,ai,1.1)*pace
   drive(ai,{...bot,accel:bot.accel*(.98+clamp(dif*.005,-.20,.09))},top,dt,true)
@@ -173,11 +275,11 @@ export function step(r,dt,now=(r.elapsed+dt)*1000){
    }
   }
   if(ai.s>=route.length)ai.time=r.elapsed-(ai.s-route.length)/Math.max(1,ai.v)
- }else{ai.s=Math.min(route.length+165,ai.s+ai.v*dt);ai.v=Math.max(0,ai.v-dt*6)}
- rev(p,dt);rev(ai,dt)
+ }else coast(ai,route,dt)
+ for(const car of r.field)rev(car,dt)
  if(r.turn<route.turns.length && route.turns[r.turn].end<p.s)r.turn++
  if(p.s>=route.length){
-  p.time=r.elapsed-(p.s-route.length)/Math.max(1,p.v);r.done=true;r.won=!ai.time||p.time<ai.time
+  p.time=r.elapsed-(p.s-route.length)/Math.max(1,p.v);r.done=true;r.won=position(r)===1
  }
 }
 export function clock(t){

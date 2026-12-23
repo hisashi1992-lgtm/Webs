@@ -16,7 +16,16 @@ export function refreshWins(){
 refreshWins()
 export const hasWin=track=>wins.has(flags[track])
 export const cleared=()=>wins.size
-export const unlocked=()=>cleared()===flags.length
+// Migrate a completed ten-course save once, before the first new race.
+// Record the migration even for a new player, so a later reload cannot skip KL.
+const legacyKey='tougeRush.prize.beforeKL'
+let earned=false
+try{
+ const previous=localStorage.getItem(legacyKey)
+ earned=previous===null?flags.slice(0,10).every(key=>wins.has(key)):previous==='1'
+ if(previous===null)localStorage.setItem(legacyKey,earned?'1':'0')
+}catch{}
+export const unlocked=()=>earned||cleared()===flags.length
 export const garageIds=()=>unlocked()?[...starters,prize]:[...starters]
 export function carPair(player,rival){
  const list=garageIds()
@@ -27,9 +36,9 @@ export function carPair(player,rival){
 export function recordResult(track,won){
  refreshWins()
  if(!won||!flags[track]||hasWin(track))return {newWin:false,unlocked:false}
- const key=flags[track]
+ const already=unlocked(),key=flags[track]
  wins.add(key)
  let saved=false
  try{localStorage.setItem(key,'1');saved=true}catch{temporary.add(key)}
- return {newWin:true,unlocked:unlocked(),saved}
+ return {newWin:true,unlocked:!already&&unlocked(),saved}
 }
