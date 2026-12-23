@@ -1,3 +1,4 @@
+import {japanArt} from './japan-art.js'
 import {HOLD_MS,TURN_MS,DRIFT_SPEED} from './controls.js'
 import {loadValley} from './valley.js'
 import {layouts,raceState,step,cars,clock,clamp} from './race.js'
@@ -9,9 +10,7 @@ const $=id=>document.getElementById(id)
 const el=Object.fromEntries(Array.from(document.querySelectorAll('[id]'),e=>[e.id,e]))
 let sector=-1
 let state='menu',id=0,opp=1,nightRun=true,track=layouts.findIndex(l=>l.data.slug==="genting"),r,world,last,accum,countdown,call,raf=0
-const music=soundtrack(el,dialog,()=>{
- if(world&&state==='ride'){world.resize();world.draw(r,0)}
-})
+const music=soundtrack(el,dialog)
 const opts={left:false,right:false,brake:false}
 const keys={ArrowLeft:'left',ArrowRight:'right',KeyA:'left',KeyD:'right',ArrowDown:'brake',KeyS:'brake',Space:'brake'}
 const fingers=new Map(),down=new Set(),buttons=[...document.querySelectorAll('[data-key]')]
@@ -57,8 +56,7 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{if(down.delete(e.code))readInput(e.timeStamp)})
 addEventListener('blur',()=>{
  clear()
- // Tapping the embedded player's own controls moves focus into its iframe.
- setTimeout(()=>{if(state==='ride'&&!el.video.contains(document.activeElement)&&!document.hasFocus())pause()},0)
+ setTimeout(()=>{if(state==='ride'&&!document.hasFocus())pause()},0)
 })
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clear();if(state==='ride')pause();else if(state==='menu')music.stop()}})
 addEventListener('resize',()=>{if(world&&state!=='studio'){world.resize();if(r&&state!=='menu')world.draw(r,0)}})
@@ -110,6 +108,7 @@ function onMenu(save=true){
  const course=layouts[track],my=!!course.data.sections,night=my&&nightRun
  el.menu.classList.toggle('nightRun',night)
  if(night)loadValley()
+ if(!my)japanArt()
  el.menu.querySelector('.tag').textContent=night?'GENTING NIGHT RUN':'DOWNHILL DUEL'
  el.trackName.textContent=course.data.name
  el.courseInfo.textContent=(course.length/1000).toFixed(2)+' km · '+(night?'Night Run':course.data.time)
@@ -263,6 +262,7 @@ function finish(){
 el.start.onclick=start
 async function start(){
  if(state==='loading')return
+ if(state==='pause')music.stop()
  refreshWins();[id,opp]=carPair(id,opp)
  state='loading';el.dialog.close();music.select(track,id);music.play();el.loading.hidden=false;audio.init();audio.cue(480,.17);clear();vibrate(15)
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
@@ -270,10 +270,8 @@ async function start(){
   if(!world)world=(await import('./world.js')).createWorld(el.world)
   r=raceState(id,opp,track)
   r.nightRun=nightRun&&!!r.route.data.sections
-  if(r.nightRun){
-   const image=loadValley()
-   if(image.decode)await image.decode().catch(()=>{})
-  }
+  const images=r.nightRun?[loadValley()]:r.route.data.sections?[]:japanArt()
+  await Promise.all(images.map(image=>image.decode?.().catch(()=>{})))
   el.world.hidden=false
   el.menu.hidden=true
   world.prepare(r);world.draw(r,0)
@@ -281,7 +279,6 @@ async function start(){
   console.error(e);el.loading.hidden=true;menu();dialog('Race unavailable','<p>賽道未能載入，請重新整理再試。</p><button class="primary" id="refresh">RELOAD</button>');$('refresh').onclick=()=>location.reload();return
  }
  el.menu.hidden=el.how.hidden=el.inspect.hidden=el.music.hidden=el.loading.hidden=true;el.hud.hidden=el.world.hidden=el.hold.hidden=false
- music.loaded()
  sector=-1
  for(const tick of el.line.querySelectorAll('.split'))tick.remove()
  const sections=r.route.data.sections

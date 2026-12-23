@@ -1,69 +1,14 @@
+import {passes,horizon,japanArt} from './japan-art.js'
 import {nightSky} from './night-art.js'
 import {highlandThemes,valley} from './highland-art.js'
 import * as T from './lib/three.module.min.js'
 import {rng,texture} from './geometry.js'
-export const themes=[
- {fog:0xe8a19b,sky:['#303977','#905793','#ff9163','#ffc277'],peaks:['#b36b80','#854e75','#54385f','#342f53'],tree:['#192846','#273253','#38334b','#703746','#32405a'],land:'#433d46',street:'#665e75',edge:'#b4a4ab',brick:'#75627a',hill:'#2e3044'},
- {fog:0xb2d6da,sky:['#28689f','#50a9da','#fbdfae','#fff7cc'],peaks:['#77abbf','#6595a4','#446f87','#315563'],tree:['#123c40','#245b47','#49794c','#374f35','#486a35'],land:'#637d45',street:'#787e8c',edge:'#c6caca',brick:'#858689',hill:'#424e4e'},
- {fog:0x393765,sky:['#040922','#101d48','#3d346a','#924f79'],peaks:['#553973','#332653','#24254a','#141e38'],tree:['#131931','#101328','#1e2039','#242745','#24162c'],land:'#1e2036',street:'#393956',edge:'#8f95bc',brick:'#434565',hill:'#18172c'},
- {fog:0xf4c091,sky:['#3566aa','#e9895e','#ffb354','#ffe3a0'],peaks:['#cf8268','#995156','#623d52','#342f43'],tree:['#a01f26','#e24a22','#ff9221','#bf3020','#ffcc3d','#6f2526','#74332d'],land:'#974b30',street:'#746471',edge:'#dcc8ac',brick:'#8d665c',hill:'#693932'},
- {fog:0xc2e6ed,sky:['#1061ae','#359ada','#83d7fb','#f2fbfc'],peaks:['#99c6cf','#67acb3','#47878f','#3a737c'],tree:['#216957','#4e8e4a','#75a952','#39663e','#30746c'],land:'#659258',street:'#727b89',edge:'#faf6e8',brick:'#738493',hill:'#237462'},
- {fog:0xc5d9ef,sky:['#354579','#90a4d1','#f9c7be','#fff2dd'],peaks:['#d0deea','#aebddb','#7893c3','#566ea8'],tree:['#e7f5ff','#b1c5e6','#b7cbeb','#ffffff','#d2e0f2'],land:'#e5f2ff',street:'#8794b0',edge:'#ffffff',brick:'#8998b6',hill:'#a1b2cc'},
- ...highlandThemes
-]
+export const themes=[...passes,...highlandThemes]
 export function panorama(idx,t=themes[idx]){
- const random=rng(284)
  const sky=texture(4096,1024,(c,w,h)=>{
   if(t.ink)return nightSky(c,w,h)||valley(c,w,h,highlandThemes[2])
-  if(t.range)return valley(c,w,h,t)
-  const g=c.createLinearGradient(0,45,0,584)
-  ;[0,.45,.78,1].forEach((f,j)=>g.addColorStop(f,t.sky[j]));c.fillStyle=g;c.fillRect(0,0,w,h)
-  if(idx===2){
-   for(let i=0;i<1450;i++){c.fillStyle='rgba(227,231,255,'+random()+')';c.fillRect(random()*w,random()*510,1.7,1.7)}
-  }
-  for(let j=0;j<3;j++){
-   const x=2214+j*1455-1455,y=idx===2?330:414
-   const glow=c.createRadialGradient(x,y,10,x,y,262)
-   glow.addColorStop(0,idx===2?'#d4ecff94':'#ffcd668f');glow.addColorStop(1,'#ffffff00')
-   c.fillStyle=glow;c.fillRect(x-270,y-270,540,540)
-   c.fillStyle=idx===2?'#cfe6ff':'#fff6bc';c.beginPath();c.arc(x,y,idx===2?23:40,0,Math.PI*2);c.fill()
-  }
-  for(let i=0;i<70;i++){
-   let x=random()*w,y=210+random()*256
-   c.fillStyle=idx===2?'#786a992c':idx===1||idx>=4?'#fffbee90':'#ffcbac5c'
-   for(let j=0;j<12;j++){c.beginPath();c.ellipse(x+random()*200,y+random()*15,random()*110,random()*4+.4,-.045,0,Math.PI*2);c.fill()}
-  }
-  for(let j=0;j<4;j++){
-   c.fillStyle=t.peaks[j];c.beginPath();c.moveTo(0,h)
-   for(let x=0;x<=w;x+=3){
-    let k=x*Math.PI*2/w,y=505+j*42+Math.sin(k*7+j*3)*49+Math.sin(k*14+j)*19+Math.sin(k*39+j*7)*9+Math.sin(k*68-j)*5+random()*5
-    c.lineTo(x,y)
-   }
-   c.lineTo(w,h);c.fill()
-   if(idx===0||idx===2)for(let k=0;k<3400;k++){c.fillStyle=random()<.5?'#ffb477b0':'#fff1c5c5';c.fillRect(random()*w,585+j*37+random()*77,random()*2.3+1,random()*2)}
-  }
-  if(idx===4){
-   // The panorama wraps behind the open side of the road without a water mesh over the hairpins.
-   const sea=c.createLinearGradient(0,519,0,775)
-   sea.addColorStop(0,'#4997be');sea.addColorStop(.46,'#0799b0');sea.addColorStop(1,'#126782')
-   c.fillStyle=sea;c.fillRect(0,519,w,h)
-   for(let n=0;n<1700;n++){
-    c.fillStyle=n%2?'#80ddf487':'#a7f0f477'
-    c.fillRect(random()*w,524+random()*185,2+random()*28,.5+random()*1.4)
-   }
-   for(let i=0;i<19;i++){
-    let x=70+i*221,y=538+random()*65
-    c.fillStyle='#fffef0';c.beginPath();c.moveTo(x,y);c.lineTo(x+1,y-18);c.lineTo(x-7,y);c.fill()
-    c.fillRect(x-8,y+2,17,2)
-   }
-  }
-  if(idx===5){
-   for(let j=0;j<8;j++){
-    const x=200+j*510,y=382+random()*60
-    c.fillStyle='#91a6cc';c.beginPath();c.moveTo(x-261,574);c.lineTo(x,y);c.lineTo(x+221,574);c.fill()
-    c.fillStyle='#ebeff9';c.beginPath();c.moveTo(x,y);c.lineTo(x+83,y+73);c.lineTo(x+44,y+52);c.lineTo(x+29,y+82);c.lineTo(x+3,y+43);c.lineTo(x-16,y+87);c.lineTo(x-26,y+49);c.lineTo(x-105,y+78);c.fill()
-   }
-  }
+  if(idx>=passes.length)return valley(c,w,h,t)
+  if(!horizon(c,w,h,idx))valley(c,w,h,highlandThemes[t.night?2:t.dusk?3:1])
  })
  sky.wrapS=T.RepeatWrapping
  const geometry=new T.CylinderGeometry(450,450,707,96,1,true)
@@ -115,6 +60,7 @@ export function pavement(ink=false){
  return map
 }
 // One texture atlas shared by all signboards and storefronts. Eight rows of four tiles.
+export const shopTiles=[5,6,7,11,20,21,22]
 export function signs(route){
  const rnd=rng(48)
  return texture(2048,2048,(c,w,h)=>{
@@ -135,12 +81,18 @@ export function signs(route){
   tile(5,'#f8e6ca');border('#8b2b26');txt('山  の  茶  屋',256,125,92,'#53272b')
   tile(6,'#b82932');txt('ら ー め ん',256,119,110,'#fff0c9')
   tile(7,'#f8e4cb');txt('温泉旅館',256,130,106,'#2c1d25')
-  for(let n=0;n<2;n++){
-   tile(8+n,'#402737')
-   for(let j=0;j<8;j++)for(let i=0;i<4;i++){
-    c.fillStyle=n===0?['#f6b462','#ffe399','#ffcd75'][Math.floor(rnd()*3)]:['#6d6582','#96a1be','#63779c'][Math.floor(rnd()*3)]
-    c.fillRect(j*64+5,i*64+4,56,55)
-   }
+  // The small lightboxes carry upright, vertical Japanese lettering.
+  const names=['山の茶屋','らあめん','温泉旅館','峠マート','もみじ庵','海の家','雪見温泉']
+  for(let i=0;i<names.length;i++){
+   c.setTransform(1,0,0,1,i*128,512)
+   c.fillStyle=['#ffedc8','#b4192a','#fff4de','#0f695c','#932328','#10569b','#202d52'][i]
+   c.fillRect(0,0,128,256)
+   const color=i===0||i===2?'#412231':'#ffeeca'
+   c.strokeStyle=color;c.lineWidth=3;c.strokeRect(8,5,112,246)
+   ;[...names[i]].forEach((ch,j)=>{
+    c.save();c.translate(64,15+226*(j+.5)/names[i].length);c.scale(1.52,1)
+    txt(ch,0,0,50,color);c.restore()
+   })
   }
   tile(10,'#c81522');c.fillStyle='#fff9cd';c.fillRect(22,15,468,116)
   for(let j=0;j<12;j++)for(let i=0;i<3;i++){c.fillStyle=['#dc4034','#3ea19e','#e6ba34','#275398'][Math.floor(rnd()*4)];c.fillRect(33+38*j,22+36*i,29,28)}
@@ -149,14 +101,44 @@ export function signs(route){
   tile(12,'#11142a');txt('FINISH',262,121,124,'#ddff39')
   tile(13,'#22212f');for(let j=0;j<10;j++)for(let k=0;k<5;k++)if((j+k)%2===0){c.fillStyle='#f9f6ef';c.fillRect(j*51.2,k*51.2,51.3,51.3)}
   tile(14,'#fff7da');border('#cb322c');txt('制限速度',256,65,65,'#161727');txt('40',256,170,128,'#161727')
-  tile(15,'#ff842f');border('#321922');txt('工事中',256,138,120,'#201b23')
+  if(route.data.slug==='aoba-ridge'){
+   tile(15,'#127469');border();txt('青葉丘',256,78,91);txt('AOBA  •  BUS STOP',256,178,50)
+  }else{
+   tile(15,'#1a4676');border();txt('展望台',188,80,92);txt('LOOKOUT',187,177,55)
+   c.fillStyle='#f4f5e7';c.fillRect(357,34,123,188);txt('P',418,134,141,'#163878')
+  }
   tile(17,'#2d2433');border('#e7be59');txt('紅葉',256,125,157,'#ffe696')
   tile(18,'#065c9d');border();txt('海岸道路',256,77,87);txt('SHIO COAST',256,179,54,'#c7f6ff')
   tile(19,'#ffbb27');border('#172639');txt('路面凍結',256,82,82,'#12223b');txt('スリップ注意',256,178,55,'#172639')
   tile(20,'#8f2526');border('#fff0b8');txt('もみじ庵',256,125,107,'#fff0b8')
   tile(21,'#275089');border('#efffff');txt('海の家',256,125,103)
   tile(22,'#23375d');border('#e8edf8');txt('雪見温泉',256,125,88)
-  tile(16,'#a19ba6')
-  for(let y=-32;y<=256;y+=64)for(let x=-48;x<=512;x+=96){const l=x+y*.75;c.fillStyle='rgb('+[0,0,4].map(n=>Math.floor(176+rnd()*16)+n).join(',')+')';c.fillRect((l+512)%608-48,y,93,60)}
+  // Mortared stone with dark seams and water stains.
+  tile(16,'#414657')
+  for(let j=0;j<5;j++)for(let i=-1;i<6;i++){
+   const x=i*102.4+(j%2)*51,y=j*51.2,tone=130+Math.floor(rnd()*45)
+   c.fillStyle=`rgb(${tone},${tone+3},${tone+13})`;c.fillRect(x,y,100,49)
+   c.fillStyle='#22263847';c.fillRect(x+2,y+43,96,6);c.fillRect(x+94,y,6,49)
+   c.fillStyle='#ffffff56';c.fillRect(x+2,y,96,4);c.fillRect(x,y,3,45)
+  }
+  for(let i=0;i<1300;i++){
+   c.fillStyle=i%2?'#15192731':'#b9c78923'
+   c.fillRect(rnd()*512,rnd()*256,1+rnd()*9,1+rnd()**4*65)
+  }
+  tile(23,'#92b2d7')
+  c.fillStyle='#244156';c.fillRect(0,76,512,180)
+  c.fillStyle='#495375';c.beginPath();c.moveTo(205,107);c.quadraticCurveTo(330,134,58,245);c.lineTo(489,256);c.lineTo(265,107);c.fill()
+  c.strokeStyle='#ffc555';c.lineWidth=4;c.beginPath();c.moveTo(248,114);c.quadraticCurveTo(304,160,227,256);c.stroke()
+  c.fillStyle='#fffbd5';c.fillRect(182,144,36,11);c.fillRect(237,144,36,11)
+  c.fillStyle='#ffffff6a';c.fillRect(0,35,512,17)
+  const pic=japanArt()[1]
+  c.resetTransform()
+  if(pic.naturalWidth){
+   const w=pic.naturalWidth/2,h=pic.naturalHeight/2
+   for(let i=0;i<4;i++)c.drawImage(pic,w*(i%2)+3,h*Math.floor(i/2)+3,w-6,h-6,i*512,1536,512,512)
+  }else for(let i=0;i<16;i++){
+   c.fillStyle='#342937';c.fillRect(i*128,1536,128,512)
+   c.fillStyle='#ffd391';for(let j=0;j<4;j++)c.fillRect(i*128+6,1542+128*j,115,115)
+  }
  })
 }

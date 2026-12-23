@@ -14,7 +14,7 @@ export function createWorld(node){
  node.replaceChildren(canvas)
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches
  const cam=new T.PerspectiveCamera(58,1,.12,700),scene=new T.Scene()
- let gridRoom=0,city,player,rival,ink=false,level=-1,quality=1,frames=0,sample=0,slide=0,smokes=[],burst=0
+ let city,player,rival,ink=false,level=-1,quality=1,frames=0,sample=0,slide=0,smokes=[],burst=0
  const smokeMap=texture(64,64,c=>{
   const g=c.createRadialGradient(32,32,2,32,32,31)
   g.addColorStop(0,'#e2e8fa');g.addColorStop(.47,'#e0e5f696');g.addColorStop(1,'#e0e3ff00')
@@ -26,23 +26,20 @@ export function createWorld(node){
  }
  function resize(){
   let w=node.clientWidth||innerWidth,h=node.clientHeight||innerHeight
-  // A larger canvas shifts the vanishing point away from the music dock.
-  // Pull the starting grid back just enough to keep both cars in view.
-  gridRoom=w>innerWidth?Math.min(5,Math.max(0,(216+h*.46-w/2)*.064)):0
   cam.aspect=w/h
   const scale=Math.min(gl?Math.min(devicePixelRatio,1.6):1,Math.sqrt((gl?1570000:490000)/(w*h)))*quality
   renderer.setSize(Math.floor(w*scale),Math.floor(h*scale),false)
  }
  function prepare(r){
-  const nightRun=!!r.route.data.sections&&!!r.nightRun
-  if(level!==r.track||ink!==nightRun){
-   ink=nightRun
+  const highland=!!r.route.data.sections,styled=!highland||!!r.nightRun
+  if(level!==r.track||ink!==styled){
+   ink=styled
    if(city){scene.remove(city.root);city.dispose?.();freeTree(city.root)}
    level=r.track
-   const theme=ink?midnight:themes[level]
-   city=r.route.data.sections?highlands(level,r.route,ink,!!gl):terrain(level,r.route)
+   const theme=highland&&ink?midnight:themes[level]
+   city=highland?highlands(level,r.route,ink,!!gl):terrain(level,r.route,!!gl)
    scene.add(city.root)
-   const [near,far]=theme.range||(level===2?[21,166]:[38,259])
+   const [near,far]=theme.range
    scene.fog=new T.Fog(theme.fog,near,far)
    scene.background=new T.Color(theme.fog)
   }
@@ -60,7 +57,7 @@ export function createWorld(node){
  let lastPuff=0
  function draw(r,dt){
   const {p,ai,route}=r,place=route.at(p.s,p.x),other=route.at(ai.s,ai.x),portrait=cam.aspect<1.05
-  const headlights=ink||level===2||themes[level].night||themes[level].dusk
+  const headlights=(route.data.sections&&ink)||themes[level].night||themes[level].dusk
   player.update(p,place,dt,headlights);rival.update(ai,other,dt,headlights)
   rival.root.visible=ai.s-p.s>-5.1
   city.headlights?.(player,rival)
@@ -68,7 +65,7 @@ export function createWorld(node){
   slide+=(p.x-slide)*(dt===0?1:1-Math.exp(-6.8*dt))
   const intro=1-clamp(p.s/57,0,1),offset=portrait?Math.max(0,4.98/cam.aspect-5):ink?Math.max(.34,6.7/cam.aspect-4):.34
   const room=ink&&portrait?(1-intro)*(Math.max(0,.48/cam.aspect-1)*4+1.5*Math.abs(p.slip)):0
-  const back=(portrait?7.1:ink?5.94:6.45)+intro*(offset+gridRoom)+room,high=(portrait?2.29:2.245)+intro*(offset+gridRoom)*.31
+  const back=(portrait?7.1:ink?5.94:6.45)+intro*offset+room,high=(portrait?2.29:2.245)+intro*offset*.31
   const a=route.at(p.s-back,slide*(portrait?.95:.84)*(1-intro*(ink||portrait?1:.58)))
   const shimmy=r.collision*(Math.random()-.5)*.8
   cam.position.set(a.x+shimmy,a.y+high+shimmy*.6,a.z)

@@ -5,18 +5,22 @@
 
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='7' fill='%23070a11'/%3E%3Cpath fill='%23ddff36' d='M4 29 13 7h6l-9 22Zm9 0 9-22h6l-9 22Zm9 0 9-22h3l-9 22Z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css?v=onebrake1">
-<link rel="stylesheet" href="music.css?v=onebrake1">
+<link rel="stylesheet" href="music.css?v=ridge1">
 <!-- Keep the menu and lazy-loaded 3D world on the same course definitions. -->
 <script type="importmap">
 {
   "imports": {
     "./chassis.js": "./chassis.js?v=myvi1",
     "./lineup.js": "./lineup.js?v=myvi1",
-    "./music.js": "./music.js?v=onebrake1",
+    "./music.js": "./music.js?v=ridge1",
     "./controls.js": "./controls.js?v=onebrake1",
-    "./race.js": "./race.js?v=onebrake1",
-    "./world.js": "./world.js?v=grid1",
-    "./materials.js": "./materials.js?v=grid1",
+    "./race.js": "./race.js?v=ridge1",
+    "./terrain.js": "./terrain.js?v=ridge1",
+    "./night-art.js": "./night-art.js?v=ridge1",
+    "./roadside.js": "./roadside.js?v=ridge1",
+    "./japan-art.js": "./japan-art.js?v=ridge1",
+    "./world.js": "./world.js?v=ridge1",
+    "./materials.js": "./materials.js?v=ridge1",
     "./highlands.js": "./highlands.js?v=grid1",
     "./highland-art.js": "./highland-art.js?v=grid1",
     "./software.js": "./software.js?v=grid1",
@@ -93,13 +97,7 @@
  <button id="screen" aria-label="全螢幕" title="全螢幕"><svg><use href="#expand"/></svg></button>
  <button id="hold" aria-label="暫停" title="暫停" hidden><svg><use href="#pause"/></svg></button>
 </nav>
-<aside id="radio" aria-label="YouTube music" hidden>
- <div id="video"></div>
- <div class="radioInfo"><div><b id="radioSong"></b><small id="radioArtist"></small></div>
- <button id="endMusic" aria-label="Stop music" title="Stop music"><svg><use href="#closeIcon"/></svg></button></div>
-</aside>
-<div id="notice" role="status" hidden></div>
 <dialog id="dialog"><div class="dHead"><h2 id="title"></h2><button id="close" aria-label="關閉"><svg><use href="#closeIcon"/></svg></button></div><div id="content"></div></dialog>
 <div id="loading" hidden><i class="speed"></i><b>LOADING</b></div>
-<script type="module" src="main.js?v=onebrake1"></script>
+<script type="module" src="main.js?v=ridge1"></script>
 </body></html>

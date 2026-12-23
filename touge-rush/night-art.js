@@ -44,7 +44,7 @@ export function nightSky(c,w,h){
 
 // Four cutouts on one sheet. The opaque core and small clusters on the
 // silhouette give the trees depth even when several layers overlap in a bend.
-export function treeline(){
+export function treeline(palette){
  const rand=rng(86071)
  return texture(2048,1024,c=>{
   for(let t=0;t<4;t++){
@@ -59,7 +59,7 @@ export function treeline(){
     branch(247,984,250,482,4,'#293956');branch(262,1002,260,670,3,'#162738')
    }
    function leaves(x,y,w,h,level,lean){
-    const colors=t===1?['#081225','#091a2b','#122c3b','#204355','#396075']:
+    const colors=palette?palette[t]:t===1?['#081225','#091a2b','#122c3b','#204355','#396075']:
      t===3?['#080f20','#0b1e2c','#163344','#214b50','#3a6361']:
      ['#060d20','#0b172b','#11253e','#1b374f','#305370']
     const cluster=(u,v,r,s,ink)=>{
