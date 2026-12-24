@@ -171,8 +171,20 @@ function drivePack(r,dt){
 function coast(a,route,dt){
  a.s=Math.min(route.length+165,a.s+a.v*dt);a.v=Math.max(0,a.v-dt*6)
 }
+// Project the bumper corners onto the road normal using the same yaw as
+// the car model. Allow for curvature and the nose reaching the median first.
+function cityClearance(a){
+ const yaw=a.slip+a.lateral*.017
+ const extent=Math.abs(Math.cos(yaw))+(cars[a.id].length*.5+.06)*Math.abs(Math.sin(yaw))
+ const edge=5.34+.24*clamp((645-a.s)/12,0,1)
+ return Math.min(4.18,edge-extent)
+}
 function resolvePack(r){
  const {field,p,controls}=r
+ for(const a of field){
+  a.room=Math.min(a===p?4.18:4.1,cityClearance(a))
+  a.x=clamp(a.x,-a.room,a.room)
+ }
  // Resolve all six possible pairs. Repeat only when a nudge may have put a
  // third car in contact. A held brake pins the player to the road.
  for(let pass=0;pass<12;pass++){
@@ -191,9 +203,10 @@ function resolvePack(r){
    }
    const side=b.x>=a.x?1:-1
    if(pinned){
-    b.x=a.x+(Math.abs(a.x+side*1.97)<=4.1?side:-side)*1.97
+    b.x=a.x+(Math.abs(a.x+side*1.97)<=b.room?side:-side)*1.97
    }else{
-    const mid=clamp((a.x+b.x)*.5,-3.12,3.12)
+    const left=side>0?a:b,right=side>0?b:a
+    const mid=clamp((a.x+b.x)*.5,.985-left.room,right.room-.985)
     a.x=mid-side*.985;b.x=mid+side*.985
     a.lateral*=.84
    }
@@ -236,9 +249,10 @@ export function step(r,dt,now=(r.elapsed+dt)*1000){
  p.x+=p.lateral*dt
  p.scrape=Math.max(0,p.scrape-dt)
  r.collision=Math.max(0,r.collision-dt)
- if(Math.abs(p.x)>4.18){
+ const edge=route.data.city?cityClearance(p):4.18
+ if(Math.abs(p.x)>edge){
   if(!p.scrape&&p.v>3){r.hits++;p.v*=route.data.city ? .50 : .70;r.collision=.24}
-  p.scrape=.38;p.x=Math.sign(p.x)*4.12;p.lateral=-Math.sign(p.x)*1.4;p.v*=1-.65*dt;p.slip*=.81
+  p.scrape=.38;p.x=Math.sign(p.x)*(edge-.06);p.lateral=-Math.sign(p.x)*1.4;p.v*=1-.65*dt;p.slip*=.81
  }
  if(sliding&&p.drift>.52&&Math.abs(p.slip)>.15&&!p.scrape){
   r.driftChain+=p.v*dt;r.driftDistance+=p.v*dt;r.comboTime=.78

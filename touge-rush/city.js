@@ -1,3 +1,4 @@
+import {bridges,nearCrossing,nearRamp} from './city-bridges.js'
 import * as T from './lib/three.module.min.js'
 import {Batch,v,rng,shade,color} from './geometry.js'
 import {pavement} from './materials.js'
@@ -17,8 +18,6 @@ const signs=[
  [1498,10,11],[1733,10,11],[2050,11],[2336,12,11],[2598,12,11],
  [2884,11,14],[3130,13],[3430,13,15],[3748,30],[3903,27]
 ]
-const bridges=[[106,'walk'],[655,'walk'],[878,'walk'],[1610,'rail'],[1835,'road'],[2382,'road'],[2666,'road'],[3000,'road'],[3298,'walk'],[3807,'walk']]
-
 export function kualaLumpur(route,gpu){
  const root=new T.Group(),sky=skyline(gpu),chunks=new Map()
  root.add(sky)
@@ -61,7 +60,8 @@ export function kualaLumpur(route,gpu){
    panel(-1,s,x,y,size,size,0,tint)
   }
   function lamp(s,side,short=false){
-   const x=side*6.32,u=x-side*2.05,h=short?6.25:8.45
+   const x=side*(short?6.32:5.9),u=x-side*2.05,h=short?6.25:8.45
+   if(!short)box(s,x,1.16,.37,.32,.37,'#5a6884')
    post(s,x,0,h-.93,.104,'#8594ab',.069)
    solid.rod(point(s,x,h-1),point(s,x-side*.96,h-.1),.066,'#8d92aa')
    solid.rod(point(s,x-side*.96,h-.1),point(s,u,h),.064,'#8997ad')
@@ -70,22 +70,57 @@ export function kualaLumpur(route,gpu){
    glow(s-.14,u,h-.14,6.4)
   }
   function palm(s,side,distance){
-   const x=side*distance,h=5.1+rand()*3.4,w=h*1.13
-   post(s,x,-.32,h+.36,.18,'#534056',.083)
+   const x=side*distance,h=5.1+rand()*3.4,w=Math.min(h*1.13,2*(distance-5.65))
+   const base=-route.at(s).y-.42
+   post(s,x,base,h-base,.18,'#534056',.083)
    panel(-2,s,x,h-.48,w,w,0)
    panel(-2,s,x,h-.42,w*.79,w*.93,1.2)
   }
   function verge(s,side,distance){
-   const w=6+rand()*4,x=distance*side
-   panel(-3,s,x,5,w,11.4,.42*side)
-   panel(-4,s-3,x-side*1.9,1.4,w,3.2,.72*side)
+   const w=4+rand()*2.3,x=distance*side,base=-route.at(s).y
+   panel(-3,s,x,base+5,w,11.4,.42*side)
+   panel(-4,s-3,x-side*1.2,base+1.32,w,3.2,.72*side)
   }
   function lampTint(s,side){
    const u=(s-(side<0?12:30))*Math.PI/36
    return Math.pow(Math.abs(Math.cos(u)),6)
   }
+  // Every slice uses the same end points as its neighbours. The foundation
+  // stays at ground level while the sealed highway deck follows the gradient.
+  function foundation(s,n,local){
+   const atGround=(q,x)=>{
+    const a=route.at(q,x)
+    return v(a.x,-.38,a.z)
+   }
+   solid.q(atGround(s,-42),atGround(s,42),atGround(n,42),atGround(n,-42),'#1b2940')
+   if(local)return
+   // Continuous slab under shoulders, median and opposite carriageway.
+   band(s,n,-7.46,16.76,-.13,-.13,'#454f6a')
+   band(s,n,-7.46,16.76,-1.42,-1.42,'#222d49')
+   for(const x of [-7.46,16.76]){
+    band(s,n,x,x,-1.42,-.13,'#53627c')
+    band(s,n,x,x,-.58,-.43,'#79839a')
+   }
+   if(s===648){
+    solid.q(point(s,-7.46,-1.42),point(s,16.76,-1.42),point(s,16.76,-.13),point(s,-7.46,-.13),'#455774')
+   }
+   const h=route.at(s).y
+   if(h>2.55&&s%27===0){
+    for(const x of [-1.1,10.52]){
+     box(s,x,-1.97,9.6,1.14,2.93,'#65728b')
+     box(s,x,-h/2-1.51,2.48,h-1.86,2.41,'#35435d')
+    }
+   }
+   // The shaded verge is continuous at street level, including under ramps.
+   for(const side of [-1,1]){
+    const x=side<0?-7.46:16.76,X=side*35
+    const lo=(q,d)=>{const p=atGround(q,d);p.y=-.22;return p}
+    solid.q(lo(s,x),lo(s,X),lo(n,X),lo(n,x),'#222e46')
+   }
+  }
   function roadbed(s){
-   const n=s+3,local=s<648,up=elevated(s),edge=5.67
+   const n=s+3,local=s<648,edge=5.67
+   foundation(s,n,local)
    // Crossfall light bands carry the pools under each sodium lamp from
    // the pavement onto the white edge lines and shoulder.
    for(const side of [-1,1]){
@@ -112,30 +147,57 @@ export function kualaLumpur(route,gpu){
      band(s,s+.045,x,side*10,.165,.165,'#2c2d4d')
      band(s,n,x,x,0,.16,s%6===0?'#ede8d6':'#192338')
      band(s,n,side*9,side*32,0,0,'#202c42')
+     if(n===648){
+      solid.q(point(n,x,-.38),point(n,side*10,-.38),point(n,side*10,.15),point(n,x,.15),'#404e65')
+      solid.q(point(n,side*10,-.38),point(n,side*32,-.38),point(n,side*32,0),point(n,side*10,0),'#303e57')
+     }
      mark(s,n,side*5.39,.083,'#ffbe3d')
      if(s%6===0)mark(s,s+.58,side*5.54,.12,'#212438')
     }else{
-     // Jersey barrier, beveled faces, reflectors and an opposing carriageway.
-     band(s,n,x,x-side*.22,-.03,.42,'#465170')
-     band(s,n,x-side*.222,x-side*.222,.34,.43,'#181f3c')
-     band(s,n,x-side*.22,x-side*.18,.42,1.01,shade('#8490ad',.39+light*.78),shade('#8490ad',.39+next*.78))
-     band(s,n,x-side*.18,side*6.17,1.01,1.01,'#bdc4c8')
-     band(s,n,x-side*.245,x-side*.245,.49,.61,'#303651')
-     band(s,n,x-side*.24,x-side*.24,.9,.97,light>.4?'#ffdb80':'#e5b65c')
-     if(s%6===0)band(s,s+.043,side*5.415,side*5.415,.43,.99,'#34425b')
-     if(s%9===0)box(s,side*5.47,1.06,.17,.13,.21,side<0?'#ff8851':'#fff1b1')
-     if(side>0){
-      band(s,n,6.12,16,-.08,-.08,'#2c3850')
-      if(s%9===0)mark(s,n,10.8,.15,'#a9b3c9',-.064)
-      band(s,n,16,16,-.15,.73,'#687489')
+     // Close all four faces of each barrier. Reuse the exact same edge
+     // coordinates for each slab, including the first section after town.
+     const foot=side*5.65,toe=side*5.45,lip=side*5.49,back=side*6.19
+     band(s,n,foot,foot,-.13,0,'#34405b')
+     band(s,n,foot,toe,0,.42,'#465170')
+     band(s,n,toe,lip,.42,1.01,shade('#8490ad',.39+light*.78),shade('#8490ad',.39+next*.78))
+     band(s,n,lip,back,1.01,1.01,'#bdc4c8')
+     band(s,n,back,back,1.01,-.13,'#465677')
+     if(s===648){
+      const cap=(a,b,c,d,e,f)=>solid.tri(point(s,a,b),point(s,c,d),point(s,e,f),'#8396af')
+      cap(foot,0,toe,.42,back,0)
+      cap(toe,.42,lip,1.01,back,0)
+      cap(lip,1.01,back,1.01,back,0)
+      solid.q(point(s,foot,-.13),point(s,back,-.13),point(s,back,0),point(s,foot,0),'#33435f')
      }
-     if(!up&&side<0)band(s,n,-5.8,-34,-.24,-.24,'#202e47')
-     if(!up&&side>0)band(s,n,16,36,-.24,-.24,'#202e47')
+     band(s,n,side*5.425,side*5.425,.49,.61,'#303651')
+     band(s,n,side*5.429,side*5.429,.9,.97,light>.4?'#ffdb80':'#e5b65c')
+     if(s%6===0)band(s,s+.043,side*5.415,side*5.415,.43,.99,'#34425b')
+     if(s%9===0)box(s,side*5.54,1.06,.17,.13,.21,side<0?'#ff8851':'#fff1b1')
+     if(side>0){
+      band(s,n,6.19,16,-.08,-.08,'#2c3850')
+      for(const d of [6.19,16])band(s,n,d,d,-.13,-.08,'#27344f')
+      for(const d of [6.71,15.56])mark(s,n,d,.13,'#929fbb',-.06)
+      if(s%9===0)mark(s,n,11.16,.15,'#a9b3c9',-.056)
+      band(s,n,16,16,-.13,.78,'#687489')
+      band(s,n,16,16.6,.78,.78,'#9eaabf')
+      band(s,n,16.6,16.6,-.13,.78,'#455877')
+      if(s===648)solid.q(point(s,16,-.13),point(s,16.6,-.13),point(s,16.6,.78),point(s,16,.78),'#6b7d99')
+     }else{
+      // Service walkway and rail beyond the left barrier.
+      band(s,n,-7.46,-6.19,.01,.01,'#586881')
+      band(s,n,-7.46,-7.46,-.13,.01,'#42546b')
+      if(s%6===0)box(s,-7.32,.69,.1,1.39,.12,'#788ba3')
+      for(const y of [1.07,1.38]){
+       band(s,n,-7.32,-7.32,y-.042,y+.042,'#849aba')
+       band(s,n,-7.38,-7.26,y+.042,y+.042,'#bdd0de')
+      }
+     }
     }
     if(s%12===0&&side*route.at(s).k<-.006){
      const h=local?1.5:1.71
-     post(s,side*6,0,h,.052)
-     panel(side<0?21:20,s,side*5.96,h,1.62,.85,side*.48)
+     const q=s+(side<0&&s%36===12?2:0)
+     post(q,side*6.06,0,h-.3,.052)
+     panel(side<0?21:20,q-.12,side*5.96,h,1.62,.85,side*.48)
     }
    }
    if(local&&s%9===0)mark(s,n,0,.16)
@@ -152,8 +214,8 @@ export function kualaLumpur(route,gpu){
    const wide=right!==undefined,finish=left===27
    const h=finish?5.36:5.74
    for(const side of [-1,1]){
-    box(s,side*6.1,h*.5,.24,h,.29,'#78859f')
-    box(s,side*6.1,.68,.5,1.36,.61,'#9097ac')
+    box(s,side*5.92,h*.5,.24,h,.29,'#78859f')
+    box(s,side*5.92,.68,.47,1.36,.61,'#9097ac')
    }
    for(const y of [h,h+.71])box(s,0,y,12.5,.14,.18,steel)
    for(let i=-6;i<6;i++)solid.rod(point(s,i,h),point(s,i+1,h+.71),.045,'#98a3c7')
@@ -165,6 +227,23 @@ export function kualaLumpur(route,gpu){
      box(s-.41,x+w*.31*side,h+1.59,.86,.08,.39,'#fdfce9')
      glow(s-.63,x+w*.31*side,h+1.56,1.29,'#a1faff')
     }
+   }
+  }
+  // The low boundary follows the foot of the embankment. Step it down at
+  // the taller viaducts to leave the city skyline visible over the rail.
+  function boundary(s,side){
+   const x=side<0?-13.5:23.5
+   const height=q=>Math.max(.82,2.25-route.at(q).y*.27)
+   const pt=(q,h,offset=0)=>{
+    const p=route.at(q,x+offset)
+    return v(p.x,h,p.z)
+   }
+   const n=s+6,y=height(s),Y=height(n)
+   solid.q(pt(s,-.38),pt(n,-.38),pt(n,Y),pt(s,y),'#2e405a')
+   solid.q(pt(s,y),pt(n,Y),pt(n,Y,.25),pt(s,y,.25),'#8193a9')
+   if(s%12===0){
+    const a=route.at(s,x)
+    solid.box(a.x,y*.5-.09,a.z,.44,y+.48,.51,'#475e7b',a.h)
    }
   }
   // Facades use one rigid building frame even on curves. Side faces wrap
@@ -180,11 +259,14 @@ export function kualaLumpur(route,gpu){
    const levels=Math.ceil(floors/(tile===2||tile===3?8:4))
    for(let j=0;j<levels;j++){
     const l=j*h/levels,b=(j+1)*h/levels,w=width*.5+.02,d=depth*.5+.02
-    tiles.q(pt(-d,l,w),pt(d,l,w),pt(d,b,w),pt(-d,b,w),'#afbedc',u+.002,top-.123,u+.248,top-.002)
-    const parts=Math.max(1,Math.round(width/23))
-    for(let i=0;i<parts;i++){
-     const z=w*(2*i/parts-1),Z=w*(2*(i+1)/parts-1)
-     tiles.q(pt(-side*d,l,z),pt(-side*d,l,Z),pt(-side*d,b,Z),pt(-side*d,b,z),white,u+.002,top-.123,u+.248,top-.002)
+    for(const sign of [-1,1]){
+     const end=sign*w,face=sign*d
+     tiles.q(pt(-d,l,end),pt(d,l,end),pt(d,b,end),pt(-d,b,end),'#afbedc',u+.002,top-.123,u+.248,top-.002)
+     const parts=Math.max(1,Math.round(width/23))
+     for(let i=0;i<parts;i++){
+      const z=w*(2*i/parts-1),Z=w*(2*(i+1)/parts-1)
+      tiles.q(pt(face,l,z),pt(face,l,Z),pt(face,b,Z),pt(face,b,z),white,u+.002,top-.123,u+.248,top-.002)
+     }
     }
    }
    if(floors>=10){
@@ -192,20 +274,61 @@ export function kualaLumpur(route,gpu){
     glow(s,x,ground+h+4,1.84,'#ff1534')
    }
   }
+  // A 12 m shop bay shares the same 3 m cross sections as the sidewalk.
+  // Split its atlas tile at the same points so a curve never opens a seam.
+  function frontage(s,n,x,lo,hi,tile,part,tint=white){
+   const u=tile%4*.25+.002+.0615*(x>0?3-part:part),top=1-Math.floor(tile/4)*.125
+   const a=x>0?n:s,b=x>0?s:n
+   tiles.q(point(a,x,lo),point(b,x,lo),point(b,x,hi),point(a,x,hi),tint,u,top-.123,u+.0615,top-.002)
+  }
+  function shopsHere(s,side){
+   return shopArea(s)&&(s>=111||side>0)&&!nearCrossing(s,6)&&
+    !(s>=1920&&s<2088&&side<0)&&(s<648||side<0)
+  }
+  const walled=(s,side)=>s<648&&Math.floor((s+(side<0?28:0))/48)%3===1
+  const hasShop=(s,side)=>shopsHere(s,side)&&!walled(s,side)
+  function courtyard(s,side){
+   const x=side*7.24,X=side*7.6
+   if(s%24===0)verge(s,side,10.66)
+   if(s%48===0)building(s,side,12,10,21,5,1)
+   for(let q=s-6;q<s+6;q+=3){
+    band(q,q+3,x,x,.14,1.12,'#394965')
+    band(q,q+3,x,x,.97,1.03,'#8498b1')
+    band(q,q+3,x,X,1.12,1.12,'#94a3ba')
+    band(q,q+3,X,X,.14,1.12,'#273650')
+   }
+   for(const dir of [-1,1]){
+    const next=s+dir*12
+    if(dir<0||!shopsHere(next,side)||!walled(next,side))box(s+dir*6,side*7.42,.67,.48,1.18,.46,'#637593')
+   }
+  }
   function shop(s,side){
    const tile=4+Math.abs(s/12+(side>0?1:3)+Math.floor(s/60))%4,x=side*9.8
-   const facade=rand()<.5?'#867d92':'#5c6c83'
-   box(s,x+side*3.5,4.5,7,9,11.7,facade)
-   panel(tile,s,x-side*.07,2.05,11.58,4.11,side*Math.PI/2)
-   panel(tile===4?29:tile%2,s,x-side*.08,6.47,11.62,4.58,side*Math.PI/2,'#a4b6d5')
-   for(let j of [-4.6,3.1]){
+   const upper=tile===4?29:tile%2
+   const neon=['#f4415c','#30caca','#ffb95a','#6aa7ff'][tile-4]
+   for(let i=0;i<4;i++){
+    const q=s-6+3*i,n=q+3
+    frontage(q,n,x,0,4.2,tile,i)
+    frontage(q,n,x,4.2,9,upper,i,'#a4b6d5')
+    band(q,n,x,x+side*7,9,9,'#42506b')
+    band(q,n,x+side*7,x+side*7,0,9,'#35405b')
+    band(q,n,x-side*.04,x-side*.04,4.12,4.32,'#192443')
+    band(q,n,x,x-side*1.6,2.74,2.74,'#283045')
+    band(q,n,x-side*1.6,x-side*1.6,2.59,2.76,neon)
+    band(q,n,x-side*.07,x-side*.07,8.85,9.13,'#bda685')
+   }
+   for(const dir of [-1,1]){
+    if(hasShop(s+dir*12,side))continue
+    const q=s+dir*6
+    panel(upper,q,x+side*3.5,6.59,7,4.82,0,'#92a7ce')
+    panel(1,q,x+side*3.5,2.1,7,4.2,0,'#788db2')
+    box(q,x,4.48,.31,9.02,.32,'#687b92')
+    box(q,x+side*3.5,4.21,7,.22,.23,'#303d55')
+   }
+   for(const j of [-4.6,3.1]){
     box(s+j,x-side*.31,4.95,.52,.48,.81,'#a4abb8')
     box(s+j,x-side*.6,4.95,.08,.37,.58,'#3f5066')
    }
-   box(s,x-side*.16,4.23,.54,.14,11.72,'#192443')
-   box(s,x-side*.67,2.78,1.76,.19,11.84,'#283045')
-   box(s,x-side*1.5,2.66,.12,.16,11.76,['#f4415c','#30caca','#ffb95a','#6aa7ff'][tile-4])
-   box(s,x,9.12,.84,.32,11.96,'#bda685')
    for(const j of [-4.95,0,4.95]){
     post(s+j,x-side*1.26,0,2.76,.09,'#ac96a0')
     glow(s+j,x-side*1.54,2.65,1.6)
@@ -255,111 +378,65 @@ export function kualaLumpur(route,gpu){
    }
   }
   function viva(s){
-   // Ribbed red and cream retail frontage below the hotel block.
-   box(s,25,7,14,16,12.63,'#9b6168')
-   panel(28,s,17.89,9,12.53,11.76,Math.PI/2)
-   panel(3,s,17.86,1.75,12.32,3.49,Math.PI/2)
-   box(s,17.16,3.59,2.27,.41,12.53,'#ce9276')
-   for(let y of [3.43,14.67])box(s,16.78,y,.33,.16,12.53,'#ffdcaf')
-   if(s%48===0){
-    box(s,17.33,9.25,.86,8.59,11.88,'#9e192d')
-    panel(18,s,16.87,9.22,11.65,7.74,Math.PI/2)
-    glow(s,16.21,5.66,4,'#ff7851')
+   // The mall follows the outside of the bend, including its canopy and roof.
+   const x=17.89,n=s+3,part=((s-666)%12)/3
+   frontage(s,n,x,0,3.6,3,part)
+   frontage(s,n,x,3.6,15,28,part)
+   band(s,n,x,x,-.38,0,'#4b5368')
+   band(s,n,x,32,15,15,'#af7a79')
+   band(s,n,32,32,-.38,15,'#704e67')
+   band(s,n,16.68,x,3.59,3.59,'#ce9276')
+   band(s,n,16.68,16.68,3.42,3.67,'#ffdcaf')
+   band(s,n,17.7,x,14.72,14.72,'#dba880')
+   band(s,n,17.7,17.7,14.63,14.81,'#ffdcaf')
+   if(s%60===0){
+    box(s,17.57,9.25,1.03,8.59,11.88,'#9e192d')
+    panel(18,s,17.01,9.22,11.65,7.74,Math.PI/2)
+    glow(s,16.94,5.66,4,'#ff7851')
+   }
+   if(s===666||n===858){
+    const q=s===666?s:n,dir=q===666?-1:1
+    panel(28,q,24.945,9.3,14.11,11.4)
+    panel(3,q,24.945,1.61,14.11,3.98)
+    box(q,24.945,3.59,14.2,.25,.49,'#ffdcaf')
+    box(q,24.945,9.27,10.16,7.7,.64,'#9e192d')
+    panel(18,q+dir*.37,24.945,9.27,10.04,7.58)
+    for(const d of [x,32])box(q,d,7.46,.43,15.21,.44,'#b78c82')
    }
   }
-  function overpass(s,type){
-   const walk=type==='walk',rail=type==='rail'
-   const y=walk?5.92:rail?7.3:9.3,turn=walk?0:rail?.28:-.39
-   const span=walk?41:220,w=walk?3.4:rail?7.3:11.2
-   const beam=(h,t,d,col,z=0)=>box(s-z*Math.cos(turn),-z*Math.sin(turn),y+h,span,t,d,col,turn)
-   beam(0,walk?.72:1.28,w,'#737c92')
-   beam(-.47,.61,w*.75,'#3b445e')
-   beam(.75,.92,w,walk?'#384d71':'#8b94a9')
-   beam(.36,.13,w+.08,'#ffad53')
-   beam(1.29,.13,w+.09,'#e9dab9')
-   for(const side of [-1,1]){
-    const x=side*(walk?8.21:12.62)
-    box(s-x*Math.sin(turn),x*Math.cos(turn),y/2-1,walk?.69:2.05,y+1,w*.54,'#58637b',turn)
-   }
-   if(!walk)for(const side of [-1,1])for(let d=33;d<108;d+=21){
-    const x=side*d
-    box(s-x*Math.sin(turn),x*Math.cos(turn),y/2-8,2.26,y+15,w*.54,'#4d566c',turn)
-   }
-   if(walk){
-    beam(3.16,.31,4.04,'#2e536f')
-    beam(2.95,.098,3.94,'#fff8ce')
-    for(let x=-20;x<=20;x+=2){
-     box(s-1.47,x,y+1.94,.091,2.21,.15,'#bec4cb')
-     solid.rod(point(s-1.51,x,y+1.13),point(s-1.51,x+2,y+3.1),.053,steel)
-    }
-    panel(s<200?26:s<700?9:s<900?18:15,s-1.79,0,y+1.72,8.4,2.44)
-   }else if(rail){
-    beam(2.98,3.4,3.46,'#c4dbe6')
-    for(let i=-2;i<=2;i++)panel(24,s-i*14*Math.sin(turn)-1.83,i*14*Math.cos(turn)-.53,y+2.98,13.92,3.4,turn)
-   }else{
-    for(let j=-2;j<=2;j++){
-     const x=j*15*Math.cos(turn),S=s-j*15*Math.sin(turn)
-     post(S,x,y+1,5.16,.08)
-     glow(S,x,y+6.2,5.63)
-    }
-   }
-   for(const x of [-4,0,4]){
-    box(s-x*Math.sin(turn),x,y-.81,1.1,.085,.23,'#ffe8c3',turn)
-    glow(s-x*Math.sin(turn),x,y-.94,3.9)
-   }
-  }
-  // A second ramp rises across the road and turns away from the ring road.
-  function ramp(s){
-   const n=s+3,x=q=>-14+Math.sin((q-2240)*.013)*26
-   const y=q=>10.1+Math.cos((q-2240)*.012)*2.4-Math.max(0,2180-q,q-3042)*.31
-   const pt=(a,b,c)=>point(a,x(a)+b,y(a)+c)
-   for(const [a,b,c,d,f] of [[-4,4,-1.6,-1.6,'#313956'],[-4,-4,-1.6,.66,'#646d87'],[4,4,-1.6,.66,'#75809a'],[-4,4,0,0,'#333d5a']]){
-    solid.q(pt(s,a,c),pt(s,b,d),pt(n,b,d),pt(n,a,c),f)
-   }
-   for(const j of [-4.02,4.02]){
-    solid.q(pt(s,j,.49),pt(s,j,.71),pt(n,j,.71),pt(n,j,.49),'#ffcb78')
-    solid.q(pt(s,j,-1.36),pt(s,j,-1.22),pt(n,j,-1.22),pt(n,j,-1.36),'#2e3451')
-   }
-   if(s%30===0&&Math.abs(x(s))>10&&y(s)>0){
-    box(s,x(s),y(s)/2-7,2.46,y(s)+11,2.46,'#596584')
-    box(s,x(s),y(s)-2.22,6.7,1.4,2.61,'#717d94')
-    post(s,x(s)+3,y(s),5.8,.083)
-    glow(s,x(s)+3,y(s)+5.8,4.2)
-   }
-  }
+  bridges(start,end,{route,solid,tiles,glows})
   for(let s=start;s<end;s+=3){
    const local=s<648,up=elevated(s)
    roadbed(s)
-   if(s>=2124&&s<3096)ramp(s)
    if(s>=-24&&s<100&&s%6===0)mark(s,s+.5,0,.12,'#fff4dc')
-   if(s%36===12&&s>=100)lamp(s,-1,local)
-   if(s%36===30||s===6)lamp(s,1,local)
+   if(s%36===12&&s>=100&&!nearCrossing(s,1))lamp(s,-1,local)
+   if((s%36===30||s===6)&&!nearCrossing(s,1))lamp(s,1,local)
+   if(s>=666&&s<858)viva(s)
+   if(s>=618&&s%6===0){
+    boundary(s,-1)
+    if(s<666||s>=858)boundary(s,1)
+   }
    if(s%12===0){
-    if(s>=672&&s<864)viva(s)
-    if(!up&&s>100&&s<3900&&s%24===0){
+    if(!up&&s>100&&s<3900&&s%24===0&&!nearCrossing(s,4)){
      if(s%72===0)palm(s,-1,8.8)
      else if(!shopArea(s)||s>620)verge(s,-1,11)
      if(!mall(s)&&s>640)verge(s,1,20)
     }
     for(const side of [-1,1]){
      const stationSide=s<111&&side<0
-     if(shopArea(s)&&!stationSide&&!(s>=1920&&s<2088&&side<0)&&!(s>3840&&side>0)){
-      const block=Math.floor((s+(side<0?28:0))/48)
-      if(local&&block%3===1){
-       if(s%24===0)verge(s,side,10.66)
-       if(s%48===0)building(s,side,12,10,21,5,1)
-       box(s,side*7.42,.63,.34,1.05,11.3,'#394965')
-      }else if(local||side<0)shop(s,side)
+     if(shopsHere(s,side)){
+      if(walled(s,side))courtyard(s,side)
+      else shop(s,side)
      }
-     if(s%48===0&&!up&&!stationSide&&s<643)palm(s+3,side,8.06)
-     if(s>=660&&s%48===0&&!up&&!mall(s))palm(s,side,side<0?14:18)
+     if(s%48===0&&!up&&!stationSide&&s<643&&!nearCrossing(s+3,6)&&!hasShop(s,side))palm(s+3,side,8.06)
+     if(s>=660&&s%48===0&&!up&&!mall(s)&&!nearCrossing(s,7)&&!hasShop(s,side))palm(s,side,side<0?14:20)
     }
    }
    if(local&&s%24===0){
     const x=7.48
     post(s,x,0,7.75,.108,'#39415d')
     box(s,x,7.21,1.64,.11,.13,'#3f4c5e')
-    for(const d of [-.65,.08,.65]){
+    if(s<624&&!nearCrossing(s+12,13))for(const d of [-.65,.08,.65]){
      for(let i=0;i<4;i++){
       const sag=t=>7.29-Math.sin(t*Math.PI/4)*.72
       solid.rod(point(s+6*i,x+d,sag(i)),point(s+6*i+6,x+d,sag(i+1)),.019,'#151c30',3)
@@ -369,29 +446,48 @@ export function kualaLumpur(route,gpu){
    if(s%24===0){
     const open=up||s>=880&&s<955
     const side=(s%48===0?-1:1),residential=s<640||s>=1680&&s<2112
-    if(!mall(s)&&!open&&s>32){
+    if(!mall(s)&&!open&&s>32&&!nearCrossing(s,21)&&!nearRamp(s,side,14)){
      building(s,side,side<0?15+rand()*10:20+rand()*9,13,25+rand()*10,residential?5+Math.floor(5*rand()):7+Math.floor(rand()*9),residential?[0,1,29][Math.floor(rand()*3)]:2)
     }
-    if(open&&s%72===0&&s%288!==0){
-     building(s,side,38+rand()*25,18,33,7+Math.floor(rand()*8),rand()>.6?3:2,-14)
+    if(open&&s%72===0&&s%288!==0&&!nearCrossing(s,28)){
+     const dist=42+rand()*18
+     if(!nearRamp(s,side,dist-5)&&Math.abs(s-2820)>60)
+      building(s,side,dist,18,33,5+Math.floor(rand()*7),rand()>.6?3:2,-route.at(s).y)
     }
    }
-   if(s>=648&&s<900&&s%24===12)palm(s,1,16.12)
    if(s>620&&s<3920&&s%60===12){
     box(s,-5.85,1.14,.3,.6,.3,'#14172c')
     glow(s,-5.77,1.48,1.11,'#ff8052')
    }
   }
+  // A second line of apartments breaks up the open sight lines where
+  // the lower street emerges from under the ramps.
+  for(const [s,side,d,floors] of [
+   [633,-1,21,4],[696,-1,25,6],[781,-1,34,4],[844,-1,23,5],
+   [945,1,31,4],[1145,-1,32,5],[1320,1,34,5],
+   [2215,1,27,4],[2490,-1,42,6],[2640,1,33,5],
+   [3110,1,29,5],[3165,1,31,4],[3202,1,28,6],[3405,-1,24,4],[3610,1,38,5]
+  ])if(inside(s))building(s,side,d,12,26,floors,s%2?1:2,-route.at(s).y)
   if(inside(40))station()
+  if(inside(648)){
+   // Wrap the median around the end of the closed carriageway.
+   box(648,11.11,.34,9.86,.86,.46,'#51637b')
+   box(648,11.11,.79,9.86,.09,.5,'#bac9d6')
+   for(let i=0;i<16;i++){
+    const x=6.2+i*.614
+    solid.q(point(647.73,x,.17),point(647.73,x+.617,.17),
+     point(647.73,x+.82,.74),point(647.73,x+.207,.74),i%2?'#161f36':gold)
+   }
+   for(const side of [-1,1]){
+    const x=side*5.84
+    box(647.92,x,.58,.61,.89,.23,'#19233a')
+    for(const y of [.29,.57,.85])box(647.79,x,y,.59,.118,.05,gold)
+   }
+  }
   if(inside(766)){
    building(766,1,25,19,42,17,3)
    panel(19,766,24.78,44,30,9.44,Math.PI/2)
   }
-  if(inside(680)){
-   box(680,16.01,11.12,7.3,8.14,1.08,'#9e2332')
-   panel(18,679.39,16.01,11.12,7.31,8.15)
-  }
-  if(inside(336))building(336,-1,24,14,37,7,29)
   // Closed side streets, crossing paint, roadside drains and traffic signals.
   for(const s of [97,262,396,530,617])if(inside(s)){
    for(let j=-7;j<=7;j++)mark(s,s+3.05,j*.68,.37,'#bfc4d1',.042)
@@ -411,7 +507,6 @@ export function kualaLumpur(route,gpu){
    panel(tile,s-.26,-6.81,2.67,3.32,.88,-.21)
   }
   for(const [s,l,r] of signs)if(inside(s))gantry(s,l,r)
-  for(const [s,type] of bridges)if(inside(s))overpass(s,type)
   for(const s of [124,264,427,550,1683,1872,2730,2883,3063]){
    if(!inside(s))continue
    for(let i=0;i<5;i++)mark(s-i*2.12,s-i*2.12+.35,0,10.05,'#f4ae49',.032)
@@ -434,7 +529,9 @@ export function kualaLumpur(route,gpu){
   for(const mesh of g.children)mesh.geometry.dispose()
  }
  return {root,headlights,update(s,cam){
-  const from=Math.floor((s+12)/span),to=Math.floor((s+klNight.range[1]+64)/span)
+  // Keep the previous shoulder in frame during slides. Wide crossings can
+  // reach into the fog well before their centre is inside view distance.
+  const from=Math.max(0,Math.floor((s-18)/span)),to=Math.floor((s+klNight.range[1]+126)/span)
   for(const [key,g] of chunks)if(key<from||key>to+1){release(g);chunks.delete(key)}
   for(let i=from;i<=to+1;i++){
    if(!chunks.has(i))chunks.set(i,build(i*span-48))
