@@ -41,16 +41,25 @@ export function vehicle(id,nightRun=false,gpu=true){
  const root=new T.Group(),body=new T.Group(),b=new Batch(),trim=new Batch(),lights=new Batch()
  const spec=bodies[id],L=cars[id].length/2,atlas=finish(id,spec,ink)
  root.add(body)
+ // Both retractable headlights share one pivot and one draw call.
+ const pods=spec.lamps?new Batch():null
  let centre
  if(id===11)centre=myvi(spec,L,b,trim,lights)
  else{
-  centre=shell(id,spec,L,b,trim,lights,ink)
+  centre=shell(id,spec,L,b,trim,lights,ink,pods)
   cabin(id,spec,b,trim,ink)
   spoiler(id,spec,L,b,lights,ink)
  }
  for(const tip of spec.tips)exhaust(b,id>=7?L+.078:L,tip)
  const paint=b.mesh(),panels=trim.mesh(atlas),lamp=lights.mesh()
  body.add(paint,panels,lamp)
+ let setPopups
+ if(pods){
+  const pivot=pods.mesh()
+  pivot.position.set(0,spec.lamps.y,spec.lamps.z)
+  body.add(pivot)
+  setPopups=t=>{pivot.rotation.x=spec.lamps.angle*t}
+ }
  const glint={value:0}
  if(ink){
   // The highlights travel along the actual body panels as a lamp passes.
@@ -108,7 +117,8 @@ export function vehicle(id,nightRun=false,gpu=true){
  const beam=texture(128,256,c=>{const g=c.createRadialGradient(64,224,2,64,224,207);g.addColorStop(0,'#ffeac3c2');g.addColorStop(1,'#ffe4c100');c.fillStyle=g;c.filter='blur(8px)';c.beginPath();c.moveTo(6,16);c.lineTo(122,16);c.lineTo(73,245);c.lineTo(55,245);c.fill()})
  const light=new T.Mesh(new T.PlaneGeometry(10,19),new T.MeshBasicMaterial({map:beam,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
  light.rotation.x=-Math.PI/2;light.position.set(0,.103,-10.1);root.add(light)
- return {root,glow,update(a,p,dt,night){
+ return {root,glow,setPopups,update(a,p,dt,night){
+  if(setPopups)setPopups(night?1:0)
   root.position.set(p.x,p.y+.018,p.z)
   root.rotation.set(-Math.atan(p.slope)*Math.cos(a.slip),-p.h-a.slip-a.lateral*.017,0,'YXZ')
   body.rotation.z=.012*a.steer+.017*a.slip;body.rotation.x=a.braking?-.012:0

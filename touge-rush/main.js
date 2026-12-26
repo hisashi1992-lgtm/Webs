@@ -89,7 +89,7 @@ try{
 }catch{}
 // Keep old course IDs stable for saved preferences and personal records.
 const duelLink='#genting-night'
-const garageLink=()=>location.hash==='#myvi'?11:location.hash==='#fd'?1:null
+const garageLink=()=>location.hash==='#myvi'?11:location.hash==='#fd'?1:location.hash==='#fc'?2:null
 const linkedCourse=()=>layouts.findIndex(l=>l.data.slug&&'#'+l.data.slug===(location.hash==='#loke-yew'?'#miharja':location.hash))
 function openPreset(){
  if(location.hash===duelLink){

@@ -236,6 +236,9 @@ dialog:has(.carPick),dialog:has(.coursePick){width:min(810px,94vw);padding:24px}
 #modelName{color:white;font-size:clamp(40px,min(8.7vh,10vw),96px);margin:.11em 0 .12em}
 #make{font-size:clamp(15px,2vh,23px);color:#ccd3e1}
 #dismissStudio{position:absolute;top:var(--pad);right:max(4vw,env(safe-area-inset-right));width:var(--ic);height:var(--ic);background:#141a29;border:1px solid #ffffff40;border-radius:50%}
+#testLights{position:absolute;top:var(--pad);right:calc(max(4vw,env(safe-area-inset-right)) + var(--ic) + 14px);height:var(--ic);padding:0 16px;border-radius:9px;font:italic 800 clamp(16px,2.25vh,22px) Tall;background:#141a29bd;border:1px solid #ffffff40}
+#testLights[aria-pressed=true]{border-color:var(--lime);color:var(--lime)}
+@media(max-width:430px){#testLights{padding:0 10px}}
 .studioActions{width:min(92vw,584px);position:absolute;bottom:max(3.5vh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:grid;gap:clamp(8px,1.4vh,15px)}
 #rotateTip{display:flex;gap:9px;justify-content:center;align-items:center;font-size:15px;text-shadow:0 2px 4px #030814;color:#eff4ff}
 #models{display:grid;grid-template-columns:repeat(var(--count,7),minmax(0,1fr));border-radius:8px;background:#0d111be6;box-shadow:0 2px 12px #06091333;border:1px solid #cddafa47;padding:3px;gap:2px}

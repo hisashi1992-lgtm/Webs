@@ -4,14 +4,15 @@
 <meta name="theme-color" content="#080a11"><title>TOUGE RUSH · 峠ラッシュ</title>
 
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='7' fill='%23070a11'/%3E%3Cpath fill='%23ddff36' d='M4 29 13 7h6l-9 22Zm9 0 9-22h6l-9 22Zm9 0 9-22h3l-9 22Z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=touge11a">
+<link rel="stylesheet" href="style.css?v=rotary2">
 <link rel="stylesheet" href="music.css?v=touge11a">
 <!-- Keep the menu and lazy-loaded 3D world on the same course definitions. -->
 <script type="importmap">
 {
   "imports": {
+    "./rx7.js": "./rx7.js?v=rotary2",
     "./myvi.js": "./myvi.js?v=d20n17a",
-    "./chassis.js": "./chassis.js?v=d20n17a",
+    "./chassis.js": "./chassis.js?v=rotary2",
     "./lineup.js": "./lineup.js?v=kl4a",
     "./music.js": "./music.js?v=touge11a",
     "./controls.js": "./controls.js?v=onebrake1",
@@ -32,12 +33,12 @@
     "./highlands.js": "./highlands.js?v=touge11a",
     "./highland-art.js": "./highland-art.js?v=touge11a",
     "./software.js": "./software.js?v=grid1",
-    "./vehicle.js": "./vehicle.js?v=d20n17a",
-    "./shell.js": "./shell.js?v=d20n17a",
-    "./finish.js": "./finish.js?v=d20n17a",
+    "./vehicle.js": "./vehicle.js?v=rotary2",
+    "./shell.js": "./shell.js?v=rotary2",
+    "./finish.js": "./finish.js?v=rotary2",
     "./sound.js": "./sound.js?v=grid1",
-    "./ui.js": "./ui.js?v=d20n17a",
-    "./showroom.js": "./showroom.js?v=d20n17a"
+    "./ui.js": "./ui.js?v=rotary2",
+    "./showroom.js": "./showroom.js?v=rotary2"
   }
 }
 </script>
@@ -97,6 +98,7 @@
  <div id="turntable"></div>
  <header><div class="eyebrow"><i class="speed"></i> 3D GARAGE</div>
  <h2 id="modelName" aria-live="polite"></h2><div id="make"></div></header>
+ <button id="testLights" aria-label="Pop-up headlights" aria-pressed="true" hidden>POP-UPS</button>
  <button id="dismissStudio" aria-label="關閉車房"><svg><use href="#closeIcon"/></svg></button>
  <div class="studioActions">
   <div id="rotateTip"><svg viewBox="0 0 32 22"><path d="M10 4C-3 6-2 15 9 17M22 4C35 6 34 15 21 17L24 13M21 17L26 19M16 1V12"/></svg>Drag to rotate</div>
@@ -115,5 +117,5 @@
 </nav>
 <dialog id="dialog"><div class="dHead"><h2 id="title"></h2><button id="close" aria-label="關閉"><svg><use href="#closeIcon"/></svg></button></div><div id="content"></div></dialog>
 <div id="loading" hidden><i class="speed"></i><b>LOADING</b></div>
-<script type="module" src="main.js?v=touge11a"></script>
+<script type="module" src="main.js?v=rotary2"></script>
 </body></html>

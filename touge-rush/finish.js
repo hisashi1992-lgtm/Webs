@@ -372,7 +372,7 @@ export function finish(id,spec,ink=false){
   }
   // Reflected ridge, with cut-in strokes of light along the window gasket.
   function reflection(){
-   if(id===11)c.globalAlpha=.42
+   if(spec.lamps||id===11)c.globalAlpha=.42
    fill('M0 5H512V91L427 62L385 70L318 52L289 61L223 47L161 75L124 66L79 77L0 127Z','#709df662')
    fill('M0 21H512L376 30L317 51L274 34L120 88L182 47L74 76Z','#77baff55')
    fill('M192 9L93 83L149 61L0 186V146L113 46L28 83L64 9Z','#b7e6ff37')
@@ -383,7 +383,7 @@ export function finish(id,spec,ink=false){
     fill('M'+x+' '+y+'l-38 21 23 -6 -40 26 29 -9 -45 24 36 -10 -18 21 59 -38 -21 6 24 -25 -25 11Z','#060f2d69')
    }
    fill('M50 179L272 59L215 104L118 142L203 99Z','#b8e7ff44')
-   if(id===11)c.globalAlpha=1
+   if(spec.lamps||id===11)c.globalAlpha=1
   }
   function glass(){
    rect(0,0,512,256,grad(2,240,'#0b1020','#172035','#2b3d5b','#111a31','#0b0f1a'))
@@ -513,7 +513,66 @@ export function finish(id,spec,ink=false){
     rect(0,186,512,27,black)
     return
    }
-   const wide=id===1||id===5
+   if(id===1){
+    // Late FD: the marker follows the curve of the nose over separate ducts.
+    rect(0,0,512,210,grad(0,210,'#ffc431','#ffdd42','#ffe570',p,'#ffbf08','#ffad03','#f49b06','#fbc00f','#ffc515','#c06b06'))
+    fill('M0 5Q256 -1 512 5L512 14Q256 3 0 14Z','#fff29b55')
+    fill('M115 134Q115 121 137 119Q256 112 375 119Q397 121 397 134L393 167Q390 179 373 180Q256 188 139 180Q122 179 119 167Z',
+     grad(116,70,'#a3620c','#ffe030','#ffed9a'),'#ffc92e',5)
+    fill('M121 137Q120 124 137 123Q256 117 375 123Q392 124 391 137L387 164Q386 174 371 175Q256 180 141 175Q126 174 125 164Z',
+     grad(122,54,'#080a12','#1d2535','#070913'),'#9a580a',4)
+    for(let y=137;y<=168;y+=6)rect(134,y,244,2,'#38414d')
+    for(let x=146;x<378;x+=21)rect(x,131,4,42,'#0a101b')
+    paired(()=>{
+     fill('M15 68Q20 46 40 45Q91 46 112 87Q79 98 36 91Q15 85 15 68Z',hi)
+     fill('M18 61Q22 50 40 51Q90 53 107 85Q73 92 36 87Q15 82 18 61Z',
+      grad(50,40,'#0a101c','#2e3544','#111525','#303545'),black,4)
+     fill('M23 66L32 54Q79 56 98 80L79 82 61 76 34 80Z',grad(55,24,'#8392af','#dee6f6','#4b5665'))
+     oval(39,69,10,9,'#e9923b','#5b433b',2)
+     oval(40,66,7,3,'#ffdd8b')
+     oval(67,71,13,10,'#333e51','#e1e6ef',2)
+     oval(68,71,9,7,'#bdccdf');oval(66,69,5,3,hi)
+     flutes(29,61,51,19)
+     fill('M24 61Q55 52 84 69L45 59Z','#e8f4ff')
+     fill('M18 128Q20 113 40 112L83 116Q99 117 96 137L91 164Q89 181 69 181H36Q14 178 15 151Z',grad(109,70,'#d28100',hi))
+     fill('M22 129Q24 118 39 117L80 120Q93 122 90 137L86 163Q84 174 68 174H38Q20 173 19 153Z',
+      grad(116,58,'#080915','#202835','#090e1d'),'#95500b',3)
+     fill('M24 130L71 123 87 125 80 165 69 170H38Q18 169 24 130Z','#080c15')
+     for(let y=135;y<165;y+=7)rect(32,y,44,2,'#1f2734')
+     fill('M4 98Q56 106 113 93L102 99 49 106Z','#fff7bc5e')
+     fill('M3 183Q62 199 110 184L88 193 35 196Z',hi)
+    })
+    fill('M0 202Q247 209 512 202L512 210H0Z','#965409')
+    mazda(256,35,13)
+    return
+   }
+   if(id===2){
+    // The FC bumper has a straight shoulder, smoked position lights above
+    // amber indicators, and narrow white crossbars across the main intake.
+    rect(0,0,512,210,grad(0,210,hi,p,'#bec5ce','#eef1f6',hi,'#b0b7c3',p,hi,'#d7dee5'))
+    rect(0,76,512,4,'#535964');rect(0,81,512,4,hi)
+    rect(0,124,512,5,'#8d97a3');rect(0,129,512,3,hi)
+    rect(99,134,314,52,'#858c98',7)
+    rect(103,138,306,44,grad(138,45,'#080c14','#1f2530','#050709'),5)
+    for(let x=113;x<409;x+=16)rect(x,140,2,39,'#2e3440')
+    for(let x=142;x<400;x+=57)rect(x,139,6,46,lo)
+    rect(101,156,310,8,'#8791a4');rect(101,155,310,5,hi)
+    paired(()=>{
+     fill('M31 21L117 24 117 56 37 55Z',grad(21,34,'#232c3e','#acbcc6','#424c5b','#151a26'),black,3)
+     fill('M38 26H115V31L69 34Z','#e3edfa')
+     flutes(39,27,76,25)
+     rect(36,89,80,27,'#5d4a3d',3)
+     rect(40,92,72,21,grad(91,22,'#cc590d','#ffba36','#fb7c12','#a14912'),2)
+     rect(44,95,62,3,'#fff3c5');flutes(41,96,70,17)
+     rect(27,138,58,43,'#979fac',6);rect(30,140,52,36,black,6)
+     rect(34,144,43,14,grad(144,14,'#19202d','#5e6366','#1e212a'),4)
+     fill('M18 187Q38 194 97 185L86 194 21 194Z',hi)
+    })
+    rect(0,196,512,3,'#b7c0cd')
+    badge('mazda',357,52,53,12,'#a3aebc')
+    return
+   }
+   const wide=id===5
    if(id===0)rect(0,74,512,140,grad(74,140,'#292837','#080d19','#191b25'))
    if(!wide){rect(139,20,234,55,black,8);rect(153,31,206,4,'#44495d')}
    if(id===3||id===4){
@@ -552,24 +611,53 @@ export function finish(id,spec,ink=false){
     fill('M0 158L52 166 57 209H0Z M954 203L976 181 1024 185V210Z',black)
     return
    }
+   if(id===1){
+    rect(0,0,1024,210,grad(0,210,'#ffdb4e','#ffe572','#ffcf12','#ffb708','#e88c04','#ffbf06','#ffce11','#e99204','#a35408'))
+    fill('M0 15Q308 30 644 9L815 2 567 18 82 26Z','#fff7c686')
+    fill('M216 62Q458 24 731 38L611 48 359 50Z','#fff1a94f')
+    fill('M325 10Q305 53 327 130Q335 167 374 172H630Q657 166 663 126L699 8',null,'#571a0585',2.5)
+    c.save();c.translate(48,0)
+    fill('M217 49Q241 64 269 55L246 142 225 148 215 135Z',grad(52,98,'#141321','#0d1018','#59472c'),'#ad660b',3)
+    fill('M215 153Q248 129 270 60L248 151 212 168Z',grad(70,99,p,lo,hi))
+    c.restore()
+    fill('M236 161L686 158 655 183H216Z','#7a400d4f')
+    fill('M184 191L689 166 723 171 581 184Z',hi)
+    fill('M38 48H69Q75 54 64 57H36Z','#ed9b1b','#a24f0f',2)
+    fill('M3 32L139 17 99 28 136 24 11 44Z','#fff5c050')
+    fill('M649 29L830 11 764 21 818 19 710 33Z','#fff2ac8c')
+    fill('M967 91L1024 86V91Z','#ffe08979')
+    rect(990,125,34,14,'#872033',4)
+    return
+   }
+   if(id===2){
+    rect(0,0,1024,210,grad(0,210,hi,'#eef0f3','#c8d0dd',p,'#bec4cd','#949eae','#dce3ec',lo,'#70798b'))
+    fill('M10 10L597 8 623 17 23 21Z M642 13L884 5 822 18Z','#f8faffaa')
+    rect(0,85,1024,4,'#727d8a');rect(0,89,1024,4,hi)
+    rect(0,109,1024,4,'#788293')
+    fill('M280 4L271 83 288 173H630L672 28V0',null,'#262b3e99',2.5)
+    rect(600,18,50,16,'#2d3141',3);rect(604,17,41,8,p,2)
+    rect(38,92,32,11,'#f39026',3);rect(38,93,29,2,'#f9dc92')
+    rect(985,68,39,13,'#8e2636',4)
+    fill('M210 168L761 165 700 186 227 188Z','#3540604f')
+    fill('M225 184L757 179 708 189 260 195Z',hi)
+    return
+   }
    rect(0,0,1024,210,grad(0,210,hi,p,p,lo,p,lo,dark))
    fill('M0 25Q410 18 1024 43L1024 90Q542 40 0 86Z','#0811232c')
    sheen('M0 16Q542 3 1024 16L1024 23Q455 16 0 21Z')
    fill('M0 63L1024 56V60L0 65Z','#ffffff4a')
    const handle=[620,637,614,605,625,578,630,620,606,553,622,555][id],a=handle+18
    if(id===0){rect(0,80,1024,130,black);rect(0,93,1024,22,p);rect(0,125,1024,3,'#585866')}
-   else if(id!==1&&id!==5){rect(0,109,1024,id===6?28:11,id===6?black:'#11152855');rect(0,107,1024,2,hi)}
+   else if(id!==5){rect(0,109,1024,id===6?28:11,id===6?black:'#11152855');rect(0,107,1024,2,hi)}
    fill('M324 1L313 78 326 164H'+(a-25)+'L'+a+' 13V0',null,'#15131f8a',2)
    fill('M277 180L745 178 680 195H288Z',id===0?'#1c202c':p)
-   if(id===1||id===5){
-    const x=id===1?301:590
+   if(id===5){
+    const x=590
     c.save();c.translate(x,0)
     fill('M2 77Q72 84 96 54L66 149 32 164 8 143Z',grad(56,98,dark,black,dark),lo,2)
     fill('M0 142Q68 127 101 52L69 162 14 174Z',grad(70,110,p,lo,hi,lo));c.restore()
    }
-   if(id!==1){
-    rect(handle-30,21,38,13,dark,4);rect(handle-29,19,37,6,id===0?black:p,3)
-   }
+   rect(handle-30,21,38,13,dark,4);rect(handle-29,19,37,6,id===0?black:p,3)
    if(id===9){
     fill('M790 4L760 57 709 74 666 164H549',null,'#331421bb',2)
     rect(703,18,38,13,dark,4);rect(704,16,37,7,p,3)
@@ -577,14 +665,7 @@ export function finish(id,spec,ink=false){
    if(id===10)fill('M277 81L345 59 320 152 295 153Z',black,chrome,3)
    rect(56,44,29,9,'#ffac33',4)
    if(id===4)fill('M978 0L1024 0V87H984Z',grad(0,87,'#730311','#dc1c21','#9d0a1d'))
-   else if(id===1){
-    // Carry the bumper reflection and marker around the rear corner.
-    const soft=c.createLinearGradient(898,0,1024,0)
-    soft.addColorStop(0,'#ffb11100');soft.addColorStop(1,'#ffae11b0')
-    rect(898,0,126,207,soft)
-    fill('M959 91Q983 87 1024 82V94Q980 92 959 91Z','#ffe08979')
-    rect(987,125,37,14,'#872033',4)
-   }else if(id!==0)rect(989,57,35,14,'#872033',4)
+   else if(id!==0)rect(989,57,35,14,'#872033',4)
    if(ink){
     const ae=id===0
     fill('M30 6H1014L960 14L461 9L278 20L98 14Z','#fff7dcdb')
@@ -630,5 +711,16 @@ export function finish(id,spec,ink=false){
    region(0,768,1024,128,1024,210,side)
    region(0,896,1024,128,1024,210,()=>side(true))
   }else region(0,768,1024,256,1024,210,side)
+  if(spec.lamps){
+   // Carry the perimeter paint across each bumper joint, then fade into
+   // the side highlights. Work on the same atlas, once per vehicle.
+   c.save()
+   for(let i=0;i<12;i++){
+    c.globalAlpha=(1-i/12)**2
+    c.drawImage(c.canvas,769,513,1,129,4+i*4,769,4,253)
+    c.drawImage(c.canvas,4,3,1,507,1016-i*4,769,4,253)
+   }
+   c.restore()
+  }
  })
 }

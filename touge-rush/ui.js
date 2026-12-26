@@ -2,33 +2,64 @@ import {cars} from './race.js'
 export function model(id,ink=false){
  if(id===11)return myviProfile(cars[id].color)
  if(id>2)return expandedModel(id)
- const ae=id===0,fd=id===1,paint=cars[id].color
- const roof=ae?'M12 48 18 38 72 30 111 8 166 8 215 29 228 30 229 53 212 58H15Z':fd?'M9 54Q5 32 72 29Q103 6 134 7Q161 7 192 24L218 28Q231 32 231 50L225 58H14Z':'M10 53 13 40 75 29 115 9 154 9 207 25 228 27 231 51 218 58H14Z'
- let glass=ae?'M80 29 113 11 137 11 137 29ZM142 11 165 11 204 28 142 29Z':fd?'M78 29Q107 9 135 10L145 11 150 27ZM149 12Q166 14 184 25L155 27Z':'M83 29 117 12 142 12 144 28ZM147 12 155 12 195 26 149 28Z'
- let dark=ae?'#aeb8d3':fd?'#e89106':'#98a9bf',spokes=ae?8:fd?5:7
+ if(id===1||id===2)return rotaryProfile(id===1,cars[id].color,ink)
  return `<svg class="model" viewBox="0 0 240 76" aria-hidden="true">
  <ellipse cx="120" cy="62" rx="116" ry="7" fill="#060812" opacity=".75"/>
- ${ae?'':`<path d="M199 27 198 17 216 17 220 29H224L222 15H197L195 22ZM188 11H233V16H192Z" fill="${paint}"/>`}
- <path d="${roof}" fill="${paint}" stroke="#090e1d" stroke-width="2"/>
- ${fd?'<path d="M16 39Q35 30 73 29L64 33 35 36Z" fill="#080b14" stroke="#111625" stroke-width="2"/>':''}
- <path d="M13 42 193 38 230 35V52L215 59H12Z" fill="${dark}"/>
- <path d="M12 46 227 43 227 51 11 53Z" fill="${ae?'#0c1222':paint}"/>
- ${ae?'<path fill="#141829" d="M7 46H232V52H7ZM8 56H224V61H8Z M17 39H224V42H15Z"/>':'<path fill="#381e3c" opacity=".44" d="M12 54 221 53 214 57 11 59Z M77 36 159 32 153 34Z"/>'}
- <path d="${glass}" fill="#161e30" stroke="#090d19" stroke-width="1.8"/>
+ <path d="M12 48 18 38 72 30 111 8 166 8 215 29 228 30 229 53 212 58H15Z" fill="${cars[id].color}" stroke="#090e1d" stroke-width="2"/>
+ <path d="M13 42 193 38 230 35V52L215 59H12Z" fill="#aeb8d3"/>
+ <path d="M12 46 227 43 227 51 11 53Z" fill="#0c1222"/>
+ <path fill="#141829" d="M7 46H232V52H7ZM8 56H224V61H8Z M17 39H224V42H15Z"/>
+ <path d="M80 29 113 11 137 11 137 29ZM142 11 165 11 204 28 142 29Z" fill="#161e30" stroke="#090d19" stroke-width="1.8"/>
  <path d="M95 26 115 14 131 13 111 26ZM155 14 168 21 161 25Z" fill="#4e617e"/>
- <path d="M21 39 75 30 176 30 74 33Z" fill="white" opacity="${fd?.26:.85}"/>
+ <path d="M21 39 75 30 176 30 74 33Z" fill="white" opacity="0.85"/>
  <path d="M78 30 76 43 80 54H141L147 29" stroke="#0b0e1966" fill="none" stroke-width="1.6"/>
  <path fill="#181a2b" d="M81 27Q79 23 92 24L94 30H81Z M129 33H140V36H129Z"/>
  <path fill="#ff4733" stroke="#290e14" d="M215 32H230V41H218Z"/>
  <path fill="#ffda7b" d="M11 41H26V45H11Z"/>
  <path fill="#0d1421" d="M12 50H27L24 55H10Z"/>
  ${ink?`<path d="M13 40V33L30 32L39 36L25 36L24 40Z" fill="#121728"/><path d="M13 33H23V38H13Z" fill="#fff2b2"/>
- <path fill="#1b2338" d="${ae?'M210 28L230 26L231 30H212Z':fd?'M76 38Q84 37 88 34L84 46L80 48Z':'M30 34L48 29H58L56 32Z'}"/>`:''}
- ${[52,187].map(x=>`<g transform="translate(${x} 54)">
+ <path fill="#1b2338" d="M210 28L230 26L231 30H212Z"/>`:''}
+ ${classicWheels(8,'#aeb8d3','#505362')}</svg>`
+}
+
+function classicWheels(spokes,dark,alloy){
+ return [52,187].map(x=>`<g transform="translate(${x} 54)">
  <path d="M-22 2C-22-29 22-29 22 2" fill="#060915" stroke="${dark}" stroke-width="2"/>
  <circle r="18.5" fill="#0b0c12"/><circle r="13" fill="#212434" stroke="#b8c4d1" stroke-width="1.9"/>
- ${Array.from({length:spokes},(_,j)=>`<path d="M-2.4-12H2L1 0H-1Z" transform="rotate(${j*360/spokes})" fill="${ae?'#505362':'#ebf0f7'}"/>`).join('')}
- <circle r="3.3" fill="#bbbfd3"/></g>`).join('')}</svg>`
+ ${Array.from({length:spokes},(_,j)=>`<path d="M-2.4-12H2L1 0H-1Z" transform="rotate(${j*360/spokes})" fill="${alloy}"/>`).join('')}
+ <circle r="3.3" fill="#bbbfd3"/></g>`).join('')
+}
+
+// Echo each rotary's hood, glass line and spoiler in the menu artwork.
+function rotaryProfile(fd,paint,lit){
+ const dark=fd?'#cf7506':'#8795ac'
+ const roof=fd?'M7 56Q4 39 24 35Q42 29 72 30Q113 1 144 8Q156 8 197 25Q231 23 232 39V50Q231 57 218 58L8 60Z'
+  :'M6 58 8 40 24 35 76 29 117 7 150 7 202 25 229 26 233 48 226 57 38 59Z'
+ const glass=fd?'M80 30Q111 8 144 11L151 27Q119 31 80 30ZM150 12Q164 16 176 24L156 27Z'
+  :'M84 29 118 10H144L148 28ZM149 10 158 12 182 25 153 28Z'
+ const wing=fd?'M206 28Q218 24 215 14L203 14 201 10 223 10Q228 12 223 27H217L220 15 219 15Q221 26 213 29Z'
+  :'M204 28 205 23 198 23 198 20 230 19 230 23 223 23 224 28 219 28 218 23 210 23 209 28Z'
+ return `<svg class="model" viewBox="0 0 240 76" aria-hidden="true">
+ <ellipse cx="119" cy="64" rx="115" ry="7" fill="#050916"/>
+ <path d="${wing}" fill="${paint}" stroke="${dark}" stroke-width="1"/>
+ <path d="${roof}" fill="${paint}" stroke="#0c1423" stroke-width="2"/>
+ <path d="${glass}" fill="#11192d" stroke="#0a101d" stroke-width="2"/>
+ <path fill="#405574" d="${fd?'M91 26Q118 10 139 13L119 18ZM154 15 168 22 157 21Z':'M95 26 119 12H141L120 16ZM154 14 174 23 157 20Z'}"/>
+ <path d="M9 48Q91 40 226 40L230 50 215 56 9 59Z" fill="${dark}" opacity=".74"/>
+ <path d="M8 53 110 49 226 48 224 52 163 54 18 58Z" fill="${paint}"/>
+ <path fill="#111522" d="M5 58 231 55 221 59 8 61Z"/>
+ <path d="M83 33Q80 44 86 54L144 53 153 29" fill="none" stroke="#14192d7a" stroke-width="1.3"/>
+ <path d="M80 30Q79 24 90 25L92 29 84 31Z" fill="${paint}" stroke="#121626"/>
+ <path d="M36 34 80 31 126 31 98 34Z M145 29 201 24 183 28Z" fill="#ffffffa8"/>
+ ${fd?`<path d="M15 38Q43 27 76 29L66 33Q44 31 15 38Z M72 38Q78 40 84 36L76 51Z" fill="#101524"/>
+ <path d="M216 30Q230 27 232 31L232 38 217 37Z" fill="#1b1520"/><circle cx="227" cy="33" r="2.5" fill="#ff2936"/>
+ <path d="M8 45Q10 38 25 39L19 44Z M7 49H19L16 55H8Z" fill="#171c27"/><path d="M12 43Q15 40 22 41L18 43Z" fill="#ffbc52"/>`:
+ `<path d="M39 33 40 28 57 28 67 31Z" fill="#b2bccb"/><path d="M39 30 49 29V32L39 33Z M134 32H146V35H134Z" fill="#202539"/>
+ <path d="M7 41 229 38 231 41 7 44Z" fill="#616e85"/><path fill="#202534" d="M7 51H23L19 55H7Z M12 39 25 36 24 40H12Z"/>
+ <path d="M8 44 25 43V47L8 48Z" fill="#ff8816"/><path d="M221 31H231L232 39H221Z" fill="#be242e"/>`}
+ ${lit?`<path d="M16 36 16 26 36 32Z" fill="#090e18" stroke="#121626" stroke-width="2"/>
+ <path d="M15 26 36 31" stroke="${paint}" stroke-width="2"/><path d="M15 27 20 28 20 34 15 35Z" fill="#fff9d2"/>`:''}
+ ${classicWheels(fd?5:7,dark,'#ebf0f7')}</svg>`
 }
 export function routeGraphic(layout){
  const a=layout.map(layout.points[0]),b=layout.map(layout.points[layout.length])
