@@ -1,23 +1,25 @@
 import * as T from './lib/three.module.min.js'
-import {v,Batch,shade,rng} from './geometry.js'
-import {themes,panorama,pavement,signs,shopTiles} from './materials.js'
+import {v,Batch,rng} from './geometry.js'
+import {themes,mountainTheme,panorama,pavement,signs,shopTiles} from './materials.js'
 
 import {treeline,lightMap} from './night-art.js'
-import {nightSector} from './roadside.js'
+import {roadbed} from './roadbed.js'
+import {roadSector} from './roadside.js'
 import {nightLight} from './night-light.js'
 
 const white='#faf4e5',span=126
-export function terrain(idx,route,gpu=true){
- const t=themes[idx],night=!!(t.night||t.dusk),root=new T.Group()
+export function terrain(idx,route,gpu=true,mode='original'){
+ const t=mountainTheme(idx,mode),night=!!(t.night||t.dusk),root=new T.Group()
  const morning=idx===1,lookout=idx===2,maple=idx===3,coast=idx===4,snow=idx===5
+ const range=Math.max(themes[idx].range[1],211)
  const seed=route.data.seed,rand=rng(seed)
  const isBridge=s=>coast&&((s>=-8&&s<162)||(s>=1392&&s<1532)||(s>=2240&&s<2380))
  const village=s=>(!coast&&s>=-12&&s<68)||(s>route.length-70&&s<route.length+84)
  const hillSide=s=>isBridge(s)?0:coast?-1:Math.floor((s+150)/460)%2===0?-1:1
  const bankHeight=s=>(coast?3.65:2.92)+1.18*Math.sin(s*.029)+.61*Math.cos(s*.076)
  const stage={...t,coast,snow,maple,bankHeight}
- const profile=s=>({q:s,shops:village(s),bank:hillSide(s),bridge:isBridge(s),awana:idx===1})
- const sky=panorama(idx),asphalt=pavement(true),atlas=signs(route),chunks=new Map()
+ const profile=s=>({q:s,shops:village(s),bank:village(s)?0:hillSide(s),bridge:isBridge(s),awana:idx===1})
+ const sky=panorama(idx,t),asphalt=pavement(true),atlas=signs(route),chunks=new Map()
  root.add(sky)
  const trees=treeline(t.leaves),halo=lightMap(),basic={side:T.DoubleSide,vertexColors:true}
  const panels=[null,asphalt,atlas].map(map=>new T.MeshBasicMaterial({...basic,map}))
@@ -30,7 +32,8 @@ export function terrain(idx,route,gpu=true){
  function build(start){
   const end=start+span,rand=rng(seed+start*173),group=new T.Group(),instances=[]
   const batches=panels.map(()=>new Batch()),[props,surface,sign,foliage,halos]=batches
-  const detail=nightSector({route,seed,start,point:p,offset,profile,inst,band,solid:props,road:surface,sign,foliage,halos,stage})
+  const detail=roadSector({route,seed,start,point:p,offset,profile,inst,band,solid:props,road:surface,sign,foliage,halos,stage})
+  const lay=roadbed({point:p,band,solid:props,sign,inst,profile,stage})
   function inst(_type,s,x,y,w,h,d,tint,turn=0){
    const a=route.at(s,x)
    m.position.set(a.x,a.y+y,a.z);m.scale.set(w,h,d);m.rotation.set(0,-a.h+turn,0);m.updateMatrix()
@@ -50,9 +53,10 @@ export function terrain(idx,route,gpu=true){
   }
   let bend=route.turns.findIndex(t=>t.end>start)
   for(let s=start;s<end;s+=2){
-   const n=s+2,k=route.at(s).k,hill=hillSide(s),inTown=village(s),turn=Math.abs(k)>.015
+   const n=s+2,k=route.at(s).k,inTown=village(s),turn=Math.abs(k)>.015
    if(bend!==-1&&route.turns[bend].end<=s)bend=bend<route.turns.length-1?bend+1:-1
    const segment=profile(s)
+   lay(s,n,segment)
    detail.surface(s,n,segment,route.turns[bend])
    for(const f of [-1,1]){
     detail.shoulder(s,n,f,segment)
@@ -61,18 +65,10 @@ export function terrain(idx,route,gpu=true){
      band(s,n,f*5.84,f*6.866,.492,.582,'#f7fbff')
      band(s,n,f*6.866,f*7.2,.582,.02,'#aec8e5')
     }
-    if(isBridge(s)){
-     band(s,n,f*5.99,f*5.99,.72,1.095,'#157aab')
-     band(s,n,f*5.86,f*6.129,1.10,1.10,'#edfdff')
-    }
-    const hillHere=!inTown&&f===hill
-    const bank=q=>!village(q)&&hillSide(q)===f?bankHeight(q):0
-    const h1=bank(s),h2=bank(n)
-    band(s,n,f*5.65,f*6.78,-.01,.016,inTown?t.edge:t.land)
     if(inTown){
      const open=s<68&&(morning||lookout||f>0&&(maple||snow))
      // A paved apron with a short fence at the edge of each overlook.
-     band(s,n,f*6.76,f*13,.012,.014,snow?'#c5ddf7':night?'#2c2a43':'#647078')
+     band(s,n,f*6.85,f*13,.063,.067,snow?'#c5ddf7':night?'#2c2a43':'#647078')
      if(open){
       const rail=lookout||morning?8.5:7.42
       const metal=maple?'#b62b1c':t.edge
@@ -85,42 +81,12 @@ export function terrain(idx,route,gpu=true){
       }
      }
     }
-    if(h1>0||h2>0){
-     sign.q(p(s,f*6.74,-.04),p(n,f*6.74,-.04),p(n,f*7.72,h2),p(s,f*7.72,h1),shade(t.brick,.66+.1*Math.sin(s*.41)),.002,.377,.248,.498,shade(t.brick,1.54))
-     props.q(p(s,f*7.66,h1),p(n,f*7.66,h2),p(n,f*7.98,h2),p(s,f*7.98,h1),snow?'#effaff':t.edge)
-     if(s%6===0&&h1&&h2){
-      props.rod(p(s,f*6.69,.12),p(s,f*7.65,h1),.061,t.brick,4)
-      if(!snow)detail.tree(s,f*8.64,h1-.63,4,1.65,3)
-     }
+    if(coast&&f<0&&isBridge(s)&&s%4===0){
+     detail.tree(s,-21,-1.7,8,10+rand()*6,2)
+     detail.tree(s,-19,-4.6,7,6.5,3)
+     detail.tree(s,-19.8,1.24,9.8,6.1,3)
     }
-    const outer=(q,h)=>village(q)?-.29:h>0?h+8:coast?-38:-9
-    if(!isBridge(s))props.q(p(s,f*(h1?7.7:6.73),h1-.03),p(n,f*(h2?7.7:6.73),h2-.03),p(n,f*23,outer(n,h2)),p(s,f*23,outer(s,h1)),t.land)
-    // Close the seabound face of the headland where it meets a viaduct.
-    if(coast&&f===-1){
-     const height=bankHeight(s)
-     const foot=(u,x)=>p(u,-x,-61)
-     props.q(p(s,-23,height+8),p(n,-23,bankHeight(n)+8),foot(n,23),foot(s,23),'#2f5057')
-     if(isBridge(s)){
-      props.q(p(s,-23,height+8),p(n,-23,bankHeight(n)+8),p(n,-18,-5),p(s,-18,-5),'#326049')
-      props.q(p(s,-18,-5),p(n,-18,-5),foot(n,18),foot(s,18),'#203e4b')
-      if(s%4===0){
-       detail.tree(s,-21,-1.7,8,10+rand()*6,2)
-       detail.tree(s,-19,-4.6,7,6.5,3)
-      }
-     }
-     if(isBridge(s)!==isBridge(s-2)){
-      const edge=p(s,-6.72,-.03),ridge=p(s,-7.73,height),top=p(s,-23,height+8)
-      props.tri(edge,ridge,top,'#214738')
-      props.q(edge,top,foot(s,23),foot(s,6.72),'#294952')
-      for(let j=0;j<5;j++)detail.tree(s,-8.8-j*2.9,-1,6,5+j*2,2)
-     }
-    }
-    if(!hillHere&&!inTown){
-     band(s,n,f*5.77,f*5.77,.398,.711,shade(t.edge,1.03))
-     band(s,n,f*5.74,f*5.84,.716,.716,white)
-     band(s,n,f*5.749,f*5.749,.51,.57,shade(t.edge,.72))
-     if(s%4===0)inst(2,s,5.88*f,.43,.15,.9,.14,t.brick)
-    }
+    if(coast&&f>0&&!isBridge(s)&&!inTown&&s%6===0)detail.tree(s,10.21,-2.8,6.8,3.9+Math.cos(s*.22)*.65,3)
     if(!inTown&&Math.abs(k)>.012&&f*k<0&&s%12===0&&(coast||s%36!==0||(s%72===0?-1:1)!==f)){
      const x=6.13*f
      inst(2,s,x,.92,.1,1.84,.11,'#747384')
@@ -132,7 +98,7 @@ export function terrain(idx,route,gpu=true){
      band(s,s+.26,f*.34,f*.89,.031,.031,'#fff3de')
     }
    }
-   if(!coast&&s%36===0){
+   if((!coast||night)&&s%36===0&&(!coast||s%30!==0)){
     const side=s%72===0?-1:1,x=6.07*side,post=night?'#3a445e':'#68768b'
     inst(0,s,x,3.23,.15,6.56,.148,post)
     inst(0,s,x,.87,.258,1.74,.26,'#242633')
@@ -160,7 +126,7 @@ export function terrain(idx,route,gpu=true){
    function face(point){
     sign.q(point(-1,-.16),point(1,-.16),point(1,h),point(-1,h),white,u,.002,u+.246,.248)
    }
-   face((k,y)=>offset(a,k*3.419,y,4.953))
+   for(const dir of [-1,1])face((k,y)=>offset(a,k*3.419*dir,y,dir*4.953))
    face((k,y)=>offset(a,-3.411*f,y,k*f*4.93))
    // Timber awnings and a pitched tile roof on each individual shop.
    for(const z of [-1,1]){
@@ -251,7 +217,10 @@ export function terrain(idx,route,gpu=true){
      box(s,x,5.4,.754,12.48,.956,steel)
      box(s,x,1.26,.882,2.52,1.16,'#e2e6e2')
      box(s,x,11.72,.37,.246,.31,'#f54a30')
-     for(let j of [-12,-8,-4,4,8,12])props.rod(p(s,x,7.65+.21*Math.abs(j)),p(s+j,x,1.04),.072,'#ebf8ff',4)
+     for(const j of [-12,-8,-4,4,8,12]){
+      if(!isBridge(s+j))continue
+      props.rod(p(s,x,7.65+.21*Math.abs(j)),p(s+j,f*6.04,1.07),.072,'#ebf8ff',4)
+     }
      props.rod(p(s,x,5.92),p(s,x*.55,8.96),.283,steel,4)
     }
     box(s,0,9.13,13.32,.694,.847,'#0d6692')
@@ -259,6 +228,7 @@ export function terrain(idx,route,gpu=true){
    }
    if(coast&&s%456===306&&!isBridge(s)){
     const q=p(s,17,-7)
+    props.rod(q.clone().add(v(0,-35,0)),q.clone().add(v(0,.22,0)),7.6,'#354756',10,3.75)
     props.rod(q,q.clone().add(v(0,17,0)),2.11,'#fff4e9',12,1.017)
     props.rod(q.clone().add(v(0,12,0)),q.clone().add(v(0,14,0)),1.43,'#e43731',12,1.28)
     box(s,17,10.06,2.86,.428,2.86,'#28415a')
@@ -348,8 +318,8 @@ export function terrain(idx,route,gpu=true){
   }
  }
  // Keep one extra sector ready ahead of the car, including on a restart.
- return {root,sky,headlights,update(s,cam,time){
-  const from=Math.floor((s+5)/span),to=Math.floor((s+t.range[1]+68)/span)
+ return {root,sky,theme:t,headlights,update(s,cam,time){
+  const from=Math.max(0,Math.floor((s-32)/span)),to=Math.floor((s+range+90)/span)
   for(const [i,g] of chunks)if(i<from||i>to+1){release(g);chunks.delete(i)}
   for(let i=from;i<=to+1;i++){
    if(!chunks.has(i))chunks.set(i,build(i*span-42))

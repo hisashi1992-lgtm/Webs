@@ -1,18 +1,20 @@
 import * as T from './lib/three.module.min.js'
 import {texture,rng} from './geometry.js'
+import {daySky} from './city-day.js'
 import {loadSkyline} from './miharja.js'
 
 // The view south of the CBD has a single fixed bearing. Continue just the
 // low rooftops behind the player, so the landmark towers never repeat.
-export function skyline(gpu){
- const photo=loadSkyline()
+export function skyline(gpu,day=false){
+ const photo=day?null:loadSkyline()
  const map=texture(4096,1024,(c,w,h)=>{
   const wash=c.createLinearGradient(0,0,0,580)
   wash.addColorStop(0,'#070a1c');wash.addColorStop(.74,'#233672')
   wash.addColorStop(.88,'#f49285');wash.addColorStop(1,'#162344')
   c.fillStyle=wash;c.fillRect(0,0,w,h)
-  if(!photo.naturalWidth)return
   if(gpu){c.translate(w,0);c.scale(-1,1)}
+  if(day)return daySky(c,w,h,rng(8811))
+  if(!photo.naturalWidth)return
   const left=1370,right=left+1440
   c.drawImage(photo,left,256,1440,414)
   const piece=(x,width,sx,sw,flip)=>{
@@ -37,7 +39,7 @@ export function skyline(gpu){
 }
 
 // A 4 x 8 sheet of illuminated facades, shops, trains and local direction signs.
-export function cityAtlas(){
+export function cityAtlas(day=false){
  const rand=rng(19393)
  return texture(2048,2048,c=>{
   function rect(x,y,w,h,f){c.fillStyle=f;c.fillRect(x,y,w,h)}
@@ -52,15 +54,15 @@ export function cityAtlas(){
   }
   function pane(x,y,w,h,on){
    const f=on?['#fff9cc','#ffbc70','#b7e6ff','#ffe2aa','#badede'][Math.floor(rand()*5)]:'#162543'
-   rect(x,y,w,h,f)
+   rect(x,y,w,h,day?(on?'#94bfd8':'#436984'):f)
    rect(x,y,w,h*.22,'#10152855')
    if(on){
-    rect(x+rand()*.33*w,y+2,w*.18,h-2,'#73496578')
+    rect(x+rand()*.33*w,y+2,w*.18,h-2,day?'#d5e7ef88':'#73496578')
     rect(x,y+h*.78,w,h*.22,'#07152e40')
    }
    rect(x+w*.5,y,2,h,'#17203c')
   }
-  for(let i of [0,1,2,3,29])tile(i,['#72637c','#456281','#2b4765','#131b35'][i]||'#a37962',()=>{
+  for(let i of [0,1,2,3,29])tile(i,(day?['#dcc9b8','#bbccd3','#719ab4','#3f6485']:['#72637c','#456281','#2b4765','#131b35'])[i]||'#a37962',()=>{
    const high=i===2||i===3,n=high?8:4,m=high?13:6
    for(let j=0;j<n;j++){
     const h=256/n,w=512/m,y=h*j

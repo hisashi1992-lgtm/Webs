@@ -13,10 +13,11 @@ export function japanArt(){
 
 // Four painted horizons. Mirror at the back and wrap the complete panorama
 // around the camera. All near foliage, buildings and lamps are in world space.
-export function horizon(c,w,h,id){
+export function horizon(c,w,h,id,mode){
  const pic=japanArt()[0]
  if(!pic.naturalWidth)return false
- const row=[0,1,2,0,3,2][id],sh=pic.naturalHeight/4,sy=Math.round(row*sh)+3
+ const dark=mode==='night',day=mode==='day'
+ const row=dark&&id!==4?2:day&&id!==4?1:[0,1,2,0,3,2][id],sh=pic.naturalHeight/4,sy=Math.round(row*sh)+3
  const height=[690,690,734,704,650,726][id],top=[102,131,143,110,126,145][id]
  const width=w/2,x=w/2-[1120,820,705,1440,1190,1355][id]
  for(const k of [-1,0,1]){
@@ -27,14 +28,22 @@ export function horizon(c,w,h,id){
   c.drawImage(pic,0,sy+sh-8,pic.naturalWidth,1,0,top+height,width,h-top-height)
   c.restore()
  }
- if(id===3||id===5){
+ if(dark&&id===4){
+  // Keep the ocean and headlands visible in moonlight.
+  const wash=c.createLinearGradient(0,265,0,715)
+  wash.addColorStop(0,'#030929ed');wash.addColorStop(.63,'#0c2563c8');wash.addColorStop(1,'#051736df')
+  c.fillStyle=wash;c.fillRect(0,0,w,h)
+  c.fillStyle='#bee2ffaf'
+  for(let i=0;i<260;i++)c.fillRect((i*523)%w,200+(i*i*29)%214,1.7,1.7)
+ }
+ if(!dark&&(id===3||id===5)){
   const wash=c.createLinearGradient(0,215,0,765)
   wash.addColorStop(0,id===5?'#6d93cc51':'#f25d3720')
   wash.addColorStop(1,id===5?'#b6d9f6c4':'#fb7a3975')
   c.fillStyle=wash;c.fillRect(0,0,w,h)
  }
- if(id===2||id===0){
-  const moon=id===2,X=w*.5-(moon?268:36),Y=moon?420:428,R=moon?26:29
+ if(dark||!day&&(id===2||id===0)){
+  const moon=dark||id===2,X=w*.5-(moon?268:36),Y=moon?420:428,R=moon?26:29
   const g=c.createRadialGradient(X,Y,R*.6,X,Y,195)
   g.addColorStop(0,moon?'#c6effff5':'#fff3a8')
   g.addColorStop(.15,moon?'#7ec4ff75':'#ff9924ad')

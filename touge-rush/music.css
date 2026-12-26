@@ -1,4 +1,5 @@
-#music.assigned,#enableMusic[aria-pressed=true],.chosen small{color:var(--lime)}
+#music.assigned,#enableMusic[aria-pressed=true]{color:var(--lime)}
+.race{min-width:0}
 #musicTag{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:.07em}
 .soundLevel,.song{display:flex;align-items:center;gap:12px}
 .soundLevel{padding:2px 0 8px}
@@ -6,12 +7,9 @@
 .soundLevel input{min-width:70px;flex:1;accent-color:var(--lime);touch-action:none}
 #enableMusic,.sources button{background:#ffffff09;border:1px solid #ffffff30;border-radius:6px;font:italic 800 18px Tall;min-height:40px;padding:5px 13px}
 .song{justify-content:space-between;padding:13px 15px;border:1px solid #393e4d;background:#0b0f19a1;border-radius:8px}
-.song.chosen{border-color:var(--lime);background:linear-gradient(125deg,#242c24,#12191b)}
-.song small,.song b,.song a{display:block}
+.song small,.song b{display:block}
 .song small{letter-spacing:.08em;text-transform:uppercase;font-size:12px;font-weight:800}
 .song b{font:italic 800 24px/1.2 Tall;margin:4px 0}
-.song a{font-size:14px;text-decoration:none;color:#bec9e1}
-.song a:hover{text-decoration:underline}
 .sources{flex:none;display:grid;gap:3px;justify-items:center}
 .sources button[data-clear]{font:600 13px Barlow;background:none;border:0;padding:3px;min-height:27px;color:#bac8df}
 #content #musicInfo{font-size:13px;line-height:1.5;color:#bbc4d8;margin:3px 0}
@@ -27,4 +25,33 @@
  .song{padding:10px}
  .song b{font-size:22px}
  .sources button,#enableMusic{font-size:16px;padding:5px 8px}
+}
+.song.originals{border-color:#baff5352;background:#baff5308}
+.originals small{color:var(--lime)}
+.song.originals b,.song.localSong b{font-size:19px;overflow-wrap:anywhere}
+#raceCorner{
+ position:absolute;top:max(2.7vh,env(safe-area-inset-top));left:max(2.9vw,env(safe-area-inset-left));
+ display:grid;gap:4px;justify-items:start
+}
+#raceCorner #pos{position:static}
+#miniPlayer{
+ --hit:clamp(34px,5.5vh,39px);
+ display:flex;align-items:center;width:clamp(169px,29vw,221px);padding:0 3px 0 10px;
+ background:#070c19da;border-radius:8px;box-shadow:inset 0 0 0 1px #fff2,0 2px 6px #0109172b;
+ color:#f8fcff;font:italic 800 clamp(14px,2.5vh,17px)/1.25 Tall,sans-serif
+}
+#songName{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.025em}
+#miniPlayer button{pointer-events:auto;width:var(--hit);height:var(--hit);border-radius:6px;touch-action:manipulation}
+#miniPlayer button:active{background:#ffffff25}
+#miniPlayer svg{width:17px;height:17px;fill:currentColor}
+#miniPlayer #playSong{color:var(--lime)}
+#playSong svg{width:19px;height:19px}
+#miniPlayer #playSong.playing svg{stroke-width:4}
+@media(max-aspect-ratio:11/10){
+ #hud{--corner:max(1.6vh,env(safe-area-inset-top))}
+ #raceCorner{top:var(--corner);left:max(4.2vw,env(safe-area-inset-left))}
+ #miniPlayer{--hit:36px;width:clamp(185px,51vw,212px)}
+ #hud #progress{top:calc(var(--corner) + 101px)}
+ #hud #warning,#hud #progress.enduro~#warning{top:max(16vh,calc(var(--corner) + 134px))}
+ #hud #driftTag,#hud #progress.enduro~#driftTag{top:max(21vh,calc(var(--corner) + 164px))}
 }

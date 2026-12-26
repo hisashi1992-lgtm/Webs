@@ -303,7 +303,7 @@ dialog:has(.carPick),dialog:has(.coursePick){width:min(810px,94vw);padding:24px}
  #progress.enduro~#driftTag{top:21%}
 }
 
-/* Genting lighting is independent of the route, car and lap record. */
+/* All lighting presets share the same layout and lap records. */
 #menu.nightRun .art{background-image:url(midnight.webp)}
 #menu.nightRun .tag{letter-spacing:.23em}
 #menu.nightRun #path{--lime:#9ec5ff}
@@ -322,7 +322,7 @@ dialog:has(.carPick),dialog:has(.coursePick){width:min(810px,94vw);padding:24px}
  #content:has(.coursePick) #regions button{gap:5px;font-size:14px}
 }
 
-/* Progress is tied to ten distinct finishes, regardless of car or lighting. */
+/* Progress is tied to distinct finishes, regardless of car or lighting. */
 .trophy{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px;padding:10px 5px;font:800 13px Barlow;letter-spacing:.06em;color:#bac4d8}
 .trophy strong,.winLabel,.reward b{color:var(--lime)}
 .wins{grid-column:1/-1;display:flex;gap:4px}
@@ -344,7 +344,7 @@ dialog:has(.carPick),dialog:has(.coursePick){width:min(810px,94vw);padding:24px}
  #models:has(button:nth-child(9)) button{font-size:clamp(13px,3.65vw,16px)}
 }
 
-/* The city race is always at night. Reserve the lighting switch for Genting. */
+/* Kuala Lumpur four-car race. */
 #menu.city .art{background-image:url(kl-grid.webp);background-position:66% 51%}
 #menu.city #path,.track10 .route{--lime:#59e5f6}
 #menu.city #courseText b{font-size:clamp(14px,1.49vw,27px)}
@@ -368,7 +368,7 @@ dialog:has(.carPick),dialog:has(.coursePick){width:min(810px,94vw);padding:24px}
  #menu.city #courseText b{font-size:clamp(16px,4.8vw,22px)}
  #menu.city .art{background-position:71% 50%}
 }
-#lighting>span{font-weight:800;font-size:13px;margin-right:5px;color:#b3c6e6}
+
 .standings,.raceStats{display:grid;gap:6px}
 #content .raceStats .stat{align-items:center}
 @media(orientation:landscape) and (max-height:560px){
@@ -381,7 +381,7 @@ dialog:has(.carPick),dialog:has(.coursePick){width:min(810px,94vw);padding:24px}
  #content:has(.standings) .resultRow{font-size:15px}
 }
 @media(orientation:landscape) and (max-width:745px){
- #lighting>span{font-size:11px;margin-right:0}
+
  #content #lighting button{font-size:12px}
  #lighting svg{display:none}
  #content .coursePick.track10 b{font-size:15px}
@@ -389,3 +389,14 @@ dialog:has(.carPick),dialog:has(.coursePick){width:min(810px,94vw);padding:24px}
 @media(max-aspect-ratio:3/4){
  #menu.city .art{background-position:75% bottom;background-size:166% auto;mask-image:linear-gradient(to top,#000 0,#000 68vw,transparent 93vw)}
 }
+
+#content #lighting button{flex:1;white-space:nowrap;padding:0 5px}
+#lighting button[data-mode=night]{flex-grow:1.35}
+#lighting [data-mode=day] svg{stroke-width:1.8;fill:none}
+#menu.city.dayRun .art{filter:brightness(1.18) saturate(.9)}
+@media(orientation:landscape) and (max-width:700px) and (max-height:520px){
+ #content #regions:has(~#lighting){width:51%}
+ #content #lighting{width:47%}
+ #content #lighting button{padding:0 2px}
+}
+@media(max-width:350px){#lighting svg{display:none}}

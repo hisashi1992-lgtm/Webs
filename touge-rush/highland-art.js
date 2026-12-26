@@ -165,8 +165,6 @@ export function highlandAtlas(t){
    rect(X+11,Y+7,108,18,'#fffaac');rect(X+62,Y+5,5,115,'#383046')
   }
   tile(29,'#efe2c4');frame('#93231c');txt('KELUAR',256,128,98,'#ac281d')
-  tile(30,'#efe2bb');frame('#933021')
-  txt('SELAMAT',256,76,63,'#912426');txt('JALAN',256,168,83,'#912426')
   if(t.ink){
    tile(20,'#071936');frame('#76b2fb',7)
    rect(17,17,8,222,'#e64c39');rect(32,17,3,222,'#f3a35c')
@@ -189,10 +187,12 @@ export function highlandAtlas(t){
     rect(x,0,9,6+rnd()*52,'#36544d99')
     rect(x,251-rnd()*16,5,24,'#1f283055')
    }
-   // The mirror disc samples an unused atlas tile.
+  }
+  // Keep the mirror disc on tile 30 in all lighting modes.
+  {
    tile(30,'#ef5717')
    const glass=c.createLinearGradient(0,9,0,249)
-   glass.addColorStop(0,'#a4d7ff');glass.addColorStop(.46,'#2a4776')
+   glass.addColorStop(0,'#a4d7ff');glass.addColorStop(.46,dark?'#2a4776':'#ecffe5')
    glass.addColorStop(.47,'#0c1b33');glass.addColorStop(1,'#374567')
    rect(8,4,496,248,glass)
    path([0,140,205,114,240,119,85,187,5,235],'#142744')

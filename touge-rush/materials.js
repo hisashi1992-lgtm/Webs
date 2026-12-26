@@ -1,14 +1,45 @@
 import {passes,horizon,japanArt} from './japan-art.js'
-import {nightSky} from './night-art.js'
+import {nightSky,midnight} from './night-art.js'
 import {highlandThemes,valley} from './highland-art.js'
 import * as T from './lib/three.module.min.js'
 import {rng,texture} from './geometry.js'
 export const themes=[...passes,...highlandThemes]
+// Lighting changes only the palette and light sources. Keep the plants,
+// climate and horizon of the selected route in all three modes.
+const fir=['#0a2730','#113c3a','#23533f','#518454','#b0c55b']
+const broadleaf=['#0d303c','#165047','#397444','#81a940','#dfde87']
+const rainforest=[fir,passes[1].leaves[1],broadleaf,fir]
+const twilight=passes[0].leaves
+const mapleNight=[
+ ['#170e24','#3c172d','#772130','#ac3534','#e66532'],
+ ['#150f25','#271534','#492443','#823146','#d45a36'],
+ ['#30132c','#562337','#9b3325','#d85321','#ffa139'],
+ ['#170e24','#3c172d','#772130','#ac3534','#e66532']
+]
+export function mountainTheme(idx,mode){
+ const theme=themes[idx],highland=idx>=passes.length
+ if(mode==='night'){
+  if(highland)return midnight
+  const snow=idx===5,autumn=idx===3
+  return {...midnight,ink:false,mode,leaves:autumn?mapleNight:snow?theme.leaves:undefined,
+   land:snow?'#647ea9':autumn?'#321829':'#101d31',fog:snow?0x455d86:0x233866,
+   street:snow?'#344b69':'#293857',range:[23,snow?164:211]}
+ }
+ if(highland){
+  const base=mode==='day'?highlandThemes[idx===6?0:1]:theme
+  return {...base,mode,leaves:base.night?undefined:base.dusk?twilight:rainforest}
+ }
+ if(mode==='day'){
+  if(idx===5)return {...theme,mode,night:false,fog:0xb3cbe4,street:'#5b738e',land:'#d1e4f1'}
+  return {...passes[idx===4?4:1],mode,...(idx===3?{leaves:theme.leaves,land:'#9b4f2b',fog:0xe9bd92}:{})}
+ }
+ return theme
+}
 export function panorama(idx,t=themes[idx]){
  const sky=texture(4096,1024,(c,w,h)=>{
   if(t.ink)return nightSky(c,w,h)||valley(c,w,h,highlandThemes[2])
   if(idx>=passes.length)return valley(c,w,h,t)
-  if(!horizon(c,w,h,idx))valley(c,w,h,highlandThemes[t.night?2:t.dusk?3:1])
+  if(!horizon(c,w,h,idx,t.mode))valley(c,w,h,highlandThemes[t.night?2:t.dusk?3:1])
  })
  sky.wrapS=T.RepeatWrapping
  const geometry=new T.CylinderGeometry(450,450,707,96,1,true)

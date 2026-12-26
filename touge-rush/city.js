@@ -18,15 +18,17 @@ const signs=[
  [1498,10,11],[1733,10,11],[2050,11],[2336,12,11],[2598,12,11],
  [2884,11,14],[3130,13],[3430,13,15],[3748,30],[3903,27]
 ]
-export function kualaLumpur(route,gpu){
- const root=new T.Group(),sky=skyline(gpu),chunks=new Map()
+const klDay={fog:0xaac5d4,range:[46,235]}
+export function kualaLumpur(route,gpu,mode='original'){
+ const day=mode==='day',theme=day?klDay:klNight
+ const root=new T.Group(),sky=skyline(gpu,day),chunks=new Map()
  root.add(sky)
- const maps=[null,pavement(true),cityAtlas(),lightMap(),fronds(),treeline()]
+ const maps=[null,pavement(true),cityAtlas(day),lightMap(),fronds(),treeline(day?Array(4).fill(['#193c37','#275843','#467640','#76a343','#d2de6c']):undefined)]
  const panels=maps.map((map,i)=>new T.MeshBasicMaterial({
   map,side:T.DoubleSide,vertexColors:true,...(i>=4?{alphaTest:.38,alphaToCoverage:gpu}:{}),
   ...(i===3?{transparent:true,depthWrite:false,opacity:.92,blending:T.AdditiveBlending}:{}),
  }))
- const headlights=gpu?nightLight(panels[1],panels[0],panels[2],4):null
+ const headlights=gpu&&!day?nightLight(panels[1],panels[0],panels[2],4):null
  const point=(s,x,y)=>{
   const a=route.at(s,x);return v(a.x,a.y+y,a.z)
  }
@@ -82,6 +84,7 @@ export function kualaLumpur(route,gpu){
    panel(-4,s-3,x-side*1.2,base+1.32,w,3.2,.72*side)
   }
   function lampTint(s,side){
+   if(day)return .66
    const u=(s-(side<0?12:30))*Math.PI/36
    return Math.pow(Math.abs(Math.cos(u)),6)
   }
@@ -125,8 +128,8 @@ export function kualaLumpur(route,gpu){
    // the pavement onto the white edge lines and shoulder.
    for(const side of [-1,1]){
     const light=lampTint(s,side),next=lampTint(n,side)
-    const base=color('#2b3b5e'),warm=color('#ac7363')
-    const middle=color('#334265')
+    const base=color(day?'#525e74':'#2b3b5e'),warm=color(day?'#738093':'#ac7363')
+    const middle=color(day?'#677385':'#334265')
     const outer=base.clone().lerp(warm,light*.91)
     const end=base.clone().lerp(warm,next*.91)
     const x=side*edge,u=.5+side*.5
@@ -174,7 +177,7 @@ export function kualaLumpur(route,gpu){
      if(s%6===0)band(s,s+.043,side*5.415,side*5.415,.43,.99,'#34425b')
      if(s%9===0)box(s,side*5.54,1.06,.17,.13,.21,side<0?'#ff8851':'#fff1b1')
      if(side>0){
-      band(s,n,6.19,16,-.08,-.08,'#2c3850')
+      band(s,n,6.19,16,-.08,-.08,day?'#616c7b':'#2c3850')
       for(const d of [6.19,16])band(s,n,d,d,-.13,-.08,'#27344f')
       for(const d of [6.71,15.56])mark(s,n,d,.13,'#929fbb',-.06)
       if(s%9===0)mark(s,n,11.16,.15,'#a9b3c9',-.056)
@@ -520,7 +523,7 @@ export function kualaLumpur(route,gpu){
     mark(s+i*.5,s+(i+1)*.5,j*.5+.25,.5,(i+j)%2?'#242b45':white,.036)
    }
   }
-  for(let i=0;i<panels.length;i++)if(batches[i].idx.length)group.add(new T.Mesh(batches[i].geo(),panels[i]))
+  for(let i=0;i<panels.length;i++)if((!day||i!==3)&&batches[i].idx.length)group.add(new T.Mesh(batches[i].geo(),panels[i]))
   root.add(group)
   return group
  }
@@ -528,7 +531,7 @@ export function kualaLumpur(route,gpu){
   root.remove(g)
   for(const mesh of g.children)mesh.geometry.dispose()
  }
- return {root,headlights,update(s,cam){
+ return {root,theme,headlights,update(s,cam){
   // Keep the previous shoulder in frame during slides. Wide crossings can
   // reach into the fog well before their centre is inside view distance.
   const from=Math.max(0,Math.floor((s-18)/span)),to=Math.floor((s+klNight.range[1]+126)/span)

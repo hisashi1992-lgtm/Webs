@@ -1,12 +1,13 @@
 // All detail below is baked into the current 120 m sector. The materials
 // and atlas are shared by every visible sector, including the long descent.
+import {bankTaper} from './roadbed.js'
 import {color,rng,shade} from './geometry.js'
 const sides=[-1,1],pi=Math.PI
 const ramp=(x,a,b)=>Math.min(1,Math.max(0,(x-a)/(b-a)))
-export function nightSector({route,seed,start,point,offset,profile,inst,band,solid,road,sign,foliage,halos,stage}){
+export function roadSector({route,seed,start,point,offset,profile,inst,band,solid,road,sign,foliage,halos,stage}){
  const rand=rng(seed+start*127)
- const coast=stage?.coast,snow=stage?.snow,maple=stage?.maple
- const sunlit=stage&&!stage.night&&!stage.dusk
+ const coast=stage.coast,snow=stage.snow,maple=stage.maple
+ const sunlit=!stage.night&&!stage.dusk
  function tree(s,x,y,w,h,i){
   const a=route.at(s,x),u=(i+.012)/4,r=u+.244
   // Keep the base behind the bank cap and the closest branches off the road.
@@ -24,6 +25,7 @@ export function nightSector({route,seed,start,point,offset,profile,inst,band,sol
   if(tunnel||shops||s%4||coast&&f===1)return
   const high=f===bank
   if(bridge){
+   if(!profile(s-12).bridge||!profile(s+12).bridge)tree(s,f*11.6,-4.6,8.4,7,3)
    if(!coast&&s%8===0&&q>110)tree(s,f*(14+rand()*9),-15,16,13+rand()*6,2)
    return
   }
@@ -32,24 +34,27 @@ export function nightSector({route,seed,start,point,offset,profile,inst,band,sol
    if(s%12===0&&!(q<118&&f===1))tree(s,f*10.5,-2.1,5.5+rand(),8+rand()*5,rand()<.5?1:2)
    return
   }
-  if(stage&&!high&&!maple&&Math.cos(s*.027)>.16){
+  if(!stage.highland&&!high&&!maple&&Math.cos(s*.027)>.16){
    // Leave sightlines through the valley side of the guardrail.
    tree(s,f*9.61,-1.9,6,2.55+rand(),3)
    return
   }
   const dense=high||Math.sin(s*.029)>.21
-  const height=stage?stage.bankHeight:u=>3.75+1.66*Math.sin(u/26)
+  const rise=bankTaper(profile,s,f),height=u=>stage.bankHeight(u)*rise
   for(let j=0;j<(dense?3:1);j++){
    const u=s+3.8*rand(),x=10+j*5+rand()*2
-   const y=high?height(u)+.46*(x-8)-1:-.43*(x-7)-.6
+   const y=height(u)+(.96*rise-.53)*(x-8)-1.4
    const h=dense?9+rand()*10:4+rand()*6
    const i=maple?2:snow?(rand()>.5?1:0):rand()<(awana?.55:.32)?2:rand()>.5?1:0
    tree(u,f*x,y,h*(i===2?.83:.54),h,i)
   }
   tree(s,f*(high?10.7:9.32),high?height(s)-.35:-1.54,6+rand(),3+rand()*2.39,3)
+  if(high&&rise<1)tree(s,f*8.86,-.6,4.2,2.6,3)
+  if(high&&!stage.highland&&!snow&&s%6===0)tree(s,f*8.64,height(s)-.95,4,1.65,3)
   if(high&&s%8===0)tree(s,f*10.9,height(s)-1,8,8+rand()*4,2)
  }
  function glow(s,x,y,w,h,tint){
+  if(sunlit&&!profile(s).tunnel)return
   const a=route.at(s,x);a.h-=Math.sign(x)*.43
   const p=(f,t)=>offset(a,f*w*.5,y+t*h*.5,.02)
   halos.q(p(-1,-1),p(1,-1),p(1,1),p(-1,1),tint)
@@ -66,7 +71,7 @@ export function nightSector({route,seed,start,point,offset,profile,inst,band,sol
    const n=sign.pos.length/3
    for(const k of [j,j+1,null]){
     const u=k===null?0:Math.cos(k*pi/10),v=k===null?0:Math.sin(k*pi/10)
-    sign.pt(pt(.406*u,.406*v,k===null?.092:.045),color('#fff'),(stage?.875:.625)+u*.119,(stage?.3125:.0625)+v*.059)
+    sign.pt(pt(.406*u,.406*v,k===null?.092:.045),color('#fff'),(stage.highland?.625:.875)+u*.119,(stage.highland?.0625:.3125)+v*.059)
    }
    sign.idx.push(n,n+1,n+2)
   }
@@ -117,12 +122,12 @@ export function nightSector({route,seed,start,point,offset,profile,inst,band,sol
    const gleam=(1-ramp(dx,0,1.2))*Math.max(0,1-dy/16)
    const shade=tunnel?.043+.088*(.5+.5*Math.cos((u-1)*pi/3)):shops?.10+.076*Math.cos(u*.6):.12*pool*pool
    const c=moon.clone().multiplyScalar(.82+.17*Math.sin(u*.36)+.09*Math.sin(u*2.02))
-   if(stage){
+   if(!tunnel){
     // Cast canopy shadows across the lanes and short shadows behind bridge beams.
     const phase=u+x*.68
     const shadow=coast&&p.bridge?Math.abs((u+30)%30-4)<1.1:
      Math.cos(phase*.34)+.48*Math.sin(u*.83-x*.29)+.74*Math.sin(phase*.126)>.53
-    if(sunlit||maple)c.multiplyScalar(shadow?.59:1.24)
+    if(sunlit||maple&&!stage.night)c.multiplyScalar(shadow?.59:1.24)
     if(snow){
      const shoulder=ramp(Math.abs(x),3.45,5.67)
      c.lerp(color('#b2d2ed'),shoulder*.66+(Math.abs(Math.abs(x)-2.3)<.03?.09:0))
@@ -146,7 +151,7 @@ export function nightSector({route,seed,start,point,offset,profile,inst,band,sol
   }
   if(s%32===0&&!coast)powerLine(s)
   if(tunnel&&s%6===0)for(const f of sides)glow(s-.31,f*3.46,6.029,2.62,1.32,'#fff0d0')
-  if(!stage&&shops&&s%10===0)for(const f of sides)glow(s,f*6.43,2.36,4.4,3.6,f===1?'#ff7441':'#ff9886')
+  if(stage.highland&&!sunlit&&shops&&s%10===0)for(const f of sides)glow(s,f*6.43,2.36,4.4,3.6,f===1?'#ff7441':'#ff9886')
   for(const f of sides){
    band(s,n,f*.062,f*.164,.021,.021,snow?'#ffb738':yellow)
    if(shops||tunnel)continue

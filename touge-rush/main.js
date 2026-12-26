@@ -10,9 +10,10 @@ import * as audio from './sound.js'
 const $=id=>document.getElementById(id)
 const el=Object.fromEntries(Array.from(document.querySelectorAll('[id]'),e=>[e.id,e]))
 const markers=[el.aiDot,el.aiTwo,el.aiThree]
-const nightMode=()=>layouts[track].data.city||(nightRun&&!!layouts[track].data.sections)
+const nightMode=()=>lightingMode==='night'||(lightingMode==='original'&&['Night','Snow'].includes(layouts[track].data.time))
+const conditions=t=>lightingMode==='night'?'Night':lightingMode==='day'?'Day':t.time
 let sector=-1
-let state='menu',id=0,opp=1,nightRun=true,track=layouts.findIndex(l=>l.data.slug==="genting"),r,world,last,accum,countdown,call,raf=0
+let state='menu',id=0,opp=1,lightingMode='night',track=layouts.findIndex(l=>l.data.slug==="genting"),r,world,last,accum,countdown,call,raf=0
 const music=soundtrack(el,dialog)
 const opts={left:false,right:false,brake:false}
 const keys={ArrowLeft:'left',ArrowRight:'right',KeyA:'left',KeyD:'right',ArrowDown:'brake',KeyS:'brake',Space:'brake'}
@@ -51,6 +52,7 @@ for(const button of buttons){
  button.addEventListener('contextmenu',e=>e.preventDefault())
 }
 addEventListener('keydown',e=>{
+ if(e.code==='Space'&&el.miniPlayer.contains(e.target))return
  if(e.code==='Escape'&&state==='ride'){e.preventDefault();pause();return}
  if(e.code==='KeyP'&&!e.repeat){if(state==='ride')pause();else if(state==='pause')resume();return}
  if(e.code==='Enter'&&state==='menu'&&!el.dialog.open&&document.activeElement===document.body){start();return}
@@ -78,7 +80,8 @@ el.dialog.addEventListener('click',e=>{if(e.target!==el.dialog)return
  const q=el.dialog.getBoundingClientRect();if(e.clientX<q.left||e.clientX>q.right||e.clientY<q.top||e.clientY>q.bottom)dismiss()})
 const choiceKey='tougeRush.garage.v2',nightKey='tougeRush.nightRun'
 try{
- nightRun=localStorage.getItem(nightKey)!=='off'
+ const light=localStorage.getItem(nightKey)
+ lightingMode=light==='day'?'day':light==='off'?'original':'night'
  const saved=JSON.parse(localStorage.getItem(choiceKey))
  if(Array.isArray(saved)&&saved.every(Number.isInteger)&&cars[saved[0]]&&cars[saved[1]]&&saved[0]!==saved[1]&&layouts[saved[2]]){
   ;[id,opp]=carPair(saved[0],saved[1]);track=saved[2]
@@ -90,7 +93,7 @@ const garageLink=()=>location.hash==='#myvi'?11:location.hash==='#fd'?1:null
 const linkedCourse=()=>layouts.findIndex(l=>l.data.slug&&'#'+l.data.slug===(location.hash==='#loke-yew'?'#miharja':location.hash))
 function openPreset(){
  if(location.hash===duelLink){
-  id=0;opp=1;nightRun=true;track=layouts.findIndex(l=>l.data.slug==='genting')
+  id=0;opp=1;lightingMode='night';track=layouts.findIndex(l=>l.data.slug==='genting')
  }else{
   const i=linkedCourse()
   if(i>=0)track=i
@@ -107,17 +110,17 @@ function flag(my){
 const downIcon='<svg class="choose" aria-hidden="true"><use href="#down"/></svg>'
 function onMenu(save=true){
  ;[id,opp]=carPair(id,opp)
- music.select(track,id)
  const course=layouts[track],my=!!course.data.sections,city=!!course.data.city,night=nightMode()
  el.menu.classList.toggle('nightRun',night)
  el.menu.classList.toggle('city',city)
  el.rivalLabel.textContent=city?'AI RIVAL + 2':'AI RIVAL'
- if(city)loadSkyline()
- else if(night)loadValley()
+ el.menu.classList.toggle('dayRun',lightingMode==='day')
  if(!my)japanArt()
- el.menu.querySelector('.tag').textContent=city?'KL · FOUR CAR VS':night?'GENTING NIGHT RUN':'DOWNHILL DUEL'
+ else if(city){if(night)loadSkyline()}
+ else if(lightingMode==='night')loadValley()
+ el.menu.querySelector('.tag').textContent=city?'KL · FOUR CAR VS':night?(my?'GENTING NIGHT RUN':'TOUGE NIGHT RUN'):'DOWNHILL DUEL'
  el.trackName.textContent=course.data.name
- el.courseInfo.textContent=(course.length/1000).toFixed(2)+' km · '+(city?'4 cars · Night':night?'Night Run':course.data.time)
+ el.courseInfo.textContent=(course.length/1000).toFixed(2)+' km · '+(city?'4 cars · ':'')+conditions(course.data)
  el.nation.innerHTML=flag(my)+(my?'Malaysia':'Japan')
  el.course.className='track'+track
  el.path.className='route';el.path.innerHTML=routeGraphic(course)
@@ -129,12 +132,12 @@ function onMenu(save=true){
   clearPreset()
   try{
    localStorage.setItem(choiceKey,JSON.stringify([id,opp,track]))
-   localStorage.setItem(nightKey,nightRun?'on':'off')
+   localStorage.setItem(nightKey,lightingMode==='night'?'on':lightingMode==='day'?'day':'off')
   }catch{}
  }
 }
 onMenu(false)
-// Night and original lighting share the same course and the same win.
+// Lighting presets share the same course and the same win.
 function trophy(){
  const count=cleared()
  return `<div class="trophy"><span>${unlocked()?'GT-R R35 · UNLOCKED':'SECRET CAR · WIN EVERY COURSE'}</span>
@@ -174,17 +177,18 @@ function chooseCourse(my){
   const won=layouts.filter((l,i)=>!!l.data.sections===local&&hasWin(i)).length
   return `<button aria-pressed="${my===local}" data-region="${local}">${flag(local)}${local?'Malaysia':'Japan'} <small>${won}/${n}</small></button>`
  }).join('')
- const lighting=my?`<div id="lighting" role="group" aria-label="Genting scenery"><span>Genting</span>
-   <button data-night="true" aria-pressed="${nightRun}"><svg viewBox="0 0 24 24"><path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/></svg>Night Run</button>
-   <button data-night="false" aria-pressed="${!nightRun}">Original</button>
-  </div>`:''
+ const lighting=`<div id="lighting" role="group" aria-label="Course lighting">
+   <button data-mode="day" aria-pressed="${lightingMode==='day'}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Day</button>
+   <button data-mode="night" data-night="true" aria-pressed="${lightingMode==='night'}"><svg viewBox="0 0 24 24"><path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/></svg>Night Run</button>
+   <button data-mode="original" data-night="false" aria-pressed="${lightingMode==='original'}">Original</button>
+  </div>`
  const courses=layouts.map((l,i)=>({l,i})).filter(({l})=>!!l.data.sections===my)
  courses.sort((a,b)=>(b.l.data.field||2)-(a.l.data.field||2))
  const choices=courses.map(({l,i})=>{
-  const {name,time,rank,city}=l.data
+  const {name,rank,city}=l.data
   return `<button class="option coursePick track${i} ${track===i?'selected':''}" data-track="${i}" aria-pressed="${i===track}">
    <span class="route">${routeGraphic(l)}</span>
-   <span><b>${name}${hasWin(i)?' <em class="winLabel">WON</em>':''}</b><small>${(l.length/1000).toFixed(2)} km · ${my&&nightRun?'Night':time} · ${city?'4 CAR VS':rank}</small>
+   <span><b>${name}${hasWin(i)?' <em class="winLabel">WON</em>':''}</b><small>${(l.length/1000).toFixed(2)} km · ${conditions(l.data)} · ${city?'4 CAR VS':rank}</small>
    <small class="bends">${city?'Taman Miharja → KL':l.turns.length+' turns · ↓ '+Math.round(-l.points[l.length].y)+' m'}</small></span></button>`
  }).join('')
  const html='<div id="regions" role="group" aria-label="Region">'+groups+'</div>'+lighting+choices
@@ -197,9 +201,9 @@ function chooseCourse(my){
   el.content.querySelector('#regions [aria-pressed="true"]').focus({preventScroll:true})
   el.dialog.scrollTop=0
  }
- for(const button of el.content.querySelectorAll('[data-night]'))button.onclick=()=>{
-  nightRun=button.dataset.night==='true'
-  vibrate(8);onMenu();chooseCourse(true)
+ for(const button of el.content.querySelectorAll('[data-mode]'))button.onclick=()=>{
+  lightingMode=button.dataset.mode
+  vibrate(8);onMenu();chooseCourse(my)
   el.content.querySelector('#lighting [aria-pressed="true"]').focus({preventScroll:true})
  }
  for(const button of el.content.querySelectorAll('[data-track]'))button.onclick=()=>{
@@ -278,13 +282,15 @@ async function start(){
  if(state==='loading')return
  if(state==='pause')music.stop()
  refreshWins();[id,opp]=carPair(id,opp)
- state='loading';el.dialog.close();music.select(track,id);music.play();el.loading.hidden=false;audio.init();audio.cue(480,.17);clear();vibrate(15)
+ state='loading';el.dialog.close();music.race();el.loading.hidden=false;audio.init();audio.cue(480,.17);clear();vibrate(15)
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
  try{
   if(!world)world=(await import('./world.js')).createWorld(el.world)
   r=raceState(id,opp,track)
+  r.lighting=lightingMode
   r.nightRun=nightMode()
-  const images=r.route.data.city?[loadSkyline()]:r.nightRun?[loadValley()]:r.route.data.sections?[]:japanArt()
+  const images=!r.route.data.sections?japanArt():r.route.data.city?
+   (r.nightRun?[loadSkyline()]:[]):lightingMode==='night'?[loadValley()]:[]
   await Promise.all(images.map(image=>image.decode?.().catch(()=>{})))
   el.world.hidden=false
   el.menu.hidden=true

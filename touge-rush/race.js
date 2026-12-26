@@ -173,16 +173,16 @@ function coast(a,route,dt){
 }
 // Project the bumper corners onto the road normal using the same yaw as
 // the car model. Allow for curvature and the nose reaching the median first.
-function cityClearance(a){
+function sideClearance(a,route){
  const yaw=a.slip+a.lateral*.017
  const extent=Math.abs(Math.cos(yaw))+(cars[a.id].length*.5+.06)*Math.abs(Math.sin(yaw))
- const edge=5.34+.24*clamp((645-a.s)/12,0,1)
+ const edge=route.data.city?5.34+.24*clamp((645-a.s)/12,0,1):route.data.ice?5.25:5.37
  return Math.min(4.18,edge-extent)
 }
 function resolvePack(r){
  const {field,p,controls}=r
  for(const a of field){
-  a.room=Math.min(a===p?4.18:4.1,cityClearance(a))
+  a.room=Math.min(a===p?4.18:4.1,sideClearance(a,r.route))
   a.x=clamp(a.x,-a.room,a.room)
  }
  // Resolve all six possible pairs. Repeat only when a nudge may have put a
@@ -249,7 +249,7 @@ export function step(r,dt,now=(r.elapsed+dt)*1000){
  p.x+=p.lateral*dt
  p.scrape=Math.max(0,p.scrape-dt)
  r.collision=Math.max(0,r.collision-dt)
- const edge=route.data.city?cityClearance(p):4.18
+ const edge=sideClearance(p,route)
  if(Math.abs(p.x)>edge){
   if(!p.scrape&&p.v>3){r.hits++;p.v*=route.data.city ? .50 : .70;r.collision=.24}
   p.scrape=.38;p.x=Math.sign(p.x)*(edge-.06);p.lateral=-Math.sign(p.x)*1.4;p.v*=1-.65*dt;p.slip*=.81
@@ -272,6 +272,11 @@ export function step(r,dt,now=(r.elapsed+dt)*1000){
   ai.slip=soft(ai.slip,clamp(q.k*12,-.41,.41),5)
   ai.drift=clamp((Math.abs(ai.slip)-.14)*5,0,1)
   ai.s+=ai.v*dt*(1+ai.x*q.k)
+  // Check both cars again after advancing along the curve. A nudge from
+  // the other car cannot push the outside bumper past the guardrail.
+  const aiRoom=Math.min(4.1,sideClearance(ai,route)),playerRoom=sideClearance(p,route)
+  ai.x=clamp(ai.x,-aiRoom,aiRoom)
+  p.x=clamp(p.x,-playerRoom,playerRoom)
   // Shoulder rub and bumpers. Neither car can occupy the same lane through the other.
   const clearance=(c.length+bot.length)*.5
   if(Math.abs(ai.s-p.s)<clearance && Math.abs(ai.x-p.x)<1.95){
@@ -284,7 +289,8 @@ export function step(r,dt,now=(r.elapsed+dt)*1000){
     trail.s=lead.s-clearance;trail.v=Math.min(trail.v,lead.v*.98)
    }else{
     const delta=(1.95-Math.abs(ai.x-p.x))*.5
-    ai.x=clamp(ai.x+d*delta,-4.1,4.1);p.x=clamp(ai.x-d*1.95,-4.16,4.16)
+    ai.x=clamp(ai.x+d*delta,-aiRoom,aiRoom);p.x=clamp(ai.x-d*1.95,-playerRoom,playerRoom)
+    ai.x=p.x+d*1.95
     p.lateral*=.83;ai.lateral*=.83
    }
   }

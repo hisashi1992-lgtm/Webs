@@ -4,30 +4,32 @@
 <meta name="theme-color" content="#080a11"><title>TOUGE RUSH · 峠ラッシュ</title>
 
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='7' fill='%23070a11'/%3E%3Cpath fill='%23ddff36' d='M4 29 13 7h6l-9 22Zm9 0 9-22h6l-9 22Zm9 0 9-22h3l-9 22Z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=kl4a">
-<link rel="stylesheet" href="music.css?v=ridge1">
+<link rel="stylesheet" href="style.css?v=touge11a">
+<link rel="stylesheet" href="music.css?v=touge11a">
 <!-- Keep the menu and lazy-loaded 3D world on the same course definitions. -->
 <script type="importmap">
 {
   "imports": {
     "./chassis.js": "./chassis.js?v=myvi1",
     "./lineup.js": "./lineup.js?v=kl4a",
-    "./music.js": "./music.js?v=ridge1",
+    "./music.js": "./music.js?v=touge11a",
     "./controls.js": "./controls.js?v=onebrake1",
     "./miharja.js": "./miharja.js?v=kl4a",
-    "./city.js": "./city.js?v=kl4b",
+    "./city-day.js": "./city-day.js?v=touge11a",
+    "./roadbed.js": "./roadbed.js?v=touge11a",
+    "./city.js": "./city.js?v=touge11a",
     "./city-bridges.js": "./city-bridges.js?v=kl4b",
-    "./city-art.js": "./city-art.js?v=kl4a",
+    "./city-art.js": "./city-art.js?v=touge11a",
     "./night-light.js": "./night-light.js?v=kl4a",
-    "./race.js": "./race.js?v=kl4b",
-    "./terrain.js": "./terrain.js?v=ridge1",
+    "./race.js": "./race.js?v=touge11a",
+    "./terrain.js": "./terrain.js?v=touge11a",
     "./night-art.js": "./night-art.js?v=ridge1",
-    "./roadside.js": "./roadside.js?v=ridge1",
-    "./japan-art.js": "./japan-art.js?v=ridge1",
-    "./world.js": "./world.js?v=kl4a",
-    "./materials.js": "./materials.js?v=ridge1",
-    "./highlands.js": "./highlands.js?v=grid1",
-    "./highland-art.js": "./highland-art.js?v=grid1",
+    "./roadside.js": "./roadside.js?v=touge11a",
+    "./japan-art.js": "./japan-art.js?v=touge11a",
+    "./world.js": "./world.js?v=touge11a",
+    "./materials.js": "./materials.js?v=touge11a",
+    "./highlands.js": "./highlands.js?v=touge11a",
+    "./highland-art.js": "./highland-art.js?v=touge11a",
     "./software.js": "./software.js?v=grid1",
     "./vehicle.js": "./vehicle.js?v=myvi1",
     "./shell.js": "./shell.js?v=myvi1",
@@ -71,7 +73,15 @@
  </section>
 </main>
 <div id="hud" hidden>
+ <div id="raceCorner">
  <section id="pos"><div><b id="rank">2</b><i id="fieldSize">/ 2</i></div><div id="readout"><div id="timer">0:00.00</div><div id="distance"></div></div></section>
+ <div id="miniPlayer" role="group" aria-label="Race music">
+  <span id="songName" dir="auto" aria-live="polite"></span>
+  <button id="prevSong" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M5 5v14M19 5 9 12l10 7Z"/></svg></button>
+  <button id="playSong" aria-label="Pause music"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14"/></svg></button>
+  <button id="nextSong" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l10 7-10 7Z"/></svg></button>
+ </div>
+ </div>
  <section id="progress"><div id="courseTitle"></div><div id="line"><div id="fill"></div><i id="aiDot"></i><i id="aiTwo" hidden></i><i id="aiThree" hidden></i><i id="myDot"></i></div></section>
  <div id="warning"></div>
  <div id="driftTag"></div>
@@ -104,5 +114,5 @@
 </nav>
 <dialog id="dialog"><div class="dHead"><h2 id="title"></h2><button id="close" aria-label="關閉"><svg><use href="#closeIcon"/></svg></button></div><div id="content"></div></dialog>
 <div id="loading" hidden><i class="speed"></i><b>LOADING</b></div>
-<script type="module" src="main.js?v=kl4a"></script>
+<script type="module" src="main.js?v=touge11a"></script>
 </body></html>

@@ -1,10 +1,8 @@
-import {kualaLumpur,klNight} from './city.js'
-import {midnight} from './night-art.js'
+import {kualaLumpur} from './city.js'
 import {highlands} from './highlands.js'
 import * as T from './lib/three.module.min.js'
 import {terrain} from './terrain.js'
 import {vehicle} from './vehicle.js'
-import {themes} from './materials.js'
 import {v,texture,freeTree} from './geometry.js'
 import {clamp,cars} from './race.js'
 import {software} from './software.js'
@@ -15,7 +13,7 @@ export function createWorld(node){
  node.replaceChildren(canvas)
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches
  const cam=new T.PerspectiveCamera(58,1,.12,700),scene=new T.Scene()
- let city,player,rivals=[],ink=false,level=-1,quality=1,frames=0,sample=0,slide=0,smokes=[],burst=0
+ let city,player,rivals=[],lighting='',level=-1,quality=1,frames=0,sample=0,slide=0,smokes=[],burst=0
  const smokeMap=texture(64,64,c=>{
   const g=c.createRadialGradient(32,32,2,32,32,31)
   g.addColorStop(0,'#e2e8fa');g.addColorStop(.47,'#e0e5f696');g.addColorStop(1,'#e0e3ff00')
@@ -32,21 +30,21 @@ export function createWorld(node){
   renderer.setSize(Math.floor(w*scale),Math.floor(h*scale),false)
  }
  function prepare(r){
-  const urban=!!r.route.data.city,highland=!urban&&!!r.route.data.sections,styled=!highland||!!r.nightRun
-  if(level!==r.track||ink!==styled){
-   ink=styled
+  const urban=!!r.route.data.city,highland=!urban&&!!r.route.data.sections,mode=r.lighting||(r.nightRun?'night':'original')
+  if(level!==r.track||lighting!==mode){
+   lighting=mode
    if(city){scene.remove(city.root);city.dispose?.();freeTree(city.root)}
    level=r.track
-   const theme=urban?klNight:highland&&ink?midnight:themes[level]
-   city=urban?kualaLumpur(r.route,!!gl):highland?highlands(level,r.route,ink,!!gl):terrain(level,r.route,!!gl)
+   city=urban?kualaLumpur(r.route,!!gl,mode):highland?highlands(level,r.route,mode==='night',!!gl,mode):terrain(level,r.route,!!gl,mode)
+   const theme=city.theme
    scene.add(city.root)
    const [near,far]=theme.range
    scene.fog=new T.Fog(theme.fog,near,far)
    scene.background=new T.Color(theme.fog)
   }
   for(const car of [player,...rivals])if(car){scene.remove(car.root);freeTree(car.root)}
-  player=vehicle(r.p.id,ink,!!gl)
-  rivals=r.rivals.map(a=>vehicle(a.id,ink,!!gl))
+  player=vehicle(r.p.id,true,!!gl)
+  rivals=r.rivals.map(a=>vehicle(a.id,true,!!gl))
   scene.add(player.root,...rivals.map(a=>a.root))
   for(let s of smokes)s.visible=false
   resize();lastPuff=0;slide=0;burst=0;sample=0;frames=0
@@ -59,7 +57,7 @@ export function createWorld(node){
  let lastPuff=0
  function draw(r,dt){
   const {p,route}=r,place=route.at(p.s,p.x),portrait=cam.aspect<1.05
-  const headlights=route.data.city||(route.data.sections&&ink)||themes[level].night||themes[level].dusk
+  const headlights=city.theme.night||city.theme.dusk
   player.update(p,place,dt,headlights)
   for(let i=0;i<rivals.length;i++){
    const ai=r.rivals[i],rival=rivals[i]
@@ -69,16 +67,16 @@ export function createWorld(node){
   city.headlights?.(player,...rivals)
   const speed=p.v/50
   slide+=(p.x-slide)*(dt===0?1:1-Math.exp(-6.8*dt))
-  const intro=1-clamp(p.s/57,0,1),offset=portrait?Math.max(0,4.98/cam.aspect-5):ink?Math.max(.34,6.7/cam.aspect-4):.34
-  const room=ink&&portrait?(1-intro)*(Math.max(0,.48/cam.aspect-1)*4+1.5*Math.abs(p.slip)):0
+  const intro=1-clamp(p.s/57,0,1),offset=portrait?Math.max(0,4.98/cam.aspect-5):Math.max(.34,6.7/cam.aspect-4)
+  const room=portrait?(1-intro)*(Math.max(0,.48/cam.aspect-1)*4+1.5*Math.abs(p.slip)):0
   const grid=route.data.city?intro:0
-  const back=(portrait?7.1:ink?5.94:6.45)+intro*offset+room+grid*2.4
+  const back=(portrait?7.1:5.94)+intro*offset+room+grid*2.4
   const high=(portrait?2.29:2.245)+intro*offset*.31+grid*1.06
-  const a=route.at(p.s-back,slide*(portrait?.95:.84)*(1-intro*(ink||portrait?1:.58)))
+  const a=route.at(p.s-back,slide*(portrait?.95:.84)*(1-intro))
   const shimmy=r.collision*(Math.random()-.5)*.8
   cam.position.set(a.x+shimmy,a.y+high+shimmy*.6,a.z)
   let yaw=(place.h+a.h)*.5+(route.at(p.s+9).h-place.h)*.37+p.slip*.084
-  if(ink&&portrait){
+  if(portrait){
    // Frame all four body corners during opposite lock on a narrow phone.
    const h=-player.root.rotation.y,cs=Math.cos(h),sn=Math.sin(h)
    const C=Math.cos(yaw),S=Math.sin(yaw),half=cars[p.id].length*.5
@@ -91,11 +89,9 @@ export function createWorld(node){
    yaw+=(min+max)*.47*(1-intro*intro)
   }
   cam.rotation.set(-Math.atan(place.slope)-(portrait?.228:.158),-yaw,0,'YXZ')
-  if(ink){
-   cam.position.y-=portrait?.14:.32
-   cam.rotation.x+=.023
-   if(!reduced)cam.rotation.z=-p.slip*.034
-  }
+  cam.position.y-=portrait?.14:.32
+  cam.rotation.x+=.023
+  if(!reduced)cam.rotation.z=-p.slip*.034
   cam.fov=(portrait?68:56)+speed*4;cam.updateProjectionMatrix()
   city.update(p.s,cam,r.elapsed)
   if(r.elapsed-lastPuff>.055||lastPuff>r.elapsed){

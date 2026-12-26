@@ -1,18 +1,13 @@
-import {layouts} from './race.js'
-
-// Match the whole course, never the individual sector currently on screen.
-const longest=layouts.reduce((a,b)=>a.length>b.length?a:b)
-const songs=[
- {id:'t012DteeQCI',title:'Outsoar the Rainbow',artist:'m.o.v.e',rule:longest.data.name},
- {id:'aPI7ZeOGckQ',title:'The Top',artist:'Ken Blast',rule:'RX-7 FD / FC'},
- {id:'3ZwxbfM2pes',title:'Max Power',artist:'Dr. Love feat. D-Essex',rule:'Yuki Ridge'}
+// Keep the existing IndexedDB slot IDs so previously imported songs still play.
+const slots=[
+ {id:'t012DteeQCI',title:'Outsoar the Rainbow',artist:'m.o.v.e'},
+ {id:'aPI7ZeOGckQ',title:'The Top',artist:'Ken Blast'},
+ {id:'3ZwxbfM2pes',title:'Max Power',artist:'Dr. Love feat. D-Essex'}
 ]
-export function musicFor(track,car){
- const route=layouts[track]
- if(route.data.ice)return songs[2]
- if(route===longest)return songs[0]
- return car===1||car===2?songs[1]:null
-}
+const originals=['Ridgeline','Switchback','Afterburn'].map(title=>{
+ const id=title.toLowerCase()
+ return {title,id,src:new URL('./'+id+'.mp3',import.meta.url).href}
+})
 
 // Local files stay on the device. Use blobs in IndexedDB instead of data URLs.
 function openFiles(){
@@ -35,7 +30,6 @@ async function fileStore(fn){
   })
  }finally{db.close()}
 }
-const original=new URL('./ridgeline.mp3',import.meta.url).href
 const fileKey='tougeRush.music.'
 function setting(name,fallback){
  try{return localStorage.getItem(fileKey+name)??fallback}catch{return fallback}
@@ -46,65 +40,128 @@ function save(name,value){
 export function soundtrack(el,dialog){
  let enabled=setting('enabled','on')!=='off',volume=Number(setting('volume','45')),audible=true
  if(!Number.isFinite(volume)||volume<0||volume>100)volume=45
- let selection=null,source=null,localUrl=null,paused=false,wanted=false,version=0
- const files=new Map(),player=new Audio()
- player.loop=true
+ const player=new Audio(),files=new Map(),failed=new Set()
+ let current=null,localUrl=null,wanted=false,paused=false,manual=false,blocked=false,version=0
+ let bag=[],history=[],cursor=-1,lastId=null
  const loaded=fileStore(store=>store.getAll()).then(rows=>{
-  for(const row of rows)files.set(row.id,row.file)
+  for(const row of rows)if(row.file?.size)files.set(row.id,row.file)
+  // A quick start can beat IndexedDB. Fold local songs into the current round.
+  if(wanted){
+   bag.push(...songs().filter(s=>s.file))
+   if(!current&&bag.length)advance(1)
+  }
   label()
-  if(wanted&&files.has(selection?.id))play()
  }).catch(()=>{})
- function label(){
-  const name=files.has(selection?.id)?selection.title:'Ridgeline'
-  el.music.title=enabled?name:'Soundtrack'
-  el.music.setAttribute('aria-label',enabled?'Soundtrack · '+name:'Soundtrack')
-  el.music.classList.toggle('assigned',enabled)
-  el.musicTag.textContent=enabled?'♫  '+name.toUpperCase():'AUTO THROTTLE'
+ function songs(){
+  const list=[...originals]
+  for(const [id,file] of files){
+   const title=slots.find(song=>song.id===id)?.title||file.name.replace(/\.[^.]+$/,'')
+   list.push({id,file,title})
+  }
+  return list.filter(s=>!failed.has(s.id))
  }
- function select(track,car){
-  const song=musicFor(track,car)
-  if(selection!==song)stop()
-  selection=song;label()
+ // Draw each song once per shuffle, including at the boundary between races.
+ function draw(){
+  if(!bag.length)bag=songs()
+  if(!bag.length)return null
+  const pool=bag.length>1?bag.filter(s=>s.id!==lastId):bag
+  const song=pool[Math.floor(Math.random()*pool.length)]
+  bag.splice(bag.indexOf(song),1)
+  return song
+ }
+ function label(){
+  const name=current?.title||'No audio'
+  el.music.classList.toggle('assigned',enabled)
+  el.musicTag.textContent=enabled?(current?'♫  '+name.toUpperCase():'♫  SHUFFLE'):'AUTO THROTTLE'
+  el.miniPlayer.hidden=!enabled
+  el.songName.textContent=name
+  el.songName.title=name
+  const playing=!manual&&!blocked&&!!current
+  el.playSong.setAttribute('aria-label',playing?'Pause music':'Play music')
+  el.playSong.querySelector('path').setAttribute('d',playing?'M8 5v14m8-14v14':'M6 4v16l13-8Z')
+  el.playSong.classList.toggle('playing',playing)
+ }
+ function silence(){
+  version++
+  player.pause()
  }
  function unload(){
-  version++
-  player.pause();player.removeAttribute('src');player.load()
+  silence()
+  player.removeAttribute('src');player.load()
   if(localUrl)URL.revokeObjectURL(localUrl)
-  localUrl=source=null
+  localUrl=current=null
  }
  function stop(){
-  wanted=paused=false
-  if(source)unload()
+  wanted=paused=manual=blocked=false
+  if(current)unload()
+  if(failed.size){failed.clear();bag=[]}
+  label()
  }
- function pause(){paused=true;player.pause()}
  function startAudio(){
-  if(!wanted||paused||document.hidden||!audible)return
+  if(!current||!wanted||manual||paused||document.hidden||!audible)return
   const token=++version
+  blocked=false;label()
   player.volume=volume/100
   player.play().catch(error=>{
-   if(token!==version||paused||!audible)return
-   // Keep the slot on disk even when this browser cannot decode the file.
-   if(localUrl&&error.name!=='NotAllowedError'){
-    files.delete(selection.id);label();play()
+   if(token!==version)return
+   if(error.name==='NotAllowedError'||error.name==='AbortError'){
+    blocked=true;label()
+    return
    }
+   // Keep unreadable files on disk, but skip them for this session.
+   failed.add(current.id)
+   history=history.filter(s=>!failed.has(s.id))
+   cursor=history.length-1
+   bag=bag.filter(s=>!failed.has(s.id))
+   advance(1)
   })
  }
- function resume(){paused=false;startAudio()}
- function play(){
-  if(!enabled){stop();return}
-  const next=files.get(selection?.id)||original
-  if(source!==next){
-   if(source)unload()
-   source=next
-   player.src=next===original?original:(localUrl=URL.createObjectURL(next))
+ function advance(dir){
+  if(!wanted)return
+  if(cursor+dir<0||cursor+dir>=history.length){
+   const song=draw()
+   if(!song){unload();label();return}
+   if(dir<0){history.unshift(song);cursor++}
+   else history.push(song)
   }
-  wanted=true
-  startAudio()
+  cursor+=dir
+  if(history.length>80){
+   if(dir>0){history.shift();cursor--}
+   else history.pop()
+  }
+  if(current)unload()
+  current=history[cursor]
+  lastId=current.id
+  blocked=false
+  player.src=current.src||(localUrl=URL.createObjectURL(current.file))
+  label();startAudio()
  }
- // A new gesture after a browser autoplay block retries the same audio element.
- function retry(){if(wanted&&player.paused)startAudio()}
+ function play(){
+  if(!enabled)return
+  if(current){startAudio();return}
+  wanted=true
+  advance(1)
+ }
+ function pause(){paused=true;silence()}
+ function resume(){paused=false;startAudio()}
+ function retry(e){
+  if(blocked&&!el.miniPlayer.contains(e.target))startAudio()
+ }
  addEventListener('pointerdown',retry)
  addEventListener('keydown',retry)
+ player.onended=()=>advance(1)
+ el.prevSong.onclick=()=>advance(-1)
+ el.nextSong.onclick=()=>advance(1)
+ el.playSong.onclick=()=>{
+  if(!current){failed.clear();play();return}
+  manual=!(manual||blocked)
+  if(manual)silence()
+  else startAudio()
+  label()
+ }
+ // Touching a music button must not capture the space-bar brake.
+ el.miniPlayer.onpointerdown=e=>e.preventDefault()
+ label()
  async function settings(){
   stop()
   dialog('Soundtrack',`<div class="soundLevel">
@@ -112,14 +169,17 @@ export function soundtrack(el,dialog){
    <input aria-label="Music volume" id="musicLevel" type="range" min="0" max="100" value="${volume}">
    <output for="musicLevel">${volume}%</output>
   </div>
-  ${songs.map((s,i)=>`<section class="song ${selection===s?'chosen':''}">
-   <div><small>${s.rule}${selection===s?' · SELECTED':''}</small>
-   <b>${s.title}</b><a href="https://www.youtube.com/watch?v=${s.id}" target="_blank" rel="noopener noreferrer">${s.artist} ↗</a></div>
+  <section class="song originals"><div><small>SHUFFLE · ALL COURSES</small>
+   <b>${originals.map(s=>s.title).join(' · ')}</b></div></section>
+  ${slots.map((s,i)=>`<section class="song">
+   <div><small>${s.artist}</small><b>${s.title}</b></div>
    <div class="sources"><button data-file="${i}">+ AUDIO</button>
    <input type="file" accept="audio/*" aria-label="${s.title}" hidden>
-   <button data-clear="${i}" hidden>Use default</button></div>
+   <button data-clear="${i}" hidden>Remove</button></div>
   </section>`).join('')}
-  <p id="musicInfo" role="status">預設自動播放原創配樂 Ridgeline。撳 + AUDIO 加入自己嘅音檔，揀到對應賽道或車款就會自動播。賽道優先，音檔只儲存喺本機。</p>`)
+  <div class="sources"><button id="moreSongs">+ ADD SONGS</button>
+  <input type="file" accept="audio/*" aria-label="Add other songs" multiple hidden></div>
+  <p id="musicInfo" role="status">所有賽道都會隨機播放原創配樂同你加入嘅音檔。撳 + AUDIO 加入對應歌曲，其他歌可以用 + ADD SONGS。音檔只儲存喺本機。</p>`)
   const panel=el.content
   const toggle=panel.querySelector('#enableMusic'),info=panel.querySelector('#musicInfo')
   toggle.onclick=()=>{
@@ -132,8 +192,48 @@ export function soundtrack(el,dialog){
    panel.querySelector('output').value=volume+'%'
    save('volume',volume)
   }
+  async function setFile(id,file){
+   if(file&&(!file.size||(file.type&&!player.canPlayType(file.type)))){
+    info.textContent='請揀呢部機支援嘅音檔，例如 MP3。'
+    return
+   }
+   if(file)files.set(id,file)
+   else files.delete(id)
+   failed.delete(id)
+   // Release previous File references and rebuild the shuffle on the next play.
+   bag=[];history=[];cursor=-1
+   try{
+    await fileStore(store=>file?store.put({id,file},id):store.delete(id))
+    info.textContent=file?'已儲存到本機 · '+file.name:'已從播放清單移除。'
+   }catch{
+    info.textContent='未能儲存設定。今次改動只會喺本頁生效。'
+   }
+  }
+  const more=panel.querySelector('#moreSongs'),picker=more.nextElementSibling
+  function localList(){
+   if(!more.isConnected)return
+   panel.querySelectorAll('.localSong').forEach(e=>e.remove())
+   for(const [id,file] of files){
+    if(!id.startsWith('local:'))continue
+    const row=document.createElement('section')
+    row.className='song localSong'
+    row.innerHTML='<b></b><div class="sources"><button data-clear>Remove</button></div>'
+    row.firstChild.textContent=file.name
+    row.querySelector('button').onclick=async()=>{await setFile(id,null);localList()}
+    more.parentElement.before(row)
+   }
+  }
+  loaded.then(localList)
+  more.onclick=()=>picker.click()
+  picker.onchange=async()=>{
+   const items=Array.from(picker.files)
+   picker.value='';more.disabled=true
+   await loaded
+   for(const file of items)await setFile('local:'+file.name,file)
+   localList();more.disabled=false
+  }
   for(const button of panel.querySelectorAll('[data-file]')){
-   const song=songs[button.dataset.file],input=button.nextElementSibling,remove=input.nextElementSibling
+   const song=slots[button.dataset.file],input=button.nextElementSibling,remove=input.nextElementSibling
    function show(){
     const file=files.get(song.id)
     button.textContent=file?'✓ LOCAL':'+ AUDIO';remove.hidden=!file
@@ -141,30 +241,21 @@ export function soundtrack(el,dialog){
    }
    loaded.then(show)
    button.onclick=()=>input.click()
-   async function setFile(file){
+   async function change(file){
     button.disabled=remove.disabled=true
     await loaded
-    if(file)files.set(song.id,file)
-    else files.delete(song.id)
-    try{
-     await fileStore(store=>file?store.put({id:song.id,file},song.id):store.delete(song.id))
-     info.textContent=file?'已儲存到本機 · '+file.name:'已改用 Ridgeline · '+song.title
-    }catch{
-     info.textContent='未能儲存設定。今次改動只會喺本頁生效。'
-    }
-    button.disabled=remove.disabled=false;show();label()
+    await setFile(song.id,file)
+    button.disabled=remove.disabled=false;show()
    }
    input.onchange=()=>{
     const file=input.files[0];input.value=''
-    if(!file)return
-    if(!file.size||(file.type&&!new Audio().canPlayType(file.type))){info.textContent='請揀呢部機支援嘅音檔，例如 MP3。';return}
-    setFile(file)
+    if(file)change(file)
    }
-   remove.onclick=()=>setFile(null)
+   remove.onclick=()=>change(null)
   }
  }
  el.music.onclick=settings
- return {play,select,stop,pause,resume,
-  sound(on){audible=on;if(on)startAudio();else player.pause()}
+ return {play,race:play,stop,pause,resume,
+  sound(on){audible=on;if(on)startAudio();else silence()}
  }
 }
