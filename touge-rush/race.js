@@ -14,7 +14,7 @@ export const cars=[
  {name:'Impreza STI',driver:'GC8',brand:'Subaru',drive:'AWD',color:'#1758c6',max:50.5,accel:9.65,steer:1.04,grip:1.09,slip:.86,red:7900,sound:.69},
  {name:'Lancer Evo VI',driver:'CP9A',brand:'Mitsubishi',drive:'AWD',color:'#e92d29',max:51.5,accel:9.8,steer:1.08,grip:1.07,slip:.83,red:7600,sound:.96},
  {name:'GT-R R35',driver:'R35',brand:'Nissan',drive:'AWD',color:'#dedfe4',max:62,accel:11.4,steer:.94,grip:1.08,slip:.72,red:7100,sound:.75,six:true},
- {name:'Myvi',driver:'1.5 AV',brand:'Perodua',drive:'FF',color:'#ce1c42',max:46,accel:8.35,steer:1.115,grip:1.075,slip:.74,red:6500,sound:1.06,cvt:true}
+ {name:'Myvi',driver:'1.5 AV',brand:'Perodua',drive:'FF',color:'#f6f7f6',max:46,accel:8.35,steer:1.115,grip:1.075,slip:.74,red:6500,sound:1.06,cvt:true}
 ]
 cars.forEach((c,i)=>{c.length=[4.22,4.34,4.34,4.58,4.08,4.44,4.24,4.54,4.35,4.35,4.71,3.895][i]})
 export const tracks=[

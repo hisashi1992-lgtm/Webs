@@ -3,6 +3,7 @@ import {cars} from './race.js'
 import {v,Batch,texture} from './geometry.js'
 import {bodies} from './chassis.js'
 import {finish} from './finish.js'
+import {myvi} from './myvi.js'
 import {shell,cabin,spoiler} from './shell.js'
 
 // Both pairs use the same rotating geometry. The radius sets the rotation
@@ -40,16 +41,21 @@ export function vehicle(id,nightRun=false,gpu=true){
  const root=new T.Group(),body=new T.Group(),b=new Batch(),trim=new Batch(),lights=new Batch()
  const spec=bodies[id],L=cars[id].length/2,atlas=finish(id,spec,ink)
  root.add(body)
- const centre=shell(id,spec,L,b,trim,lights,ink)
- cabin(id,spec,b,trim,ink)
- spoiler(id,spec,L,b,lights,ink)
- for(const tip of spec.tips)exhaust(b,id===11?L+.019:id>=7?L+.078:L,tip)
+ let centre
+ if(id===11)centre=myvi(spec,L,b,trim,lights)
+ else{
+  centre=shell(id,spec,L,b,trim,lights,ink)
+  cabin(id,spec,b,trim,ink)
+  spoiler(id,spec,L,b,lights,ink)
+ }
+ for(const tip of spec.tips)exhaust(b,id>=7?L+.078:L,tip)
  const paint=b.mesh(),panels=trim.mesh(atlas),lamp=lights.mesh()
  body.add(paint,panels,lamp)
  const glint={value:0}
  if(ink){
   // The highlights travel along the actual body panels as a lamp passes.
   for(const mat of [paint.material,panels.material]){
+   if(id===11)mat.customProgramCacheKey=()=>"myvi2017"
    mat.onBeforeCompile=shader=>{
     shader.uniforms.sweep=glint
     shader.vertexShader='varying vec3 panel;\n'+shader.vertexShader.replace('#include <begin_vertex>',
@@ -61,7 +67,7 @@ export function vehicle(id,nightRun=false,gpu=true){
      float stripe=abs(panel.z-.75*panel.x+.42*panel.y-sweep);
      float shine=(1.-smoothstep(.025,.19,stripe))*.47+(1.-smoothstep(.2,.89,stripe))*.15;
      outgoingLight*=1.-.18*edge;
-     outgoingLight+=vec3(.31,.48,.84)*(.23*seam+.051*edge)*smoothstep(.28,.84,panel.y);
+     outgoingLight+=vec3(.31,.48,.84)*(${id===11?".036":".23"}*seam+.051*edge)*smoothstep(.28,.84,panel.y);
      outgoingLight+=vec3(1.,.69,.34)*shine*(top+.39*edge);
      #include <opaque_fragment>`)
    }
@@ -70,7 +76,7 @@ export function vehicle(id,nightRun=false,gpu=true){
  const wheels=[],wh=wheel(spec,atlas,ink)
  for(const f of [-1,1])for(const z of [spec.front,spec.rear]){
   const copy=wh.clone()
-  copy.position.set(f*(spec.w-spec.tyre/2-.008),spec.radius,z);copy.scale.x=f;copy.rotation.order="YXZ"
+  copy.position.set(f*(spec.track??spec.w-spec.tyre/2-.008),spec.radius,z);copy.scale.x=f;copy.rotation.order="YXZ"
   root.add(copy);wheels.push(copy)
  }
  // Soft contact at the tyres, fading out before the end of the bumper.
@@ -93,10 +99,10 @@ export function vehicle(id,nightRun=false,gpu=true){
 
  for(const f of [-1,1]){
   const spr=new T.Sprite(glow);spr.position.set(f*centre.x,centre.y,centre.z)
-  spr.scale.set(ink?1.06:id===4?.54:.76,ink?.429:.39,1);body.add(spr)
+  spr.scale.set(id===11?.72:ink?1.06:id===4?.54:.76,id===11?.32:ink?.429:.39,1);body.add(spr)
   if(ink){
    const streak=new T.Sprite(glow)
-   streak.position.copy(spr.position);streak.scale.set(1.38,.052,1);body.add(streak)
+   streak.position.copy(spr.position);streak.scale.set(id===11?.98:1.38,.052,1);body.add(streak)
   }
  }
  const beam=texture(128,256,c=>{const g=c.createRadialGradient(64,224,2,64,224,207);g.addColorStop(0,'#ffeac3c2');g.addColorStop(1,'#ffe4c100');c.fillStyle=g;c.filter='blur(8px)';c.beginPath();c.moveTo(6,16);c.lineTo(122,16);c.lineTo(73,245);c.lineTo(55,245);c.fill()})

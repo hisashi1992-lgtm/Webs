@@ -13,7 +13,7 @@ const paints=[
  ['#1758c6','#84c8ff','#0d3696','#091b57'],
  ['#e92d29','#ff9483','#aa1120','#540d1b'],
  ['#dedfe4','#ffffff','#949ba9','#3f485a'],
- ['#ce1c42','#ff8291','#8c0a30','#490b22']
+ ['#f6f7f6','#ffffff','#bbc3cf','#515969']
 ]
 const nightPaints={
  0:['#e9efff','#fffefa','#acbddb','#353e5b'],
@@ -106,40 +106,49 @@ export function finish(id,spec,ink=false){
    c.restore()
   }
   function myviPlate(x,y,w){
-   const h=w*.235
-   rect(x-w/2-3,y-3,w+6,h+6,'#303342',4)
+   const h=w*.233
+   rect(x-w/2-3,y-3,w+6,h+6,'#afbac7',4)
    rect(x-w/2,y,w,h,'#07080a',3)
    text(spec.plate,x,y+h*.78,h*.77,'#f6f7fa','bold','sans-serif',w*.91)
   }
   function rear(){
    rect(0,0,1000,400,grad(0,400,hi,p,p,lo,hi,p,p,lo,dark))
    if(id===11){
-    // Swept combination lamps, scalloped tailgate and black lower valance.
-    rect(0,0,1000,400,grad(0,400,lo,p,'#e82b48',p,lo,hi,p,p,lo,dark))
-    fill('M151 13H849L793 104 755 197Q500 220 245 197L203 113Z',grad(25,179,p,'#ea3051',p,lo),dark,3)
-    fill('M213 80L389 101H611L787 80 735 151H265Z',grad(87,65,lo,dark,lo))
-    fill('M198 53L439 65H561L802 53 755 73 579 81H421L245 73Z',grad(53,28,'#202532','#444451','#090c14'))
-    fill('M210 61L440 69H560L790 61 756 68 569 78H431L244 68Z',silver)
+    // D20N rear door. The number plate lives in the lower bumper.
+    rect(0,0,1000,400,grad(0,400,hi,lo,p,'#eceff3',lo,hi,p,'#939ead'))
+    fill('M103 5Q500 24 897 5L873 122 805 218Q797 231 759 231Q500 239 241 231Q203 231 195 218L127 122Z',
+     grad(10,224,'#fafafa','#d7dce3','#f4f5f7','#e5e8eb','#b5bdc9'),dark,3)
+    fill('M125 3Q500 17 875 3L768 46H232Z',grad(0,50,hi,'#f4f6fa',lo))
+    fill('M147 113Q283 123 388 115L435 63 422 133 227 131Z M853 113Q717 123 612 115L565 63 578 133 773 131Z','#6b799933')
+    fill('M191 207Q500 187 809 207L789 220Q769 231 500 231Q231 231 211 220Z',grad(198,35,'#a9b3c3','#d8dee6'))
+    fill('M201 224Q500 244 799 224L778 234Q500 248 222 234Z','#5b6275')
+    fill('M0 282L211 299 307 282H693L789 299 1000 282 829 320H171Z',grad(271,49,'#9da8b8','#e0e6f0','#727b8b'))
     both(()=>{
-     fill('M0 0L102 2 143 26 262 45 216 86 149 97 124 134 6 124Z',grad(4,130,'#511229','#b6031e','#700215','#2d0715'),black,5)
-     fill('M5 5L91 10 127 35 228 49 205 63 103 53 78 35 25 35 17 105 1 111Z','#ff303f')
-     fill('M11 55L80 53 120 69 201 71 177 87 109 92 90 101 3 95Z',grad(50,51,'#a2a8b3','#fffdeb','#737986'),'#61091b',3)
-     flutes(14,59,73,33)
-     fill('M4 100L116 104 106 125 2 116Z','#ed1c30')
-     fill('M22 11L83 16 101 30 48 24Z','#ffb2af')
-     fill('M50 164L180 142 217 186 127 161Z','#f99eb04d')
-     fill('M8 248L147 256 188 336 58 313Z',grad(242,90,dark,black,'#1a1d24'),lo,3)
-     fill('M23 257L91 263 121 311 64 302Z',red,'#100f18',3)
-     fill('M45 268L82 272 101 299 65 292Z','#fe2639')
-     for(let j=0;j<4;j++)rect(104+j*5,269+j*12,35,4,'#4a414d',2)
-     oval(242,275,7,7,lo,hi,1.5)
+     // Clear reversing lens and separate outer indicator cut into the red housing.
+     fill('M1 7L113 8Q196 13 257 36L271 53Q251 98 200 101L136 106 132 125 13 112 0 96Z',
+      grad(6,116,'#f15650','#c60b20','#751026','#320e20'),black,4)
+     fill('M0 13L118 14Q220 24 258 45L119 36 0 44Z','#ff4544')
+     fill('M9 15L103 15 232 34 138 26 36 24Z','#ffbfb1')
+     fill('M17 47L111 44 246 49Q229 83 196 85L119 89 22 91Z',grad(43,49,'#747c89','#f8faf8','#c6d2db','#eef7fe','#6c7686'),'#461224',4)
+     fill('M23 53L62 52 72 79 32 84Z','#96756f')
+     fill('M81 51L100 50 101 83 87 84Z M181 55H218L203 77 181 78Z','#677180')
+     flutes(27,50,74,32);flutes(132,53,66,24)
+     fill('M0 95L117 96 118 116 9 106Z','#ea1626')
+     fill('M115 8L125 119',null,black,4)
+     fill('M22 288L170 308Q159 348 118 360L21 365Z',grad(296,75,'#090c10','#0f1421','#08090e'),'#474e5b',4)
+     for(let j=0;j<4;j++)fill('M28 '+(307+j*13)+'l'+(126-j*14)+' '+(11-j*4)+' -4 5 -101 -3Z','#242a35')
+     for(const x of [139,346])oval(x,263,6,6,'#d2d9e0','#737e90',1.75)
+     fill('M0 367L194 366 228 375 196 400H0Z',grad(366,35,lo,'#5a6473',black))
     })
-    perodua(500,54,34)
-    myviPlate(500,99,271)
-    badge('MYVI',831,155,112,24,chrome)
-    fill('M0 328L105 335 256 308H744L895 335 1000 328V400H0Z',grad(305,89,'#252630','#0b0d16','#1b1f28','#07080f'))
-    fill('M151 367L273 320H727L849 367 716 342H284Z',grad(320,47,'#9fa7b8','#434856','#121620'))
-    for(let i=0;i<6;i++)fill('M'+(304+77*i)+' 351l-7 48h15v-46Z','#363c48')
+    rect(458,59,84,59,'#969ca7',17);rect(462,62,76,54,'#c0c6cf',15)
+    rect(475,94,50,16,'#313645',6);rect(478,96,45,5,'#080d16',2)
+    perodua(500,76,39)
+    badge('MYVI',792,128,91,18,'#e5e9ef')
+    badge('1.5',793,142,44,11,'#c6c7d0')
+    badge('eco',195,125,53,14,'#dae3ea')
+    fill('M179 400L280 302Q290 291 321 291H679Q710 291 720 302L821 400Z',grad(291,109,'#080b11','#2b3039','#111622','#070a11'),dark,3)
+    myviPlate(500,322,292)
+    return
    }else if(id===7){
     rect(0,32,1000,143,grad(30,145,'#10131e','#404355','#191e2b','#333b46','#15151e'))
     both(()=>{
@@ -363,6 +372,7 @@ export function finish(id,spec,ink=false){
   }
   // Reflected ridge, with cut-in strokes of light along the window gasket.
   function reflection(){
+   if(id===11)c.globalAlpha=.42
    fill('M0 5H512V91L427 62L385 70L318 52L289 61L223 47L161 75L124 66L79 77L0 127Z','#709df662')
    fill('M0 21H512L376 30L317 51L274 34L120 88L182 47L74 76Z','#77baff55')
    fill('M192 9L93 83L149 61L0 186V146L113 46L28 83L64 9Z','#b7e6ff37')
@@ -373,6 +383,7 @@ export function finish(id,spec,ink=false){
     fill('M'+x+' '+y+'l-38 21 23 -6 -40 26 29 -9 -45 24 36 -10 -18 21 59 -38 -21 6 24 -25 -25 11Z','#060f2d69')
    }
    fill('M50 179L272 59L215 104L118 142L203 99Z','#b8e7ff44')
+   if(id===11)c.globalAlpha=1
   }
   function glass(){
    rect(0,0,512,256,grad(2,240,'#0b1020','#172035','#2b3d5b','#111a31','#0b0f1a'))
@@ -392,9 +403,9 @@ export function finish(id,spec,ink=false){
    if(id!==5)for(let j=1;j<=10;j++)rect(14,14+j*20,484,1.15,'#d9b7a337')
    fill('M0 0H512V256H0ZM14 219Q12 237 48 238H465Q501 237 498 219L493 51Q491 12 456 12H56Q22 13 20 51Z','#090e17')
    if(id!==5&&id!==4){
-    const d=id===11?'M277 242L256 216 188 211 51 217 48 208 189 200 265 207 289 241Z':id===1||id===2?'M116 251L120 220 124 190 130 64 140 59 136 196 123 253Z':id===3||id===6?'M245 239L232 219 167 207 43 210 40 204 191 201 248 225Z':'M194 249L141 198 122 176 102 52 109 51 131 175 198 237Z'
+    const d=id===11?'M309 245L278 208 224 193 112 191 109 179 224 180 288 196 324 240Z':id===1||id===2?'M116 251L120 220 124 190 130 64 140 59 136 196 123 253Z':id===3||id===6?'M245 239L232 219 167 207 43 210 40 204 191 201 248 225Z':'M194 249L141 198 122 176 102 52 109 51 131 175 198 237Z'
     fill(d,black,'#29334a',2)
-    oval(id===11?282:id===1||id===2?118:id===0?194:244,241,10,6,black)
+    oval(id===11?317:id===1||id===2?118:id===0?194:244,241,10,6,black)
    }
   }
   function rim(){
@@ -418,13 +429,15 @@ export function finish(id,spec,ink=false){
     const a=i*2*Math.PI/36
     oval(128+83*Math.cos(a),128+83*Math.sin(a),3,3,'#171922')
    }
-   rect(47,79,39,99,id===0||id===6?'#484854':'#a51f21',11)
+   rect(47,79,39,99,id===0||id===6||id===11?'#484854':'#a51f21',11)
    c.save();c.translate(128,128)
    for(let i=0;i<spec.spokes;i++){
     if(id===11){
-     fill('M-11 -24L-17 -65 -1 -115H16L0 -64 9 -24Z',metal,black,2)
-     fill('M-13 -59L-1 -108 2 -108 -7 -61 0 -32Z','#f0f2fc')
-     c.rotate(Math.PI/5);continue
+     // The AV wheel has five pairs of machined faces around black pockets.
+     fill('M-16 -23Q-14 -55 -49 -105L-31 -114 -8 -77Q2 -63 10 -83L24 -115 44 -108Q13 -68 14 -22Z',metal,'#0b111a',3)
+     fill('M-34 -106L-10 -71Q-2 -57 7 -70L23 -107 10 -63Q3 -49 0 -26L-6 -57Z','#141823')
+     fill('M-47 -104L-32 -111 -14 -82 -31 -99Z M38 -106L27 -108 14 -80Z','#fbfcff')
+     c.rotate(2*Math.PI/spec.spokes);continue
     }
     fill(id===0?'M-13 -24Q-22 -53 -12 -106L-19 -117H19L12 -106Q22 -53 13 -24Z':
      id===1?'M-21 -21L-14 -101L-22 -119H22L14 -101L21 -21Z':id===6?'M-7 -14L-14 -115H4L6 -13Z':'M-14 -20L-17 -87L-23 -116H22L17 -87L14 -20Z',metal,'#191c26',2)
@@ -445,25 +458,32 @@ export function finish(id,spec,ink=false){
    const paired=fn=>both(fn,512)
    rect(0,0,512,210,grad(0,210,hi,p,lo,p,lo,dark))
    if(id===11){
-    fill('M101 24L256 35 411 24 384 79 407 151 377 183H135L105 151 128 79Z',black,dark,3)
-    for(let y=54;y<177;y+=12){
-     for(let x=142+(y%24?7:0);x<377;x+=15)fill('M'+x+' '+y+'l6 -4 6 4 -6 4Z','#202635','#353842',1)
+    rect(0,0,512,210,grad(0,210,p,'#e3e6eb','#ffffff','#c7ceda','#e0e4e8','#8d99af'))
+    fill('M104 4Q256 21 408 4L375 60Q256 71 137 60Z',grad(0,60,'#20232d','#080a10','#1b2129'),black,4)
+    for(let i=0;i<3;i++){
+     const y=19+i*14,w=141-i*9
+     fill('M'+(256-w)+' '+y+'q'+w+' 14 '+(w*2)+' 0',null,i===0?'#737e8e':'#495261',3)
     }
+    for(let x=159;x<362;x+=25)fill('M'+x+' 23l'+(256-x)*.12+' 34',null,'#333a47',3)
+    fill('M119 8L165 38 235 41 226 49 158 43Z M393 8L347 38 277 41 286 49 354 43Z',grad(7,42,'#f5fbfe','#a6afbd','#f3faff'))
+    fill('M52 184L106 119Q115 108 137 108H375Q397 108 406 119L460 184Z',grad(105,72,'#292d35','#05080a','#171a24'),black,3)
+    for(let i=0;i<3;i++)rect(115-14*i,126+16*i,282+28*i,5,'#343e4c',2)
+    for(let x=117;x<410;x+=29)rect(x,124,3,50,'#222831')
     paired(()=>{
-     fill('M2 4L87 15 156 43 128 68 37 46Z',grad(8,52,'#090e16','#616c88','#d5d9e2','#0d1426'),black,3)
-     for(const x of [58,94])oval(x,x===58?29:39,12,11,'#fffefa','#969cb1',3)
-     fill('M6 10L84 21 140 44 82 26 22 20Z','#f7fdff')
-     fill('M19 24L39 29 29 34Z','#ffac39')
-     fill('M111 29L230 50 236 58 130 43Z',chrome)
-     fill('M130 52L228 61 234 68 151 63Z','#6e7485')
-     fill('M6 89L83 101 122 177 39 171Z',black,dark,3)
-     fill('M24 99L46 111 68 160 48 154Z','#d5f1ff')
-     fill('M31 104L42 113 60 153 51 145Z','#fff')
-     fill('M95 109L145 180 92 143Z',lo)
+     fill('M0 2L72 1 110 5 143 60Q107 58 57 45L0 40Z',grad(2,56,'#0f141e','#59687c','#0d1117'),black,3)
+     fill('M1 5L66 5 104 12 133 51 83 41 24 34 0 21Z',grad(6,42,'#82899b','#fffde7','#8796aa','#c3d7e9'))
+     fill('M0 6L33 7 20 32 2 28Z M55 8L76 11 60 36 43 35Z M92 15L115 33 122 48 93 41Z','#495566')
+     fill('M18 28L41 8 54 8 41 31Z M64 33L80 14 87 18 87 37Z M99 36L111 32 121 45Z','#f5ffff')
+     fill('M0 5Q72 5 106 15L100 21 29 9Z','#fff')
+     fill('M6 96L23 87 81 106Q64 134 37 152L14 146Z',grad(86,67,'#090c12','#252832','#0b0e16'),dark,3)
+     fill('M12 98L23 92 74 107 66 113 22 99Z',chrome)
+     oval(39,122,16,17,'#172133','#818996',3)
+     oval(39,122,12,12,grad(109,25,'#e7faee','#fbf9d8','#91acc9'))
+     fill('M1 132L46 167 99 120 57 181 3 168Z',lo)
     })
-    perodua(256,52,23);myviPlate(256,95,178)
-    fill('M0 175L149 185H363L512 175V212H0Z',black)
-    fill('M92 185H420L392 193H120Z','#939cae')
+    fill('M0 161L59 180Q256 189 453 180L512 161V210H0Z',grad(165,42,'#3d4352','#0b0d16','#252e3c','#050610'))
+    fill('M59 184H453L424 192Q256 198 88 192Z','#767d89')
+    perodua(256,39,25);myviPlate(256,76,155)
     return
    }
    if(id>=7){
@@ -514,6 +534,24 @@ export function finish(id,spec,ink=false){
    rect(0,190,512,20,black);badge(id===3?'GT-R':id===0?'TRUENO':id===4?'H':'',256,56,70,24)
   }
   function side(reverse=false){
+   if(id===11){
+    rect(0,0,1024,210,grad(0,210,'#d5dae3',hi,'#dee2e9','#f2f3f3','#d9dfe5','#b2bcc9','#dce2ec'))
+    fill('M0 56Q190 21 460 30T1024 20L1024 33Q576 24 246 51L0 77Z','#adb6c155')
+    fill('M301 78Q455 32 705 57L438 60Z','#fff9')
+    fill('M260 123L785 137 700 159 411 149Z','#949ca934')
+    fill('M274 5Q262 76 278 161L296 187 627 189 682 179 725 133Q736 115 794 87Q836 63 850 1M570 1L576 57 566 189',null,'#444c5ab8',2.2)
+    fill('M308 170L720 166 713 177 332 178Z','#353e50')
+    fill('M301 177L719 172 555 178Z','#fafafa')
+    fill('M0 0L45 3 56 17 22 51 0 44Z',grad(0,54,'#434a5c','#b0c1d7','#fcfcff','#505969'),black,3)
+    fill('M0 8L39 8 28 29 1 39Z','#e6effc')
+    fill('M0 7L22 11 15 32Z','#59657a')
+    fill('M1024 4L986 5Q904 18 935 38Q973 54 1024 59Z',grad(3,67,'#ea463e','#e11225','#6e0821','#330d18'),black,3)
+    fill('M1024 13Q983 10 944 24L1024 21Z','#ffb6ae')
+    fill('M1024 32L984 33 998 43H1024Z','#f0222a')
+    fill('M1017 72L979 113 997 176',null,'#4d586b77',2)
+    fill('M0 158L52 166 57 209H0Z M954 203L976 181 1024 185V210Z',black)
+    return
+   }
    rect(0,0,1024,210,grad(0,210,hi,p,p,lo,p,lo,dark))
    fill('M0 25Q410 18 1024 43L1024 90Q542 40 0 86Z','#0811232c')
    sheen('M0 16Q542 3 1024 16L1024 23Q455 16 0 21Z')
@@ -536,21 +574,6 @@ export function finish(id,spec,ink=false){
     fill('M790 4L760 57 709 74 666 164H549',null,'#331421bb',2)
     rect(703,18,38,13,dark,4);rect(704,16,37,7,p,3)
    }
-   if(id===11){
-    // Two passenger doors on each side and the wraparound lamp edges.
-    fill('M802 0L772 45 716 72 688 164H544',null,'#48081dcc',2)
-    fill('M308 115L794 64 694 135 351 154Z','#4e081c48')
-    fill('M312 123L733 78 663 94Z','#ffb3b638')
-    for(const x of [525,735]){
-     rect(x-2,16,44,16,dark,6)
-     rect(x,16,40,9,grad(16,9,'#fefefe','#afb8c6','#747980'),4)
-    }
-    fill('M0 0H125L92 22 44 32 0 26Z',grad(0,33,'#7986a1','#fffbef','#a5acbd'),black,2)
-    fill('M929 3L1024 0V50L994 57 956 29Z',grad(1,55,'#70081b','#ff1534','#920620'),dark,3)
-    fill('M960 26L1024 25V41L982 37Z',grad(26,15,'#c3d4e4','#fffeeb','#989ba7'))
-    fill('M261 174L798 162 730 194H290Z',black)
-    fill('M296 172L732 168 672 174H333Z','#818698')
-   }
    if(id===10)fill('M277 81L345 59 320 152 295 153Z',black,chrome,3)
    rect(56,44,29,9,'#ffac33',4)
    if(id===4)fill('M978 0L1024 0V87H984Z',grad(0,87,'#730311','#dc1c21','#9d0a1d'))
@@ -561,13 +584,13 @@ export function finish(id,spec,ink=false){
     rect(898,0,126,207,soft)
     fill('M959 91Q983 87 1024 82V94Q980 92 959 91Z','#ffe08979')
     rect(987,125,37,14,'#872033',4)
-   }else if(id!==0&&id!==11)rect(989,57,35,14,'#872033',4)
+   }else if(id!==0)rect(989,57,35,14,'#872033',4)
    if(ink){
     const ae=id===0
     fill('M30 6H1014L960 14L461 9L278 20L98 14Z','#fff7dcdb')
-    if(id!==11)fill('M5 41L189 14L148 31L398 16L161 51L212 36Z','#adccff42')
+    fill('M5 41L189 14L148 31L398 16L161 51L212 36Z','#adccff42')
     fill('M333 151H724L651 172H344Z','#14234250')
-    if(id!==11)fill('M681 33L829 16L729 36L872 24L761 49Z','#fff4cb9c')
+    fill('M681 33L829 16L729 36L872 24L761 49Z','#fff4cb9c')
     if(ae){
      rect(0,77,1024,4,'#111427')
      rect(0,85,1024,4,'#415173')

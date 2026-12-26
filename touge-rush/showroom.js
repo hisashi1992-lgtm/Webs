@@ -27,7 +27,7 @@ export function showroom(renderer,initial,leave,nightRun=false){
  const view=$('studio'),switches=$('models'),brake=$('testBrake')
  const events=new AbortController(),ids=garageIds()
  function on(target,type,fn){target.addEventListener(type,fn,{signal:events.signal})}
- let car,id,angle=initial===1||initial===11?-2.32:.49,tilt=initial===1||initial===11?.24:.166,active=null,frame=0,lit=false
+ let car,id,angle=initial===11?-2.38:initial===1?-2.32:.49,tilt=initial===1?.24:.166,active=null,frame=0,lit=false
  function draw(){
   frame=0
   const ratio=cam.aspect,d=9.4,a=Math.abs(Math.sin(angle)),b=Math.abs(Math.cos(angle))
@@ -73,7 +73,7 @@ export function showroom(renderer,initial,leave,nightRun=false){
   removeCar()
   id=i;car=vehicle(i,nightRun);scene.add(car.root)
   $('modelName').textContent=cars[i].name
-  $('make').textContent=cars[i].brand+' '+cars[i].driver+'  ·  '+cars[i].drive
+  $('make').textContent=cars[i].brand+' '+cars[i].driver+'  ·  '+cars[i].drive+(i===11?'  ·  2017':'')
   ids.forEach((n,j)=>switches.children[j].setAttribute('aria-pressed',String(n===i)))
   illuminate()
  }

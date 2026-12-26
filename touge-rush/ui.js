@@ -115,21 +115,29 @@ function expandedModel(id){
 
 // Five-door hatch profile with the same two-tone rims as the race model.
 function myviProfile(paint){
- return `<svg class="model" viewBox="0 0 240 76" aria-hidden="true">
- <ellipse cx="120" cy="63" rx="115" ry="7" fill="#050812"/>
- <path fill="${paint}" stroke="#110c18" stroke-width="1.5" d="M6 60 8 43Q11 34 28 31L57 26 87 7Q97 2 114 2L174 3 197 6 206 4 211 7 202 10 222 29 227 46 231 56 223 61H9Z"/>
- <path fill="#0d1527" d="M61 27 91 8 113 5 168 6 192 10 208 24 169 19 117 23Z"/>
- <path fill="#52648a" d="M71 24 95 9 116 7 104 21ZM140 8 166 8 181 17 139 20Z"/>
- <path fill="#101222" d="M127 5H133L137 22H130Z M66 26 70 21 81 22 83 26Z M8 47H24L19 56H8Z"/>
- <path fill="#740d2d" d="M11 46 96 37 185 28 221 29 225 48 212 60H10Z"/>
- <path fill="${paint}" d="M53 44 89 41 183 32 183 48 74 55Z"/>
- <path fill="none" stroke="#51172a" stroke-width="1.4" d="M68 28 66 43 73 55H132L134 22M132 55H154L178 26 174 18"/>
- <path fill="#ffdfe4" d="M23 34 62 27 191 21 80 28Z M111 29H124V32H111Z M159 25H170V28H159Z"/>
- <path fill="#ff3145" stroke="#740e25" d="M203 19 219 23 225 38 215 38Z"/>
- <path fill="#f8f9ff" d="M11 39 37 31 27 39 12 43Z M214 28H222V31H216Z M9 48H13V54H9Z"/>
- <path fill="#151420" d="M5 57H229L224 62H8Z"/>
- ${[51,190].map(x=>`<g transform="translate(${x} 55)">
- <circle r="19.8" fill="#070913"/><circle r="12.8" fill="#242737" stroke="#cad3e1" stroke-width="1.4"/>
- ${Array.from({length:5},(_,j)=>`<path d="M-2 0 -6 -11 -2 -12 0 -5 3 -12 5 -11 2 0Z" transform="rotate(${72*j})" fill="#c4ccda"/>`).join('')}
- <circle r="3.1" fill="#626b82"/></g>`).join('')}</svg>`
+ return `<svg class="model" viewBox="0 0 240 84" aria-hidden="true">
+ <ellipse cx="119" cy="72" rx="112" ry="6.5" fill="#050812"/>
+ <path fill="${paint}" stroke="#161c26" stroke-width="1.5" d="M8 70 9 49Q12 38 35 35L60 30Q96 5 120 4Q158 2 187 6L205 6 202 10 222 28 223 42Q230 53 226 67L211 69 201 68H10Z"/>
+ <path fill="#a8b5c6" d="M10 54 45 43 155 35 197 26 222 37Q217 50 226 52L225 65 200 68H11Z"/>
+ <path fill="#e2e7ed" d="M36 42 179 26 212 26 211 37 176 43 146 61 70 64Z"/>
+ <path fill="#fff" d="M21 43 86 32 184 24 169 29 93 34Z M75 57 164 39 149 61Z"/>
+ <path fill="#101828" d="M57 32Q95 8 118 7Q170 4 194 12L176 25Z M201 11 218 25 210 24Z"/>
+ <path fill="#3d506c" d="M69 29Q97 11 119 9L131 9 132 26Z M138 9 173 10 177 23 140 26Z M179 10 191 13 181 22Z"/>
+ <path fill="#7793b4" d="M78 26Q105 9 124 10L105 17ZM138 10 161 11 139 16Z"/>
+ <path fill="none" stroke="#748093" stroke-width="1" d="M67 32Q65 48 71 65H142L157 53Q181 38 177 24M135 27V64"/>
+ <path fill="#4a5563" d="M116 34H128V36H116Z M160 30H172V32H160Z M75 61H152L149 63H80Z"/>
+ <path fill="#121d2f" d="M61 31 69 26 79 26 80 31Z"/>
+ <path fill="${paint}" stroke="#364459" d="M66 28Q63 20 73 23L79 28Z"/>
+ <path fill="#d4e1f0" stroke="#273245" d="M12 45 27 38 34 39 26 47 11 50Z"/>
+ <path fill="#fff" d="M13 47 26 40 20 46Z"/>
+ <path fill="#c41126" stroke="#65162b" d="M204 25Q211 24 222 29L223 40Q213 39 203 31L200 28Z"/>
+ <path fill="#ff7566" d="M203 28 217 27 222 31Z"/>
+ <path fill="#f2f4fb" d="M216 32H222V36L217 35Z"/>
+ <path fill="#181d27" d="M9 52 18 54 14 62H9Z M217 54H226V63H220Z M7 67H206L224 63 221 69 203 70H8Z"/>
+ <circle cx="13" cy="57" r="2" fill="#fffde4"/>
+ ${[49,187].map(x=>`<g transform="translate(${x} 65)">
+ <path d="M-19 4Q-19-19 0-19T19 4Z" fill="#080b13" stroke="#8992a4"/>
+ <circle r="16.4" fill="#0a0c14"/><circle r="11.1" fill="#1e2530" stroke="#ced8e1" stroke-width="1.2"/>
+ ${Array.from({length:5},(_,j)=>`<path d="M-1.8 0 -2 -5 -5 -9 -3 -10 0 -6 3 -10 5 -9 2 -5 1.8 0Z" transform="rotate(${72*j})" fill="#e1e6e9"/>`).join('')}
+ <circle r="2.6" fill="#58617a"/></g>`).join('')}</svg>`
 }
