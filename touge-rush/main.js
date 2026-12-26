@@ -113,6 +113,7 @@ function onMenu(save=true){
  const course=layouts[track],my=!!course.data.sections,city=!!course.data.city,night=nightMode()
  el.menu.classList.toggle('nightRun',night)
  el.menu.classList.toggle('city',city)
+ el.menu.classList.toggle('pudu',course.data.slug==='pudu')
  el.rivalLabel.textContent=city?'AI RIVAL + 2':'AI RIVAL'
  el.menu.classList.toggle('dayRun',lightingMode==='day')
  if(!my)japanArt()
@@ -189,7 +190,7 @@ function chooseCourse(my){
   return `<button class="option coursePick track${i} ${track===i?'selected':''}" data-track="${i}" aria-pressed="${i===track}">
    <span class="route">${routeGraphic(l)}</span>
    <span><b>${name}${hasWin(i)?' <em class="winLabel">WON</em>':''}</b><small>${(l.length/1000).toFixed(2)} km · ${conditions(l.data)} · ${city?'4 CAR VS':rank}</small>
-   <small class="bends">${city?'Taman Miharja → KL':l.turns.length+' turns · ↓ '+Math.round(-l.points[l.length].y)+' m'}</small></span></button>`
+   <small class="bends">${city?(l.data.via||'Taman Miharja → KL'):l.turns.length+' turns · ↓ '+Math.round(-l.points[l.length].y)+' m'}</small></span></button>`
  }).join('')
  const html='<div id="regions" role="group" aria-label="Region">'+groups+'</div>'+lighting+choices
  if(el.dialog.open)el.content.innerHTML=html

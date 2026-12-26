@@ -70,8 +70,12 @@ export function createWorld(node){
   const intro=1-clamp(p.s/57,0,1),offset=portrait?Math.max(0,4.98/cam.aspect-5):Math.max(.34,6.7/cam.aspect-4)
   const room=portrait?(1-intro)*(Math.max(0,.48/cam.aspect-1)*4+1.5*Math.abs(p.slip)):0
   const grid=route.data.city?intro:0
-  const back=(portrait?7.1:5.94)+intro*offset+room+grid*2.4
-  const high=(portrait?2.29:2.245)+intro*offset*.31+grid*1.06
+  // Ease the chase view back on the final straight to fit the fountain and
+  // the finish together. Keep the race car in the central part of the phone.
+  const arrival=route.data.slug==='pudu'?clamp((p.s-route.length+111)/107,0,1):0
+  const plaza=arrival*arrival*(3-2*arrival)*(reduced?.55:1)
+  const back=(portrait?7.1:5.94)+intro*offset+room+grid*2.4+plaza*(portrait?6.1:2.34)
+  const high=(portrait?2.29:2.245)+intro*offset*.31+grid*1.06+plaza*(portrait?1.21:.63)
   const a=route.at(p.s-back,slide*(portrait?.95:.84)*(1-intro))
   const shimmy=r.collision*(Math.random()-.5)*.8
   cam.position.set(a.x+shimmy,a.y+high+shimmy*.6,a.z)
@@ -88,11 +92,12 @@ export function createWorld(node){
    }
    yaw+=(min+max)*.47*(1-intro*intro)
   }
-  cam.rotation.set(-Math.atan(place.slope)-(portrait?.228:.158),-yaw,0,'YXZ')
+  yaw-=plaza*(portrait?Math.min(.19,cam.aspect*.36):.115)
+  cam.rotation.set(-Math.atan(place.slope)-(portrait?.228:.158)+plaza*.069,-yaw,0,'YXZ')
   cam.position.y-=portrait?.14:.32
   cam.rotation.x+=.023
   if(!reduced)cam.rotation.z=-p.slip*.034
-  cam.fov=(portrait?68:56)+speed*4;cam.updateProjectionMatrix()
+  cam.fov=(portrait?68:56)+speed*4+plaza*(portrait?12:4);cam.updateProjectionMatrix()
   city.update(p.s,cam,r.elapsed)
   if(r.elapsed-lastPuff>.055||lastPuff>r.elapsed){
    if(p.drift>.31)for(let f of [-1,1])puff(player,f)

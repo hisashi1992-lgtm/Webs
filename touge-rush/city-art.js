@@ -39,7 +39,7 @@ export function skyline(gpu,day=false){
 }
 
 // A 4 x 8 sheet of illuminated facades, shops, trains and local direction signs.
-export function cityAtlas(day=false){
+export function cityAtlas(day=false,customize){
  const rand=rng(19393)
  return texture(2048,2048,c=>{
   function rect(x,y,w,h,f){c.fillStyle=f;c.fillRect(x,y,w,h)}
@@ -89,7 +89,7 @@ export function cityAtlas(day=false){
    }
   })
   const shops=[
-   ['KEDAI KOPI','MIHARJA','#a82237','#ffedb8'],['RESTORAN','NASI KANDAR','#007477','#fff9b2'],
+   ['KEDAI KOPI',customize?'PUDU':'MIHARJA','#a82237','#ffedb8'],['RESTORAN','NASI KANDAR','#007477','#fff9b2'],
    ['BAKERI','ROTI PANAS','#ffb24c','#461022'],['MINI MARKET','PASAR MINI','#194a9b','#fffffa']
   ]
   shops.forEach(([small,name,col,ink],i)=>tile(4+i,'#24253a',()=>{
@@ -184,6 +184,8 @@ export function cityAtlas(day=false){
    text('PERLAHAN',256,159,99,'#ffb529',455)
    for(let y=0;y<255;y+=6)rect(0,y,512,2,'#21152299')
   })
+  // Route-specific art replaces unused tiles without a second texture.
+  customize?.({tile,c,day,text,rect,rand,arrow})
  })
 }
 

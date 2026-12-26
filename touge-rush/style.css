@@ -349,13 +349,16 @@ dialog:has(.carPick),dialog:has(.coursePick){width:min(810px,94vw);padding:24px}
 
 /* Kuala Lumpur four-car race. */
 #menu.city .art{background-image:url(kl-grid.webp);background-position:66% 51%}
-#menu.city #path,.track10 .route{--lime:#59e5f6}
+#menu.city #path,:is(.track10,.track11) .route{--lime:#59e5f6}
 #menu.city #courseText b{font-size:clamp(14px,1.49vw,27px)}
+#menu.city.pudu #path,.track11 .route{--lime:#ffbb65}
+#menu.city.pudu .art{background-image:linear-gradient(125deg,#2f165044,transparent 55%,#f7853f40),url(kl-grid.webp)}
 #menu.city .tag{letter-spacing:.19em}
 #menu.city #rivalLabel{color:#90eeff}
 #content .gridInfo{grid-column:1/-1;margin:0 0 5px;color:#a8eaff}
 #content .track10 small:not(.bends){color:#90eeff}
-#content .track10 b{font-size:clamp(16px,2.2vw,21px)}
+#menu.city.pudu .tag,#content .track11 small:not(.bends){color:#ffce8a}
+#content :is(.track10,.track11) b{font-size:clamp(16px,2.2vw,21px)}
 #content .resultRow{display:grid;grid-template-columns:24px 1fr auto;align-items:center;font-variant-numeric:tabular-nums;gap:6px;padding:5px 8px;background:#ffffff08}
 #content .resultRow.me{color:var(--lime);background:#dcff3710}
 #line.pack i:not(#myDot){width:10px;height:10px;border:1px solid #09101f}
@@ -365,7 +368,7 @@ dialog:has(.carPick),dialog:has(.coursePick){width:min(810px,94vw);padding:24px}
 @media(max-width:750px) and (orientation:landscape){
  #menu.city #path{display:none}
  #menu.city #courseInfo{font-size:11px}
- #content .track10 .route{width:22%}
+ #content :is(.track10,.track11) .route{width:22%}
 }
 @media(orientation:portrait){
  #menu.city #courseText b{font-size:clamp(16px,4.8vw,22px)}
@@ -387,7 +390,7 @@ dialog:has(.carPick),dialog:has(.coursePick){width:min(810px,94vw);padding:24px}
 
  #content #lighting button{font-size:12px}
  #lighting svg{display:none}
- #content .coursePick.track10 b{font-size:15px}
+ #content .coursePick:is(.track10,.track11) b{font-size:15px}
 }
 @media(max-aspect-ratio:3/4){
  #menu.city .art{background-position:75% bottom;background-size:166% auto;mask-image:linear-gradient(to top,#000 0,#000 68vw,transparent 93vw)}

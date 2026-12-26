@@ -1,4 +1,5 @@
 import {miharja,citySlope} from './miharja.js'
+import {pudu} from './pudu.js'
 import {DriveControls} from './controls.js'
 import {highlandRoutes,descent} from './genting.js'
 // Distances are metres. Positive bends, steering and offsets all point to the right.
@@ -30,22 +31,24 @@ export const tracks=[
  bends:[[185,114,-65],[64,119,83],[46,100,-50],[108,85,45],[84,110,-82],[30,94,67],[78,91,-40],[125,124,93],[90,121,-111],[39,95,59],[93,84,-35],[57,89,49],[158,95,-68],[53,88,47],[65,119,-42]]},
  {name:'Yuki Ridge',slug:'yuki-ridge',jp:'雪見岳',time:'Snow',rank:'Hard',grade:.103,seed:3842,pace:1.006,ice:true,
  bends:[[101,85,-58],[46,79,78],[43,94,-101],[53,106,146],[39,90,-72],[28,98,63],[38,108,-155],[38,105,151],[36,101,-153],[73,82,71],[25,77,-57],[36,95,102],[30,94,-127],[98,84,68],[27,78,-62],[60,88,71],[21,88,-85],[47,116,158],[55,113,-162],[48,81,52],[36,90,-82],[72,115,147],[37,114,-134],[64,89,86],[35,83,-51]]},
- ...highlandRoutes,miharja
+ ...highlandRoutes,miharja,pudu
 ]
 export const clamp=(n,min,max)=>Math.min(max,Math.max(min,n))
 const mix=(a,b,t)=>a+(b-a)*t
 export function course(index){
  const data=tracks[index], k=[],turns=[]
- for(const [run,arc,degrees] of data.bends){
+ function append(run,arc,degrees,scored=true){
   for(let i=0;i<run;i++)k.push(0)
   const r=16, peak=degrees*Math.PI/180/(arc-r)
-  turns.push({start:k.length,end:k.length+arc,peak,degrees})
+  if(scored)turns.push({start:k.length,end:k.length+arc,peak,degrees})
   for(let i=0;i<arc;i++) k.push(peak*Math.min(1,(.5+i)/r,(arc-i-.5)/r))
  }
+ for(const bend of data.bends)append(...bend)
  const length=k.length+120,points=[]
+ if(data.runoff)append(120,...data.runoff,false)
  let x=0,y=0,z=0,h=0
  for(let i=0;i<=length+340;i++){
-  const curve=k[i]||0,slope=data.city?citySlope(i):data.sections?descent(data,i):data.grade+.022*Math.sin(i/51)+.014*Math.cos(i/29)
+  const curve=k[i]||0,slope=data.city?(data.slope||citySlope)(i):data.sections?descent(data,i):data.grade+.022*Math.sin(i/51)+.014*Math.cos(i/29)
   points.push({x,y,z,h,slope,k:curve})
   x+=Math.sin(h+curve/2);z-=Math.cos(h+curve/2);y-=slope;h+=curve
  }
@@ -176,7 +179,7 @@ function coast(a,route,dt){
 function sideClearance(a,route){
  const yaw=a.slip+a.lateral*.017
  const extent=Math.abs(Math.cos(yaw))+(cars[a.id].length*.5+.06)*Math.abs(Math.sin(yaw))
- const edge=route.data.city?5.34+.24*clamp((645-a.s)/12,0,1):route.data.ice?5.25:5.37
+ const edge=route.data.city?(route.data===miharja?5.34+.24*clamp((645-a.s)/12,0,1):5.58):route.data.ice?5.25:5.37
  return Math.min(4.18,edge-extent)
 }
 function resolvePack(r){

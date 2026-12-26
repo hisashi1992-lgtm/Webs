@@ -1,3 +1,5 @@
+import {puduArt} from './pudu-art.js'
+import {puduStreet,puduShop,streetLight,crossingPaint} from './pudu-city.js'
 import {bridges,nearCrossing,nearRamp} from './city-bridges.js'
 import * as T from './lib/three.module.min.js'
 import {Batch,v,rng,shade,color} from './geometry.js'
@@ -20,10 +22,11 @@ const signs=[
 ]
 const klDay={fog:0xaac5d4,range:[46,235]}
 export function kualaLumpur(route,gpu,mode='original'){
+ const puduRoute=route.data.slug==='pudu'
  const day=mode==='day',theme=day?klDay:klNight
  const root=new T.Group(),sky=skyline(gpu,day),chunks=new Map()
  root.add(sky)
- const maps=[null,pavement(true),cityAtlas(day),lightMap(),fronds(),treeline(day?Array(4).fill(['#193c37','#275843','#467640','#76a343','#d2de6c']):undefined)]
+ const maps=[null,pavement(true),cityAtlas(day,puduRoute?puduArt:null),lightMap(),fronds(),treeline(day?Array(4).fill(['#193c37','#275843','#467640','#76a343','#d2de6c']):undefined)]
  const panels=maps.map((map,i)=>new T.MeshBasicMaterial({
   map,side:T.DoubleSide,vertexColors:true,...(i>=4?{alphaTest:.38,alphaToCoverage:gpu}:{}),
   ...(i===3?{transparent:true,depthWrite:false,opacity:.92,blending:T.AdditiveBlending}:{}),
@@ -122,7 +125,7 @@ export function kualaLumpur(route,gpu,mode='original'){
    }
   }
   function roadbed(s){
-   const n=s+3,local=s<648,edge=5.67
+   const n=s+3,local=puduRoute||s<648,edge=5.67
    foundation(s,n,local)
    // Crossfall light bands carry the pools under each sodium lamp from
    // the pavement onto the white edge lines and shoulder.
@@ -132,6 +135,11 @@ export function kualaLumpur(route,gpu,mode='original'){
     const middle=color(day?'#677385':'#334265')
     const outer=base.clone().lerp(warm,light*.91)
     const end=base.clone().lerp(warm,next*.91)
+    // Blend the shop lights across each shared seam in the road mesh.
+    if(puduRoute&&!day){
+     outer.lerp(color(streetLight(s,side)),.34)
+     end.lerp(color(streetLight(n,side)),.34)
+    }
     const x=side*edge,u=.5+side*.5
     road.q(point(s,0,0),point(s,x,0),point(n,x,0),point(n,0,0),middle,.5,s/18,u,n/18,middle)
     const offset=road.col.length-12
@@ -141,7 +149,7 @@ export function kualaLumpur(route,gpu,mode='original'){
     // Thin broken highlights on damp tar, avoiding an extra reflection pass.
     for(let j=0;j<(gpu?5:2);j++){
      const d=side*(2.92+rand()*2.22)
-     mark(s+rand(),n-rand(),d,.016+rand()*.055,shade('#ffba89',.06+light*rand()*.34),.011)
+     mark(s+rand(),n-rand(),d,.016+rand()*.055,shade(puduRoute&&!day?streetLight(s,side):'#ffba89',.06+light*rand()*.34),.011)
     }
     if(local){
      band(s,n,x,side*10,.15,.15,shade('#696382',.35+light*.4),shade('#696382',.35+next*.4))
@@ -150,7 +158,7 @@ export function kualaLumpur(route,gpu,mode='original'){
      band(s,s+.045,x,side*10,.165,.165,'#2c2d4d')
      band(s,n,x,x,0,.16,s%6===0?'#ede8d6':'#192338')
      band(s,n,side*9,side*32,0,0,'#202c42')
-     if(n===648){
+     if(!puduRoute&&n===648){
       solid.q(point(n,x,-.38),point(n,side*10,-.38),point(n,side*10,.15),point(n,x,.15),'#404e65')
       solid.q(point(n,side*10,-.38),point(n,side*32,-.38),point(n,side*32,0),point(n,side*10,0),'#303e57')
      }
@@ -203,6 +211,7 @@ export function kualaLumpur(route,gpu,mode='original'){
      panel(side<0?21:20,q-.12,side*5.96,h,1.62,.85,side*.48)
     }
    }
+   if(puduRoute&&crossingPaint(s))return
    if(local&&s%9===0)mark(s,n,0,.16)
    if(s%9===0)for(const x of local?[0]:[-1.72,1.72])mark(s,s+.1,x,.19,'#fff2c1',.031)
    if(s%72===0||s===12){
@@ -289,7 +298,7 @@ export function kualaLumpur(route,gpu,mode='original'){
     !(s>=1920&&s<2088&&side<0)&&(s<648||side<0)
   }
   const walled=(s,side)=>s<648&&Math.floor((s+(side<0?28:0))/48)%3===1
-  const hasShop=(s,side)=>shopsHere(s,side)&&!walled(s,side)
+  const hasShop=puduRoute?puduShop:(s,side)=>shopsHere(s,side)&&!walled(s,side)
   function courtyard(s,side){
    const x=side*7.24,X=side*7.6
    if(s%24===0)verge(s,side,10.66)
@@ -407,6 +416,11 @@ export function kualaLumpur(route,gpu,mode='original'){
     for(const d of [x,32])box(q,d,7.46,.43,15.21,.44,'#b78c82')
    }
   }
+  if(puduRoute){
+   puduStreet(start,end,{route,gpu,day,solid,tiles,inside,point,box,band,mark,post,
+    panel,glow,lamp,palm,verge,roadbed,gantry,building,shop,rand})
+   return bake()
+  }
   bridges(start,end,{route,solid,tiles,glows})
   for(let s=start;s<end;s+=3){
    const local=s<648,up=elevated(s)
@@ -523,9 +537,12 @@ export function kualaLumpur(route,gpu,mode='original'){
     mark(s+i*.5,s+(i+1)*.5,j*.5+.25,.5,(i+j)%2?'#242b45':white,.036)
    }
   }
-  for(let i=0;i<panels.length;i++)if((!day||i!==3)&&batches[i].idx.length)group.add(new T.Mesh(batches[i].geo(),panels[i]))
-  root.add(group)
-  return group
+  return bake()
+  function bake(){
+   for(let i=0;i<panels.length;i++)if((!day||i!==3)&&batches[i].idx.length)group.add(new T.Mesh(batches[i].geo(),panels[i]))
+   root.add(group)
+   return group
+  }
  }
  function release(g){
   root.remove(g)

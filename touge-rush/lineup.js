@@ -16,15 +16,18 @@ export function refreshWins(){
 refreshWins()
 export const hasWin=track=>wins.has(flags[track])
 export const cleared=()=>wins.size
-// Migrate a completed ten-course save once, before the first new race.
-// Record the migration even for a new player, so a later reload cannot skip KL.
-const legacyKey='tougeRush.prize.beforeKL'
-let earned=false
-try{
- const previous=localStorage.getItem(legacyKey)
- earned=previous===null?flags.slice(0,10).every(key=>wins.has(key)):previous==='1'
- if(previous===null)localStorage.setItem(legacyKey,earned?'1':'0')
-}catch{}
+// Snapshot each previous championship once. Record incomplete saves too,
+// so new players must still win every current course to earn the R35.
+function previousTitle(key,count){
+ try{
+  const previous=localStorage.getItem(key)
+  if(previous!==null)return previous==='1'
+  const earned=flags.slice(0,count).every(flag=>wins.has(flag))
+  localStorage.setItem(key,earned?'1':'0')
+  return earned
+ }catch{return false}
+}
+const earned=previousTitle('tougeRush.prize.beforeKL',10)||previousTitle('tougeRush.prize.beforePudu',11)
 export const unlocked=()=>earned||cleared()===flags.length
 export const garageIds=()=>unlocked()?[...starters,prize]:[...starters]
 export function carPair(player,rival){
