@@ -1,7 +1,7 @@
 import {highlands} from './highlands.js'
 import * as T from './lib/three.module.min.js'
 import {terrain} from './terrain.js'
-import {vehicle} from './vehicle.js'
+import {vehicle} from './vehicle.js?v=skill1'
 import {themes} from './materials.js'
 import {v,texture,freeTree} from './geometry.js'
 import {clamp} from './race.js'
@@ -56,13 +56,13 @@ export function createWorld(node){
   slide+=(p.x-slide)*(dt===0?1:1-Math.exp(-6.8*dt))
   const intro=1-clamp(p.s/57,0,1),offset=portrait?Math.max(0,4.98/cam.aspect-5):.34,back=(portrait?7.1:6.45)+intro*offset,high=(portrait?2.29:2.245)+intro*offset*.31
   const a=route.at(p.s-back,slide*(portrait?.95:.84)*(1-intro*(portrait?1:.58)))
-  const shimmy=r.collision*(Math.random()-.5)*.8
+  const shimmy=(.018*speed**4+.022*(p.lastShift/.18)**3+r.collision)*(Math.random()-.5)*.8
   cam.position.set(a.x+shimmy,a.y+high+shimmy*.6,a.z)
   const yaw=(place.h+a.h)*.5+(route.at(p.s+9).h-place.h)*.37+p.slip*.084
   cam.rotation.set(-Math.atan(place.slope)-(portrait?.228:.158),-yaw,0,'YXZ')
   cam.fov=(portrait?68:56)+speed*4;cam.updateProjectionMatrix()
   city.update(p.s,cam,r.elapsed)
-  if(r.elapsed-lastPuff>.055||lastPuff>r.elapsed){
+  if(r.elapsed-lastPuff>(.095-.06*p.drift)||lastPuff>r.elapsed){
    if(p.drift>.31)for(let f of [-1,1])puff(player,f)
    if(ai.drift>.32&&ai.s>p.s)for(let f of [-1,1])puff(rival,f)
    lastPuff=r.elapsed

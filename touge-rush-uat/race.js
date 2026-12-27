@@ -92,20 +92,46 @@ export function step(r,dir,drift,brake,dt){
  soft=(a,b,hz)=>mix(a,b,1-Math.exp(-hz*dt)),sign=Math.sign(k),bend=clamp(Math.abs(k)*78,0,1.6)
  p.steer=soft(p.steer,dir,dir?8.8:10.5)
  const ice=route.data.ice,traction=ice?(c.drive==="AWD"?.91:.79):1
- const sliding=drift && p.v>8 && (Math.abs(dir)>.1 || Math.abs(p.slip)>.07)
- p.drift=soft(p.drift,sliding?1:0,sliding?6:4.4)
- const matching=clamp(sign*p.steer*1.65,0,1)
- // The rear axle keeps its angle under countersteer, then settles as grip returns.
- let targetSlip=sliding?(dir*.52+sign*.12)*c.slip*(ice?1.15:1):0
- p.slip=soft(p.slip,targetSlip,sliding?(p.slip*dir<0?2.9:4.9):4.8*traction)
- const good=p.drift*clamp(matching+sign*p.slip*.75,0,1)
- drive(p,c,speedLimit(r,p,good*5.2),dt)
- if(brake)p.v=Math.max(0,p.v-19*traction*dt)
- if(drift && !good)p.v=Math.max(0,p.v-2.8*dt)
- p.braking=brake||sliding||p.braking
+ // A short brake release transfers load. Long braking never arms a slide.
+ brake=brake||drift
+ p.window=Math.max(0,(p.window||0)-dt)
+ if(brake){p.held=(p.held||0)+dt;p.window=0}
+ else if(p.held){p.window=p.held<=.24?.32:0;p.held=0}
+ const load=clamp((p.v-12)/19,0,1.2), loose=c.slip/traction
+ const spinning=p.spin>0
+ if(spinning){
+  p.spin=Math.max(0,p.spin-dt)
+  p.spinYaw=p.spinDir*2*Math.PI*(1-p.spin/.82)
+  p.slip=0;p.window=0
+ }else{
+  p.spinYaw=0
+  if(p.window&&dir&&load>.12&&!p.scrape){
+   p.slip+=dir*(.16+.24*load)*loose
+   p.window=0
+  }
+  // Steering into a slide adds yaw. Opposite lock arrests it.
+  if(Math.abs(p.slip)>.045){
+   const lock=dir*Math.sign(p.slip)
+   const rate=lock>0?(.24+.64*load)*loose:lock<0?-1.62:-.32
+   p.slip=Math.sign(p.slip)*Math.max(0,Math.abs(p.slip)+dt*(rate-(brake?1:0)-(p.v<12?2:0)))
+  }else p.slip=soft(p.slip,0,10)
+  if(Math.abs(p.slip)>.89){
+   p.spin=.82;p.spinDir=Math.sign(p.slip);p.v*=.48;p.slip=0
+  }
+ }
+ const angle=Math.abs(p.slip)
+ p.drift=soft(p.drift,p.spin?1:clamp(angle*2.6,0,1),10)
+ const clean=clamp(1-Math.abs(sign*p.slip-.34)*4,0,1)
+ const limit=speedLimit(r,p,0)
+ const excess=clamp((p.v-limit)/9,0,1)
+ const aid=clean*clamp((bend-.72)*2,0,1)
+ if(brake||p.spin)p.v=Math.max(0,p.v-dt*(p.spin?7:20*traction))
+ else drive(p,c,Math.min(c.max,limit+4+aid*2),dt)
+ p.v=Math.max(0,p.v-dt*(angle*(3-2.5*aid)+Math.max(0,angle-.5)*25+excess*2))
+ p.braking=brake||!!p.spin||p.braking
  const grip=clamp(p.v/19,0,1)
- const outward=sign*(Math.min(1,bend)*4.55+Math.max(0,bend-1)*1.45)*grip
- const input=(p.steer*6.1*c.steer + p.slip*2.35)*clamp(p.v/13,0,1)
+ const outward=sign*(Math.min(1,bend)*4.55+Math.max(0,bend-1)*1.45)*grip*(1+excess*.48-aid*.22)
+ const input=p.spin?0:(p.steer*6.1*c.steer*(1-(c.drive==="FF"?.22:.08)*excess) + p.slip*5.2)*clamp(p.v/13,0,1)
  p.lateral=soft(p.lateral,input-outward-(dir?0:p.x*.42)*grip,(7.3-3.45*p.drift)*traction)
  p.x+=p.lateral*dt
  p.scrape=Math.max(0,p.scrape-dt)
@@ -114,7 +140,7 @@ export function step(r,dir,drift,brake,dt){
   if(!p.scrape&&p.v>3){r.hits++;p.v*=.70;r.collision=.24}
   p.scrape=.38;p.x=Math.sign(p.x)*4.12;p.lateral=-Math.sign(p.x)*1.4;p.v*=1-.65*dt;p.slip*=.81
  }
- if(p.drift>.52&&Math.abs(p.slip)>.15&&!p.scrape&&Math.abs(k)>.003){
+ if(sign*p.slip>0&&p.drift>.52&&Math.abs(p.slip)>.15&&!p.scrape&&Math.abs(k)>.003){
   r.driftChain+=p.v*dt;r.driftDistance+=p.v*dt;r.comboTime=.78
  }else{r.comboTime=Math.max(0,r.comboTime-dt);if(!r.comboTime)r.driftChain=0}
  p.s+=p.v*dt*clamp(1+p.x*k-.024*Math.abs(p.slip),.90,1.1)

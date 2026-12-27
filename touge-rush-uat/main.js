@@ -1,12 +1,12 @@
-import {layouts,raceState,step,cars,clock,clamp} from './race.js'
+import {layouts,raceState,step,cars,clock,clamp} from './race.js?v=skill1'
 import {model,routeGraphic,tach} from './ui.js'
 import * as audio from './sound.js'
 const $=id=>document.getElementById(id)
 const el=Object.fromEntries(Array.from(document.querySelectorAll('[id]'),e=>[e.id,e]))
 let sector=-1
 let state='menu',id=3,opp=1,track=layouts.findIndex(l=>l.data.slug==="genting"),r,world,last,accum,countdown,call,raf=0
-const opts={left:false,right:false,brake:false,drift:false}
-const keys={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'brake',KeyA:'left',KeyD:'right',KeyS:'brake',Space:'drift',ShiftLeft:'drift',ShiftRight:'drift'}
+const opts={left:false,right:false,brake:false}
+const keys={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'brake',KeyA:'left',KeyD:'right',KeyS:'brake',Space:'brake',ShiftLeft:'brake',ShiftRight:'brake'}
 const fingers=new Map(),down=new Set(),buttons=[...document.querySelectorAll('[data-key]')]
 const vibrate=ms=>{try{navigator.vibrate?.(ms)}catch{}}
 function readInput(){
@@ -20,7 +20,7 @@ for(const button of buttons){
  button.addEventListener('pointerdown',e=>{
   if(state!=='ride')return
   e.preventDefault();button.setPointerCapture(e.pointerId);fingers.set(e.pointerId,button.dataset.key)
-  if(button.dataset.key==='drift')vibrate(18)
+  if(button.dataset.key==='brake')vibrate(18)
   readInput()
  })
  button.addEventListener('pointermove',e=>{
@@ -144,8 +144,8 @@ addEventListener('hashchange',()=>{
 })
 el.how.onclick=()=>{
  dialog('How to race',`<p>揀好車同山路，撳 <b>START RACE</b>。倒數之後自動加速同轉波，鬥快過 AI 衝線。撳 <b>AI RIVAL</b> 可以換對手。雪地較跣，記得早啲收軚。</p>
- <p>左手撳 <b>◀ ▶</b> 扭軚，入彎同時用右手長撳 <b>DRIFT</b>。車尾滑得太多就短按相反方向，出彎放開 DRIFT。入急彎前可以輕撳 <b>BRAKE</b> 減速。</p>
- <p>電腦用 <b>A / D</b> 或左右方向鍵，空白鍵飄移，<b>S</b> 或下鍵煞車，<b>P</b> 暫停。</p>
+ <p>自動加速。輕點 <b>BRAKE</b> 放手後立即轉向起漂，車尾甩開時短按反方向收車。長按煞車可停車。高速緩彎盡量貼地過彎。</p>
+ <p>電腦用 <b>A / D</b> 或左右方向鍵，空白鍵、<b>S</b> 或下鍵煞車，<b>P</b> 暫停。</p>
  <button id="ok" class="primary">GOT IT</button>`)
  $('ok').onclick=dismiss
 }
@@ -188,7 +188,7 @@ async function start(){
  state='loading';el.dialog.close();el.loading.hidden=false;audio.init();audio.cue(480,.17);clear();vibrate(15)
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
  try{
-  if(!world)world=(await import('./world.js')).createWorld(el.world)
+  if(!world)world=(await import('./world.js?v=skill1')).createWorld(el.world)
   r=raceState(id,opp,track);world.prepare(r);world.draw(r,0)
  }catch(e){
   console.error(e);el.loading.hidden=true;menu();dialog('Race unavailable','<p>賽道未能載入，請重新整理再試。</p><button class="primary" id="refresh">RELOAD</button>');$('refresh').onclick=()=>location.reload();return
@@ -231,7 +231,7 @@ function updateHud(){
  }
  if(!turn&&n-p.s<105)hint='FINISH'
  if(hint!==lastHint){lastHint=hint;el.warning.innerHTML=hint}
- el.driftTag.textContent=r.comboTime>0?'DRIFT  '+Math.floor(r.driftChain)+' m':p.drift>.48?'DRIFT':''
+ el.driftTag.textContent=p.spin>0?'SPIN':Math.abs(p.slip)>.51?'COUNTER':r.comboTime>0?'DRIFT  '+Math.floor(r.driftChain)+' m':p.drift>.48?'DRIFT':''
  el.flash.style.opacity=r.collision*3
  if(Math.abs(meterValue-p.rpm)>42){meterValue=p.rpm;tach(el.meter,p.rpm)}
 }
@@ -242,7 +242,7 @@ function frame(now){
  accum+=elapsed
  while(accum>=delta){
   countdown-=delta
-  if(countdown<=0)step(r,Number(opts.right)-Number(opts.left),opts.drift,opts.brake,delta)
+  if(countdown<=0)step(r,Number(opts.right)-Number(opts.left),false,opts.brake,delta)
   accum-=delta
  }
  if(r.hits>prevHits)vibrate(42)
@@ -258,7 +258,7 @@ async function inspectCar(i){
  if(state!=='menu')return
  state='loading';el.loading.hidden=false
  try{
-  const [modelView,raceView]=await Promise.all([import('./showroom.js'),import('./world.js')])
+  const [modelView,raceView]=await Promise.all([import('./showroom.js'),import('./world.js?v=skill1')])
   if(!world)world=raceView.createWorld(el.world)
   state='studio';el.menu.hidden=el.tools.hidden=true;el.world.hidden=false
   modelView.showroom(world.renderer,i,pick=>{

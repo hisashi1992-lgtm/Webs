@@ -78,12 +78,12 @@ export function vehicle(id){
  light.rotation.x=-Math.PI/2;light.position.set(0,.103,-10.1);root.add(light)
  return {root,glow,update(a,p,dt,night){
   root.position.set(p.x,p.y+.018,p.z)
-  root.rotation.set(-Math.atan(p.slope)*Math.cos(a.slip),-p.h-a.slip-a.lateral*.017,0,'YXZ')
-  body.rotation.z=.012*a.steer+.017*a.slip;body.rotation.x=a.braking?-.012:0
+  root.rotation.set(-Math.atan(p.slope)*Math.cos(a.slip),-p.h-(a.spinYaw||0)-a.slip-a.lateral*.017,0,'YXZ')
+  body.rotation.z=.038*a.steer+.032*a.slip;body.rotation.x=a.braking?-.035:0
   const brightness=night?.64:1
   paint.material.color.setScalar(brightness);panels.material.color.setScalar(brightness)
   glow.opacity=a.braking?.81:night?.56:.085;lamp.visible=!!a.braking
   light.visible=night;light.material.opacity=.54
-  for(const w of wheels){w.rotation.x-=a.v*dt/spec.radius;w.rotation.y=w.position.z<0?.56*a.slip-.14*a.steer:0}
+  for(const w of wheels){w.rotation.x-=a.v*dt/spec.radius;w.rotation.y=w.position.z<0?.28*a.slip-.32*a.steer:0}
  }}
 }
