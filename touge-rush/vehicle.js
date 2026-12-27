@@ -156,8 +156,8 @@ export function vehicle(id,nightRun=false,gpu=true){
  return {root,glow,setPopups,dimensions:dim,rearAxle:rear,update(a,p,dt,night){
   if(setPopups)setPopups(night?1:0)
   root.position.set(p.x,p.y+.018,p.z)
-  root.rotation.set(-Math.atan(p.slope)*Math.cos(a.slip),-p.h-a.slip-a.lateral*.017,0,'YXZ')
-  body.rotation.z=.012*a.steer+.017*a.slip;body.rotation.x=a.braking?-.012:0
+  root.rotation.set(-Math.atan(p.slope)*Math.cos(a.slip),-p.h-(a.spinYaw||0)-a.slip-a.lateral*.017,0,'YXZ')
+  body.rotation.z=.038*a.steer+.032*a.slip;body.rotation.x=a.braking?-.035:0
   if(ink){
    const lampDistance=night?((a.s+18)%36)-18:16
    glint.value=lampDistance*.74
@@ -173,6 +173,6 @@ export function vehicle(id,nightRun=false,gpu=true){
   lamp.visible=!!a.braking||ink&&!!night
   if(ink)lamp.material.color.setRGB(a.braking?1.15:.89,a.braking?1:.26,a.braking?1:.31)
   light.visible=night&&(!nightRun||!gpu);light.material.opacity=.54
-  for(const w of wheels){w.rotation.x-=a.v*dt/w.userData.radius;w.rotation.y=w.userData.front?.56*a.slip-.14*a.steer:0}
+  for(const w of wheels){w.rotation.x-=a.v*dt/w.userData.radius;w.rotation.y=w.userData.front?.28*a.slip-.32*a.steer:0}
  }}
 }

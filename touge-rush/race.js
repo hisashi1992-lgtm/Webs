@@ -147,6 +147,25 @@ function planLane(r,a,i){
  }
  return chosen
 }
+// Ease out of pursuit near the player and over the last 180 metres.
+function rivalPace(r,a,i,k,dt){
+ const c=cars[a.id],player=cars[r.p.id],gap=r.p.s-a.s
+ const chase=clamp((gap-4)/23,0,1)*clamp((r.route.length-r.p.s)/180,0,1)
+ const lead=clamp((-gap-5)/42,0,1)
+ const pace=clamp(r.route.data.pace,.94,1)+[0,.009,-.012][i]+.135*chase-.095*lead
+ const ceiling=Math.min(c.max,player.max*(.979+.055*chase-.08*lead))
+ const launch=Math.min([.98,1,.95][i],player.accel/c.accel)*(1+.22*chase-.17*lead)
+ const bend=Math.abs(k),load=clamp((a.v-11)/12,0,1)
+ const target=Math.sign(k)*clamp((bend-.005)*36,0,.55)*load*c.slip
+ const blend=1-Math.exp(-dt*5)
+ a.slip=mix(a.slip,target,blend)
+ a.drift=clamp((Math.abs(a.slip)-.07)*3.6,0,1)
+ a.steer=mix(a.steer,clamp(k*42-a.slip*2.2,-1,1),blend)
+ const limit=Math.min(ceiling,speedLimit(r,a,1+1.5*chase)*pace)
+ drive(a,c,limit,dt,true,launch)
+ // Scrub speed on large slides and on the transition back to grip.
+ a.v=Math.max(0,a.v-dt*(2*Math.abs(a.slip)+4*Math.abs(target-a.slip)))
+}
 function drivePack(r,dt){
  const {p,rivals,route}=r
  for(const [i,a] of rivals.entries()){
@@ -156,17 +175,10 @@ function drivePack(r,dt){
  }
  for(const [i,a] of rivals.entries()){
   if(a.time){coast(a,route,dt);continue}
-  const c=cars[a.id],gap=p.s-a.s,k=route.points[Math.floor(a.s)+9].k
-  const pace=route.data.pace+[.002,.016,-.008][i]+clamp(gap*.0012,-.084,.105)
-  // Limit the leading cars' straight-line advantage against slower starters.
-  const max=Math.min(c.max,cars[p.id].max*.979)
-  const limit=Math.min(max,speedLimit(r,a,1.25))*pace
-  const launch=[.98,1.04,.905][i]+clamp(gap*.002,-.14,.17)
-  drive(a,c,limit,dt,true,launch)
+  const k=route.points[Math.floor(a.s)+9].k
+  rivalPace(r,a,i,k,dt)
   a.lateral=mix(a.lateral,clamp((a.lane-a.x)*1.8,-4.2,4.2),1-Math.exp(-6*dt))
   a.x=clamp(a.x+a.lateral*dt,-4.1,4.1)
-  a.slip=mix(a.slip,clamp(k*(12+i*2),-.43,.43),1-Math.exp(-5*dt))
-  a.drift=clamp((Math.abs(a.slip)-.14)*5,0,1)
   a.s+=a.v*dt*(1+a.x*k)
  }
  resolvePack(r)
@@ -231,26 +243,47 @@ export function step(r,dt,now=(r.elapsed+dt)*1000){
  const dir=controls.dir
  p.steer=soft(p.steer,dir,dir?8.8:10.5)
  const ice=route.data.ice,traction=ice?(c.drive==="AWD"?.91:.79):1
- const sliding=!!controls.slide,kick=sliding&&controls.kick>0
- p.drift=soft(p.drift,sliding?1:0,sliding?10.5:6.5)
- const matching=clamp(sign*p.steer*1.65,0,1)
- // A steering flick swings the rear out, then settles into a smaller sustained angle.
- const angle=kick?1:.53+matching*.1
- const targetSlip=clamp(controls.slide*angle*c.slip*(ice?1.15:1),-1.05,1.05)
- p.slip=soft(p.slip,targetSlip,kick?15.5:sliding?7.5:7*traction)
- const good=p.drift*clamp(matching+sign*p.slip*.75,0,1)
- if(controls.stopped){
-  p.v=p.lateral=p.drift=p.slip=0
-  p.throttle=false;p.braking=true;p.lastShift=0;p.gear=c.cvt?'D':1
-  r.comboTime=r.driftChain=0
+ const brake=controls.braking,entry=controls.slide
+ controls.slide=0
+ const load=clamp((p.v-12)/19,0,1.2), loose=c.slip/traction
+ const spinning=p.spin>0
+ if(spinning){
+  p.spin=Math.max(0,p.spin-dt)
+  p.spinYaw=p.spinDir*2*Math.PI*(1-p.spin/.82)
+  p.slip=0
  }else{
-  drive(p,c,speedLimit(r,p,good*5.2),dt,!controls.braking)
-  if(controls.braking){p.v=Math.max(0,p.v-19*traction*dt);p.braking=true}
-  if(sliding&&!good)p.v=Math.max(0,p.v-2.8*dt)
+  p.spinYaw=0
+  if(entry&&p.v>=15&&!p.scrape){
+   p.slip+=entry*(.16+.24*load)*loose
+  }
+  // Steering into a slide adds yaw. Opposite lock arrests it.
+  if(Math.abs(p.slip)>.045){
+   const lock=dir*Math.sign(p.slip)
+   const rate=lock>0?(.24+.64*load)*loose:lock<0?-1.62:-.32
+   p.slip=Math.sign(p.slip)*Math.max(0,Math.abs(p.slip)+dt*(rate-(brake?1:0)-(p.v<12?2:0)))
+  }else p.slip=soft(p.slip,0,10)
+  if(Math.abs(p.slip)>.89){
+   p.spin=.82;p.spinDir=Math.sign(p.slip);p.v*=.48;p.slip=0
+  }
+ }
+ const angle=Math.abs(p.slip)
+ p.drift=soft(p.drift,p.spin?1:clamp(angle*2.6,0,1),10)
+ const clean=clamp(1-Math.abs(sign*p.slip-.34)*4,0,1)
+ const limit=speedLimit(r,p,0)
+ const excess=clamp((p.v-limit)/9,0,1)
+ const aid=clean*clamp((bend-.72)*2,0,1)
+ p.throttle=!(brake||p.spin)
+ if(!p.throttle)p.v=Math.max(0,p.v-dt*(p.spin?7:20*traction))
+ else drive(p,c,Math.min(c.max,limit+4+aid*2),dt,true)
+ p.v=Math.max(0,p.v-dt*(angle*(3-2.5*aid)+Math.max(0,angle-.5)*25+excess*2))
+ p.braking=brake||!!p.spin||p.braking
+ if(brake&&!p.v){
+  p.lateral=p.drift=p.slip=0;p.gear=c.cvt?'D':1;p.lastShift=0
+  controls.stopped=true
  }
  const grip=clamp(p.v/19,0,1)
- const outward=sign*(Math.min(1,bend)*4.55+Math.max(0,bend-1)*1.45)*grip
- const input=(p.steer*(6.1-1.9*p.drift)*c.steer + p.slip*1.55)*clamp(p.v/13,0,1)
+ const outward=sign*(Math.min(1,bend)*4.55+Math.max(0,bend-1)*1.45)*grip*(1+excess*.48-aid*.22)
+ const input=p.spin?0:(p.steer*6.1*c.steer*(1-(c.drive==="FF"?.22:.08)*excess) + p.slip*5.2)*clamp(p.v/13,0,1)
  p.lateral=soft(p.lateral,input-outward-(dir?0:p.x*.42)*grip,(7.3-3.45*p.drift)*traction)
  p.x+=p.lateral*dt
  p.scrape=Math.max(0,p.scrape-dt)
@@ -260,23 +293,19 @@ export function step(r,dt,now=(r.elapsed+dt)*1000){
   if(!p.scrape&&p.v>3){r.hits++;p.v*=route.data.city ? .50 : .70;r.collision=.24}
   p.scrape=.38;p.x=Math.sign(p.x)*(edge-.06);p.lateral=-Math.sign(p.x)*1.4;p.v*=1-.65*dt;p.slip*=.81
  }
- if(sliding&&p.drift>.52&&Math.abs(p.slip)>.15&&!p.scrape){
+ if(sign*p.slip>0&&Math.abs(k)>.003&&p.drift>.52&&Math.abs(p.slip)>.15&&!p.scrape){
   r.driftChain+=p.v*dt;r.driftDistance+=p.v*dt;r.comboTime=.78
  }else{r.comboTime=Math.max(0,r.comboTime-dt);if(!r.comboTime)r.driftChain=0}
  p.s+=p.v*dt*clamp(1+p.x*k-.024*Math.abs(p.slip),.90,1.1)
  if(r.rivals.length>1)drivePack(r,dt)
  else if(!ai.time){
   const bot=cars[ai.id],q=route.points[Math.floor(ai.s)+9],dif=p.s-ai.s
-  let pace=route.data.pace+clamp(dif*.0022,-.113,.155)
-  const top=speedLimit(r,ai,1.1)*pace
-  drive(ai,{...bot,accel:bot.accel*(.98+clamp(dif*.005,-.20,.09))},top,dt,true)
+  rivalPace(r,ai,0,q.k,dt)
   const choice=clamp(q.k*105,-2.38,2.38)+.43*Math.sin(ai.s/46)
   let lane=mix(2.1,choice,clamp((ai.s-22)/60,0,1))
   if(Math.abs(dif)<12 && Math.abs(lane-p.x)<2.35)lane=p.x<0?2.45:-2.45
   ai.lateral=soft(ai.lateral,clamp((lane-ai.x)*1.66,-4,4),6)
   ai.x+=ai.lateral*dt
-  ai.slip=soft(ai.slip,clamp(q.k*12,-.41,.41),5)
-  ai.drift=clamp((Math.abs(ai.slip)-.14)*5,0,1)
   ai.s+=ai.v*dt*(1+ai.x*q.k)
   // Check both cars again after advancing along the curve. A nudge from
   // the other car cannot push the outside bumper past the guardrail.

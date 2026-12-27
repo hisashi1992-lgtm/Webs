@@ -77,7 +77,7 @@ export function createWorld(node){
   const back=(portrait?7.1:5.94)+intro*offset+room+grid*2.4+plaza*(portrait?6.1:2.34)
   const high=(portrait?2.29:2.245)+intro*offset*.31+grid*1.06+plaza*(portrait?1.21:.63)
   const a=route.at(p.s-back,slide*(portrait?.95:.84)*(1-intro))
-  const shimmy=r.collision*(Math.random()-.5)*.8
+  const shimmy=(r.collision+(reduced?0:.018*speed**4+.022*(p.lastShift/.18)**3))*(Math.random()-.5)*.8
   cam.position.set(a.x+shimmy,a.y+high+shimmy*.6,a.z)
   let yaw=(place.h+a.h)*.5+(route.at(p.s+9).h-place.h)*.37+p.slip*.084
   if(portrait){
@@ -99,7 +99,7 @@ export function createWorld(node){
   if(!reduced)cam.rotation.z=-p.slip*.034
   cam.fov=(portrait?68:56)+speed*4+plaza*(portrait?12:4);cam.updateProjectionMatrix()
   city.update(p.s,cam,r.elapsed)
-  if(r.elapsed-lastPuff>.055||lastPuff>r.elapsed){
+  if(r.elapsed-lastPuff>(.095-.06*Math.max(p.drift,...r.rivals.map(a=>a.drift)))||lastPuff>r.elapsed){
    if(p.drift>.31)for(let f of [-1,1])puff(player,f)
    for(let i=0;i<rivals.length;i++){
     const ai=r.rivals[i]

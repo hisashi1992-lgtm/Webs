@@ -227,8 +227,8 @@ addEventListener('hashchange',()=>{
  else chooseCourse(true)
 })
 el.how.onclick=()=>{
- dialog('How to race',`<p>見到 <b>GO!</b> 就會自動加速同轉波。左手撳 <b>◀ ▶</b> 扭軚，右手輕撳 <b>BRAKE</b> 減速。按住 ${HOLD_MS/1000} 秒會即停，放手就再起步。</p>
- <p>車速到 ${Math.ceil(DRIFT_SPEED*3.6)} km/h，輕撳一下 <b>BRAKE</b>，放手後 ${TURN_MS/1000} 秒內撳左或右，車尾就會甩出去。保持方向繼續飄，快速轉去另一邊可以接住飄，放開方向就會回正。</p>
+ dialog('How to race',`<p>見到 <b>GO!</b> 就會自動加速同轉波。左手撳 <b>◀ ▶</b> 扭軚，右手輕撳 <b>BRAKE</b> 減速。長按會持續減速至停車，放手就再起步。</p>
+ <p>車速到 ${Math.ceil(DRIFT_SPEED*3.6)} km/h，輕撳 <b>BRAKE</b>（${HOLD_MS/1000} 秒內放手），放手後 ${TURN_MS/1000} 秒內撳左或右，車尾就會甩出去。見到 COUNTER 就短按反方向救車，持續向彎心扭軚可能會打轉。</p>
  <p>電腦用 <b>A D / ← →</b> 扭軚，<b>Space / S / ↓</b> 煞車，<b>P</b> 暫停。</p>
  <button id="ok" class="primary">GOT IT</button>`)
  $('ok').onclick=dismiss
@@ -342,8 +342,8 @@ function updateHud(){
  if(hint!==lastHint){lastHint=hint;el.warning.innerHTML=hint}
  const controls=r.controls
  el.brake.classList.toggle('stopped',controls.stopped)
- el.driftTag.textContent=controls.stopped?'STOPPED':controls.readyUntil?'TURN TO DRIFT':
-  r.comboTime>0?'DRIFT  '+Math.floor(r.driftChain)+' m':controls.slide?'DRIFT':''
+ el.driftTag.textContent=p.spin?'SPIN':Math.abs(p.slip)>.51?'COUNTER':controls.stopped?'STOPPED':controls.readyUntil?'TURN TO DRIFT':
+  r.comboTime>0?'DRIFT  '+Math.floor(r.driftChain)+' m':p.drift>.48?'DRIFT':''
  el.flash.style.opacity=r.collision*3
  if(Math.abs(meterValue-p.rpm)>42){meterValue=p.rpm;tach(el.meter,p.rpm)}
 }
