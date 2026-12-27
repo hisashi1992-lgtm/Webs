@@ -42,7 +42,8 @@ export function vehicle(id,nightRun=false,gpu=true){
  const spec=bodies[id],L=cars[id].length/2,atlas=finish(id,spec,ink)
  root.add(body)
  // Both retractable headlights share one pivot and one draw call.
- const pods=spec.lamps?new Batch():null
+ const hinge=spec.lamps??spec.ae86Lamps
+ const pods=hinge?new Batch():null
  let centre
  if(id===11)centre=myvi(spec,L,b,trim,lights)
  else{
@@ -56,9 +57,9 @@ export function vehicle(id,nightRun=false,gpu=true){
  let setPopups
  if(pods){
   const pivot=pods.mesh()
-  pivot.position.set(0,spec.lamps.y,spec.lamps.z)
+  pivot.position.set(0,hinge.y,hinge.z)
   body.add(pivot)
-  setPopups=t=>{pivot.rotation.x=spec.lamps.angle*t}
+  setPopups=t=>{pivot.rotation.x=hinge.angle*t}
  }
  const glint={value:0}
  if(ink){

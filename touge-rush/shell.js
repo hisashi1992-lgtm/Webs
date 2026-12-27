@@ -1,6 +1,7 @@
 import {v,shade,color} from './geometry.js'
 import {palette} from './finish.js'
 import {rotaryFront} from './rx7.js'
+import {truenoFront} from './ae86.js'
 const clamp=x=>Math.min(1,Math.max(0,x))
 const mix=(a,b,t)=>a+(b-a)*t
 const rubber='#0a0d15',white='#fff',sides=[-1,1]
@@ -19,6 +20,7 @@ function quad(batch,a,b,c,d,colors,us,vs){
 const samples=[0,.137,.245,.39,.485,.56,.64,.716,.79,.861,.922,.967,.992,1]
 export function shell(id,s,L,b,m,brakes,ink=false,pods=null){
  const [paint,high,low,deep]=palette(id,ink),fd=id===1,nsx=id===5,civic=id===4
+ const hinge=s.lamps??s.ae86Lamps
  const rows=s.body.map(([z,w,y,h])=>[z,w,y,h??y])
  const first=rows[0],last=rows.at(-1),start=first[0],end=last[0],R=s.radius+.022
  // Wrapped rear volume with model-specific curvature, setback and valance.
@@ -90,7 +92,7 @@ export function shell(id,s,L,b,m,brakes,ink=false,pods=null){
    const texU=z=>.006+.988*(z-start)/(end-start)
    const texV=(p,z)=>{
     const h=sample(rows,z)[2]
-    if(pods){
+    if(pods&&id!==0){
      const merge=clamp((z-rows.at(-2)[0])/(end-rows.at(-2)[0]))
      const top=mix(h-(fd?.055:.038),s.top-s.round,merge)
      return .249-.247*clamp((top-p.y)/(top-mix(.132,s.sill,merge)))
@@ -129,10 +131,11 @@ export function shell(id,s,L,b,m,brakes,ink=false,pods=null){
   }
   // Tangent highlights accentuate the shoulder outside the glass.
   const pts=[0,.46,.652,.716,.762,.83,.905,.955,1]
-  if(pods)rotaryFront({s,L,b,m,pods,fd,f,section,deck,grid,cowlRibs:pts,quad,paint,hi:high,lo:low,dark:deep})
+  if(id===0&&pods)truenoFront({s,L,b,m,pods,f,section,deck,grid,cowlRibs:pts,quad,paint,hi:high,lo:low})
+  else if(pods)rotaryFront({s,L,b,m,pods,fd,f,section,deck,grid,cowlRibs:pts,quad,paint,hi:high,lo:low,dark:deep})
   for(let j=1;j<rows.length;j++){
    const a=rows[j-1][0],z=rows[j][0]
-   if(pods&&z<=s.lamps.cowl)continue
+   if(pods&&z<=hinge.cowl)continue
    for(let k=1;k<pts.length;k++){
     const u=pts[k-1],d=pts[k]
     const gloss=(q,t)=>{
@@ -180,7 +183,7 @@ export function shell(id,s,L,b,m,brakes,ink=false,pods=null){
    // original stations so the accents follow each car's actual contours.
    for(let j=1;j<rows.length;j++){
     const a=rows[j-1][0],z=rows[j][0],lit=(a<-.8||a>.56)
-    if(pods&&z<=s.lamps.cowl)continue
+    if(pods&&z<=hinge.cowl)continue
     const at=(t,u)=>deck(t,u).add(v(0,.005,0))
     b.q(at(a,.955),at(z,.955),at(z,.973),at(a,.973),lit?'#f8edce':high)
     if(lit)b.q(at(a,.746),at(z,.81),at(z,.85),at(a,.751),shade(high,1.11))
@@ -206,7 +209,7 @@ export function shell(id,s,L,b,m,brakes,ink=false,pods=null){
   // Fill the tiny shoulder gap where the fender follows the wheel flare.
   for(let i=1;i<grid.length;i++){
    const z=grid[i],a=grid[i-1]
-   if(pods&&z<=s.lamps.cowl)continue
+   if(pods&&z<=hinge.cowl)continue
    let j=1
    while(rows[j][0]<z)j++
    const x=rows[j-1][0],y=rows[j][0]
@@ -376,7 +379,7 @@ export function cabin(id,s,b,m,ink=false){
  // Hood seams and raised pop-up lights on the 80s/90s coupes.
  for(const f of sides){
   const a=base[0][0],x=f*s.w*.676
-  if(!s.lamps&&id<7&&id!==3&&!civic){
+  if(!s.lamps&&!s.ae86Lamps&&id<7&&id!==3&&!civic){
    const z=a+.154,ht=sample(base,z+.179)[2]+.092,ww=nsx?.258:.279
    const left=x-ww/2,right=x+ww/2
    const p=v(left,ht,z),q=v(right,ht,z),r=v(right,ht-.151,z),t=v(left,ht-.151,z)
