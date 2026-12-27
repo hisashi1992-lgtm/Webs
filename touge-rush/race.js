@@ -1,3 +1,4 @@
+import {dimensions} from './dimensions.js'
 import {miharja,citySlope} from './miharja.js'
 import {pudu} from './pudu.js'
 import {DriveControls} from './controls.js'
@@ -17,7 +18,7 @@ export const cars=[
  {name:'GT-R R35',driver:'R35',brand:'Nissan',drive:'AWD',color:'#dedfe4',max:62,accel:11.4,steer:.94,grip:1.08,slip:.72,red:7100,sound:.75,six:true},
  {name:'Myvi',driver:'1.5 AV',brand:'Perodua',drive:'FF',color:'#f6f7f6',max:46,accel:8.35,steer:1.115,grip:1.075,slip:.74,red:6500,sound:1.06,cvt:true}
 ]
-cars.forEach((c,i)=>{c.length=[4.22,4.34,4.34,4.58,4.08,4.44,4.24,4.54,4.35,4.35,4.71,3.895][i]})
+cars.forEach((c,i)=>{const d=dimensions[i];Object.assign(c,{length:d.length,width:d.width,height:d.height,wheelbase:d.wheelbase})})
 export const tracks=[
  {name:'Akane Pass',slug:'akane-pass',jp:'茜峠',time:'Sunset',rank:'Easy',grade:.067,seed:37,pace:.951,
  bends:[[98,95,58],[70,110,-77],[80,90,50],[28,76,-56],[56,142,143],[49,92,-43],[61,105,-107],[38,88,64],[64,115,-76],[48,126,136],[68,80,-39],[45,100,-57],[75,88,45]]},
@@ -176,9 +177,11 @@ function coast(a,route,dt){
 }
 // Project the bumper corners onto the road normal using the same yaw as
 // the car model. Allow for curvature and the nose reaching the median first.
+const sideGap=(a,b)=>(cars[a.id].width+cars[b.id].width)*.5+.12
 function sideClearance(a,route){
  const yaw=a.slip+a.lateral*.017
- const extent=Math.abs(Math.cos(yaw))+(cars[a.id].length*.5+.06)*Math.abs(Math.sin(yaw))
+ const c=cars[a.id]
+ const extent=(c.width*.5+.06)*Math.abs(Math.cos(yaw))+(c.length*.5+.06)*Math.abs(Math.sin(yaw))
  const edge=route.data.city?(route.data===miharja?5.34+.24*clamp((645-a.s)/12,0,1):5.58):route.data.ice?5.25:5.37
  return Math.min(4.18,edge-extent)
 }
@@ -194,23 +197,23 @@ function resolvePack(r){
   let touching=false
   for(let i=0;i<field.length-1;i++)for(let j=i+1;j<field.length;j++){
    const a=field[i],b=field[j],length=(cars[a.id].length+cars[b.id].length)*.5
-   const dx=Math.abs(a.x-b.x),ds=Math.abs(a.s-b.s)
-   if(a.time||b.time||ds>=length||dx>=1.96)continue
+   const dx=Math.abs(a.x-b.x),ds=Math.abs(a.s-b.s),width=sideGap(a,b),gap=width+.01,half=gap*.5
+   if(a.time||b.time||ds>=length||dx>=width)continue
    touching=true
    const pinned=a===p&&controls.stopped
    const front=a.s>b.s?a:b,back=front===a?b:a
-   if(ds>length-.62&&dx<1.72&&!(pinned&&back===p)){
+   if(ds>length-.62&&dx<width-.24&&!(pinned&&back===p)){
     back.s=front.s-length-.002
     back.v=Math.min(back.v,front.v*.993)
     continue
    }
    const side=b.x>=a.x?1:-1
    if(pinned){
-    b.x=a.x+(Math.abs(a.x+side*1.97)<=b.room?side:-side)*1.97
+    b.x=a.x+(Math.abs(a.x+side*gap)<=b.room?side:-side)*gap
    }else{
     const left=side>0?a:b,right=side>0?b:a
-    const mid=clamp((a.x+b.x)*.5,.985-left.room,right.room-.985)
-    a.x=mid-side*.985;b.x=mid+side*.985
+    const mid=clamp((a.x+b.x)*.5,half-left.room,right.room-half)
+    a.x=mid-side*half;b.x=mid+side*half
     a.lateral*=.84
    }
    b.lateral*=.84
@@ -281,19 +284,19 @@ export function step(r,dt,now=(r.elapsed+dt)*1000){
   ai.x=clamp(ai.x,-aiRoom,aiRoom)
   p.x=clamp(p.x,-playerRoom,playerRoom)
   // Shoulder rub and bumpers. Neither car can occupy the same lane through the other.
-  const clearance=(c.length+bot.length)*.5
-  if(Math.abs(ai.s-p.s)<clearance && Math.abs(ai.x-p.x)<1.95){
+  const clearance=(c.length+bot.length)*.5,width=sideGap(p,ai)
+  if(Math.abs(ai.s-p.s)<clearance && Math.abs(ai.x-p.x)<width){
    const d=Math.sign(ai.x-p.x)||1
    if(controls.stopped){
     // Keep the stopped car fixed and let the rival pass on the open side.
-    ai.x=p.x+(p.x<0?1.95:-1.95)
-   }else if(Math.abs(ai.s-p.s)>clearance-.68&&Math.abs(ai.x-p.x)<1.60){
+    ai.x=p.x+(p.x<0?width:-width)
+   }else if(Math.abs(ai.s-p.s)>clearance-.68&&Math.abs(ai.x-p.x)<width-.35){
     const lead=p.s>ai.s?p:ai,trail=lead===p?ai:p
     trail.s=lead.s-clearance;trail.v=Math.min(trail.v,lead.v*.98)
    }else{
-    const delta=(1.95-Math.abs(ai.x-p.x))*.5
-    ai.x=clamp(ai.x+d*delta,-aiRoom,aiRoom);p.x=clamp(ai.x-d*1.95,-playerRoom,playerRoom)
-    ai.x=p.x+d*1.95
+    const delta=(width-Math.abs(ai.x-p.x))*.5
+    ai.x=clamp(ai.x+d*delta,-aiRoom,aiRoom);p.x=clamp(ai.x-d*width,-playerRoom,playerRoom)
+    ai.x=p.x+d*width
     p.lateral*=.83;ai.lateral*=.83
    }
   }

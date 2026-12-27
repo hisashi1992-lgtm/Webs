@@ -1,5 +1,5 @@
 import * as T from './lib/three.module.min.js'
-import {cars} from './race.js'
+import {dimensions} from './dimensions.js'
 import {v,Batch,texture} from './geometry.js'
 import {bodies} from './chassis.js'
 import {finish} from './finish.js'
@@ -39,7 +39,7 @@ function exhaust(b,L,[x,y,r,h=r]){
 export function vehicle(id,nightRun=false,gpu=true){
  const ink=nightRun&&id!==4&&id!==5
  const root=new T.Group(),body=new T.Group(),b=new Batch(),trim=new Batch(),lights=new Batch()
- const spec=bodies[id],L=cars[id].length/2,atlas=finish(id,spec,ink)
+ const spec=bodies[id],dim=dimensions[id],L=dim.modelLength/2,atlas=finish(id,spec,ink)
  root.add(body)
  // Both retractable headlights share one pivot and one draw call.
  const hinge=spec.lamps??spec.ae86Lamps
@@ -52,12 +52,41 @@ export function vehicle(id,nightRun=false,gpu=true){
   spoiler(id,spec,L,b,lights,ink)
  }
  for(const tip of spec.tips)exhaust(b,id>=7?L+.078:L,tip)
+ // The shared skin atlas is the unadorned body (mirrors are in paint).
+ // Measure the procedural panels rather than trusting their nominal width.
+ let minZ=Infinity,maxZ=-Infinity,halfWidth=0
+ for(const part of [b,trim])for(let i=0;i<part.pos.length;i+=3){
+  const x=part.pos[i],z=part.pos[i+2]
+  minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z)
+  if(part===trim)halfWidth=Math.max(halfWidth,Math.abs(x))
+ }
+ const sourceRoof=Math.max(...spec.roof.map(r=>r[2]+(id===11?r[3]:0)))
+ const sx=dim.width/(2*halfWidth),sy=dim.height/sourceRoof
+ body.scale.set(sx,sy,1)
+ // Preserve the wheelbase exactly. Split the remaining length between the
+ // two overhangs in their original ratio so the wheel arches stay aligned.
+ const frontOverhang=spec.front-minZ,rearOverhang=maxZ-spec.rear
+ const overScale=(dim.length-dim.wheelbase)/(frontOverhang+rearOverhang)
+ const front=-dim.length/2+frontOverhang*overScale,rear=front+dim.wheelbase
+ const wbScale=dim.wheelbase/(spec.rear-spec.front)
+ const mapZ=z=>z<spec.front?front+(z-spec.front)*overScale:
+  z>spec.rear?rear+(z-spec.rear)*overScale:front+(z-spec.front)*wbScale
+ const warp=(batch,origin=0)=>{
+  const mapped=mapZ(origin)
+  for(let i=2;i<batch.pos.length;i+=3)batch.pos[i]=mapZ(batch.pos[i]+origin)-mapped
+ }
+ // Static meshes use world-local Z. Moving lamp meshes are hinge-local.
+ for(const batch of [b,trim,lights]){
+  for(let i=2;i<batch.pos.length;i+=3)batch.pos[i]=mapZ(batch.pos[i])
+ }
+ if(pods)warp(pods,hinge.z)
+ centre.z=mapZ(centre.z)
  const paint=b.mesh(),panels=trim.mesh(atlas),lamp=lights.mesh()
  body.add(paint,panels,lamp)
  let setPopups
  if(pods){
   const pivot=pods.mesh()
-  pivot.position.set(0,hinge.y,hinge.z)
+  pivot.position.set(0,hinge.y,mapZ(hinge.z))
   body.add(pivot)
   setPopups=t=>{pivot.rotation.x=hinge.angle*t}
  }
@@ -83,11 +112,15 @@ export function vehicle(id,nightRun=false,gpu=true){
    }
   }
  }
- const wheels=[],wh=wheel(spec,atlas,ink)
- for(const f of [-1,1])for(const z of [spec.front,spec.rear]){
-  const copy=wh.clone()
-  copy.position.set(f*(spec.track??spec.w-spec.tyre/2-.008),spec.radius,z);copy.scale.x=f;copy.rotation.order="YXZ"
-  root.add(copy);wheels.push(copy)
+ const wheels=[],axles=[front,rear]
+ for(let i=0;i<2;i++){
+  const tyre=dim.tyres[i],wh=wheel(tyre,atlas,ink)
+  for(const f of [-1,1]){
+   const copy=wh.clone()
+   copy.position.set(f*dim.tracks[i]/2,tyre.radius,axles[i])
+   copy.scale.x=f;copy.rotation.order="YXZ";copy.userData.radius=tyre.radius;copy.userData.front=i===0
+   root.add(copy);wheels.push(copy)
+  }
  }
  // Soft contact at the tyres, fading out before the end of the bumper.
  const shadowMap=texture(128,256,(c,w,h)=>{
@@ -99,10 +132,12 @@ export function vehicle(id,nightRun=false,gpu=true){
   c.filter='blur(6px)';c.fillStyle='#030208dd'
   c.beginPath();c.roundRect(17,25,w-34,h-50,18);c.fill()
   c.filter='blur(2px)';c.fillStyle='#000'
-  for(const z of [spec.front,spec.rear])for(let x of [24,104])
-   c.fillRect(x-7,120+z*256/(L*2+.64),14,16)
+  for(let i=0;i<2;i++)for(const f of [-1,1]){
+   const x=w/2+f*dim.tracks[i]/2*w/(dim.width+.59)
+   c.fillRect(x-7,h/2+axles[i]*h/(dim.length+.64)-8,14,16)
+  }
  })
- const shadow=new T.Mesh(new T.PlaneGeometry(2*spec.w+.59,2*L+.64),new T.MeshBasicMaterial({map:shadowMap,transparent:true,opacity:.83,depthWrite:false}))
+ const shadow=new T.Mesh(new T.PlaneGeometry(dim.width+.59,dim.length+.64),new T.MeshBasicMaterial({map:shadowMap,transparent:true,opacity:.83,depthWrite:false}))
  shadow.rotation.x=-Math.PI/2;shadow.position.y=.022;root.add(shadow)
  const glowMap=texture(64,64,c=>{let g=c.createRadialGradient(32,32,0,32,32,31);g.addColorStop(0,'#ff5838');g.addColorStop(.34,'#fb0b2280');g.addColorStop(1,'#ff001100');c.fillStyle=g;c.fillRect(0,0,64,64)})
  const glow=new T.SpriteMaterial({map:glowMap,blending:T.AdditiveBlending,transparent:true,depthWrite:false})
@@ -117,8 +152,8 @@ export function vehicle(id,nightRun=false,gpu=true){
  }
  const beam=texture(128,256,c=>{const g=c.createRadialGradient(64,224,2,64,224,207);g.addColorStop(0,'#ffeac3c2');g.addColorStop(1,'#ffe4c100');c.fillStyle=g;c.filter='blur(8px)';c.beginPath();c.moveTo(6,16);c.lineTo(122,16);c.lineTo(73,245);c.lineTo(55,245);c.fill()})
  const light=new T.Mesh(new T.PlaneGeometry(10,19),new T.MeshBasicMaterial({map:beam,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
- light.rotation.x=-Math.PI/2;light.position.set(0,.103,-10.1);root.add(light)
- return {root,glow,setPopups,update(a,p,dt,night){
+ light.rotation.x=-Math.PI/2;light.position.set(0,.103,-10.1-(dim.length-4.22)/2);root.add(light)
+ return {root,glow,setPopups,dimensions:dim,rearAxle:rear,update(a,p,dt,night){
   if(setPopups)setPopups(night?1:0)
   root.position.set(p.x,p.y+.018,p.z)
   root.rotation.set(-Math.atan(p.slope)*Math.cos(a.slip),-p.h-a.slip-a.lateral*.017,0,'YXZ')
@@ -138,6 +173,6 @@ export function vehicle(id,nightRun=false,gpu=true){
   lamp.visible=!!a.braking||ink&&!!night
   if(ink)lamp.material.color.setRGB(a.braking?1.15:.89,a.braking?1:.26,a.braking?1:.31)
   light.visible=night&&(!nightRun||!gpu);light.material.opacity=.54
-  for(const w of wheels){w.rotation.x-=a.v*dt/spec.radius;w.rotation.y=w.position.z<0?.56*a.slip-.14*a.steer:0}
+  for(const w of wheels){w.rotation.x-=a.v*dt/w.userData.radius;w.rotation.y=w.userData.front?.56*a.slip-.14*a.steer:0}
  }}
 }

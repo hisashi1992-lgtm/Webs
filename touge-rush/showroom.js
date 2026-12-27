@@ -1,5 +1,6 @@
 import * as T from './lib/three.module.min.js'
 import {cars,clamp} from './race.js'
+import {garageEnvelope,dimensionLabel} from './dimensions.js'
 import {texture,freeTree} from './geometry.js'
 import {vehicle} from './vehicle.js'
 
@@ -27,7 +28,7 @@ export function showroom(renderer,initial,leave,nightRun=false){
  const view=$('studio'),switches=$('models'),brake=$('testBrake'),lights=$('testLights')
  const events=new AbortController(),ids=garageIds()
  function on(target,type,fn){target.addEventListener(type,fn,{signal:events.signal})}
- let car,id,angle=.49,tilt=.166,oriented=false,active=null,frame=0,lit=false
+ let car,id,angle=-2.43,tilt=.166,active=null,frame=0,lit=false
  let raised=true,opening=1,lastTime=0
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  function draw(now){
@@ -41,19 +42,19 @@ export function showroom(renderer,initial,leave,nightRun=false){
    if(opening!==target){lastTime=now;repaint()}
   }
   const ratio=cam.aspect,d=9.4,a=Math.abs(Math.sin(angle)),b=Math.abs(Math.cos(angle))
-  const h=id===11?1.515:id>=7?1.39:id===4?1.44:id===3?1.35:id===0?1.31:1.24
-  const depth=(cars[id].length/2)*b+.9*a
-  const width=(cars[id].length*a+1.92*b)/(d-1.99*Math.pow(b,6))
+  const {length:span,width:envelope,height:h}=garageEnvelope
+  const depth=span/2*b+envelope/2*a
+  const width=(span*a+envelope*b)/(d-2.04*Math.pow(b,6))
   const height=(h+depth*Math.sin(tilt)*1.54)/(d-depth*.75)
   const screenHeight=Math.max(width/ratio/.85,height/(innerHeight<510?.55:.574))
   cam.fov=2*Math.atan(screenHeight/2)*180/Math.PI
   cam.position.set(0,.64+d*Math.sin(tilt),d*Math.cos(tilt))
-  cam.lookAt(0,h*.5-.025,0);cam.updateProjectionMatrix()
+  cam.lookAt(0,.76,0);cam.updateProjectionMatrix()
   car.root.rotation.y=-angle
   // Only the red lenses remain visible at grazing angles.
   car.glow.opacity=(lit?.59:.035)*clamp((Math.cos(angle)-.56)*2.55,0,1)
   // Centre the projected extremities, even when the nearest corner is offset.
-  const z=cars[id].length/2-.107,x=.868
+  const z=cars[id].length/2-.06,x=cars[id].width/2
   let min=1,max=-1
   for(const f of [-1,1])for(const j of [-1,1]){
    const u=f*x*Math.cos(angle)-j*z*Math.sin(angle),t=f*x*Math.sin(angle)+j*z*Math.cos(angle)
@@ -82,15 +83,13 @@ export function showroom(renderer,initial,leave,nightRun=false){
   if(i===id)return
   removeCar()
   id=i;car=vehicle(i,nightRun);scene.add(car.root)
-  if(!oriented){
-   angle=car.setPopups?-2.52:i===11?-2.38:.49
-   tilt=car.setPopups?.146:.166
-  }
+  // Keep the same turntable angle, tilt and lens when switching models.
   lights.hidden=!car.setPopups
   lights.setAttribute('aria-pressed',String(raised))
   opening=raised?1:0
   $('modelName').textContent=cars[i].name
   $('make').textContent=cars[i].brand+' '+cars[i].driver+'  ·  '+cars[i].drive+(i===11?'  ·  2017':'')
+  $('sizeReadout').textContent=dimensionLabel(i)+' (L × W × H)'
   ids.forEach((n,j)=>switches.children[j].setAttribute('aria-pressed',String(n===i)))
   illuminate()
  }
@@ -113,13 +112,12 @@ export function showroom(renderer,initial,leave,nightRun=false){
  })
  on(turn,'pointermove',e=>{
   if(active?.id!==e.pointerId)return
-  oriented=true
   angle-=(e.clientX-active.x)*Math.PI*1.6/Math.min(940,innerWidth)
   tilt=clamp(tilt+(e.clientY-active.y)*.003,.015,.555)
   active.x=e.clientX;active.y=e.clientY;repaint()
  })
  on(turn,'lostpointercapture',()=>{active=null})
- on(turn,'dblclick',()=>{oriented=true;angle=0;tilt=.086;repaint()})
+ on(turn,'dblclick',()=>{angle=0;tilt=.086;repaint()})
  on(lights,'click',()=>{
   raised=!raised
   lights.setAttribute('aria-pressed',String(raised))
@@ -134,7 +132,6 @@ export function showroom(renderer,initial,leave,nightRun=false){
   if(e.code==='Escape'){close(null);return}
   if(!e.code.startsWith('Arrow'))return
   e.preventDefault()
-  oriented=true
   if(e.code==='ArrowLeft'||e.code==='ArrowRight')angle+=e.code==='ArrowLeft'?.135:-.135
   else tilt=clamp(tilt+(e.code==='ArrowUp'?.035:-.035),.015,.555)
   repaint()

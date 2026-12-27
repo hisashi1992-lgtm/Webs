@@ -1,5 +1,21 @@
 import {cars} from './race.js'
+import {dimensions} from './dimensions.js'
+// Side-profile art used to fill its own viewport. Normalize it to a shared
+// metre scale and ground line instead: even the small Myvi is not enlarged.
+const artBounds=[
+ [7,232,8,72.5],[5,232,7,72.5],[5,233,7,72.5],[6,234,10,72.6],
+ [10,222,4,72.6],[5,236,14,72.6],[8,232,10,72.6],[6,233,10,72.6],
+ [7,231,5,72.6],[6,231,3,72.6],[4,234,7,72.6],[7,230,4,81.4]
+]
 export function model(id,ink=false){
+ const [left,right,top,ground]=artBounds[id],{length,height}=dimensions[id]
+ const sx=length*50/(right-left),sy=height*50/(ground-top)
+ const tx=130-(left+right)*sx/2,ty=84-ground*sy
+ return modelArtwork(id,ink).replace(/viewBox="0 0 240 (76|84)"/,'viewBox="0 0 260 94"')
+  .replace('aria-hidden="true">','aria-hidden="true"><g transform="translate('+tx+' '+ty+') scale('+sx+' '+sy+')">')
+  .replace('</svg>','</g></svg>')
+}
+function modelArtwork(id,ink=false){
  if(id===11)return myviProfile(cars[id].color)
  if(id>2)return expandedModel(id)
  if(id===1||id===2)return rotaryProfile(id===1,cars[id].color,ink)

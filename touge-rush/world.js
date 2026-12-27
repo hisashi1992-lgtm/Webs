@@ -51,7 +51,7 @@ export function createWorld(node){
  }
  function puff(car,side){
   const s=smokes[burst++%smokes.length];s.visible=true;s.life=0
-  s.position.copy(car.root.localToWorld(v(side*.81,.245,1.56)))
+  s.position.copy(car.root.localToWorld(v(side*car.dimensions.tracks[1]/2,.245,car.rearAxle+.14)))
   s.dx=(Math.random()-.5)*1.55;s.dz=(Math.random()-.5)*1.55
  }
  let lastPuff=0
@@ -83,9 +83,9 @@ export function createWorld(node){
   if(portrait){
    // Frame all four body corners during opposite lock on a narrow phone.
    const h=-player.root.rotation.y,cs=Math.cos(h),sn=Math.sin(h)
-   const C=Math.cos(yaw),S=Math.sin(yaw),half=cars[p.id].length*.5
+   const C=Math.cos(yaw),S=Math.sin(yaw),half=cars[p.id].length*.5,side=cars[p.id].width*.5+.07
    let min=Infinity,max=-Infinity
-   for(const x of [-.94,.94])for(const z of [-half,half]){
+   for(const x of [-side,side])for(const z of [-half,half]){
     const dx=place.x-cam.position.x+x*cs-z*sn,dz=place.z-cam.position.z+x*sn+z*cs
     const bearing=Math.atan2(dx*C+dz*S,dx*S-dz*C)
     min=Math.min(min,bearing);max=Math.max(max,bearing)

@@ -173,9 +173,9 @@ h2{font:italic 800 36px/.95 Tall,sans-serif;text-transform:uppercase;color:var(-
 dialog:has(.carPick),dialog:has(.coursePick){width:min(810px,94vw);padding:24px}
 #content:has(.carPick),#content:has(.coursePick){grid-template-columns:repeat(2,minmax(0,1fr))}
 #content .carPick{gap:12px;padding:12px 15px;min-height:78px;line-height:1.08}
-#content .carPick .model{width:31%}
+#content .carPick .model,#content .carPick:first-child .model{width:clamp(78px,13vw,120px);flex-shrink:0;max-height:none}
 .carPick:first-child{grid-column:1/-1}
-#content .carPick:first-child .model{width:27%;max-height:78px}
+
 .carPick b{font:italic 800 24px/1 Tall;text-transform:uppercase;letter-spacing:.01em}
 .carPick small{font-size:13px}
 .carPick .spec{margin-left:auto;text-align:right;white-space:nowrap}
@@ -202,14 +202,14 @@ dialog:has(.carPick),dialog:has(.coursePick){width:min(810px,94vw);padding:24px}
  dialog:has(.carPick),dialog:has(.coursePick){width:min(430px,95vw);padding:16px}
  #content:has(.carPick),#content:has(.coursePick){grid-template-columns:minmax(0,1fr);gap:7px}
  #content .carPick,#content .coursePick{min-height:clamp(60px,9vh,86px);padding:10px}
- #content .carPick:first-child .model{width:31%}
+ #content .carPick .model,#content .carPick:first-child .model{width:clamp(72px,26vw,108px)}
  .carPick:first-child b{font-size:21px}
  .carPick:first-child .spec strong{font-size:17px}
  .coursePick .route{width:27%}.coursePick{gap:16px}
  .coursePick .bends{font-size:12px}
  .carRow button{font-size:18px}
 }
-@media(max-width:365px){.carPick small{font-size:11px}#content .carPick .model{width:26%}}
+@media(max-width:365px){.carPick small{font-size:11px}#content .carPick .model,#content .carPick:first-child .model{width:23%}}
 @media(orientation:landscape) and (max-height:520px){
  dialog:has(.carPick),dialog:has(.coursePick){width:min(810px,97vw);padding:10px 16px;max-height:96dvh}
  dialog:has(.option) .dHead{margin-bottom:7px}
@@ -217,7 +217,7 @@ dialog:has(.carPick),dialog:has(.coursePick){width:min(810px,94vw);padding:24px}
  dialog:has(.option) #close{height:34px;width:34px}
  #content:has(.carPick),#content:has(.coursePick){grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
  #content .carPick{min-height:clamp(50px,18vh,76px);padding:6px 10px}
- #content .carPick .model,#content .carPick:first-child .model{max-height:12.3vh;width:28%}
+ #content .carPick .model,#content .carPick:first-child .model{max-height:none;width:min(13vw,28vh,120px)}
  .carPick:first-child b{font-size:22px}
  .carPick:first-child .spec strong{font-size:17px}
  #content .coursePick{min-height:clamp(74px,23vh,98px);padding:7px 13px}
@@ -235,6 +235,7 @@ dialog:has(.carPick),dialog:has(.coursePick){width:min(810px,94vw);padding:24px}
 #studio header .eyebrow{height:auto;gap:12px;font-size:clamp(13px,1.6vh,18px);text-shadow:none;color:var(--lime)}
 #modelName{color:white;font-size:clamp(40px,min(8.7vh,10vw),96px);margin:.11em 0 .12em}
 #make{font-size:clamp(15px,2vh,23px);color:#ccd3e1}
+#sizeReadout{font-size:clamp(12px,1.5vh,16px);color:#aebed2;margin-top:5px;font-variant-numeric:tabular-nums}
 #dismissStudio{position:absolute;top:var(--pad);right:max(4vw,env(safe-area-inset-right));width:var(--ic);height:var(--ic);background:#141a29;border:1px solid #ffffff40;border-radius:50%}
 #testLights{position:absolute;top:var(--pad);right:calc(max(4vw,env(safe-area-inset-right)) + var(--ic) + 14px);height:var(--ic);padding:0 16px;border-radius:9px;font:italic 800 clamp(16px,2.25vh,22px) Tall;background:#141a29bd;border:1px solid #ffffff40}
 #testLights[aria-pressed=true]{border-color:var(--lime);color:var(--lime)}
