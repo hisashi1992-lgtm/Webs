@@ -1,3 +1,4 @@
+import {malaysiaArt} from './shoplots.js'
 import {loadSkyline} from './miharja.js'
 import {japanArt} from './japan-art.js'
 import {HOLD_MS,TURN_MS,DRIFT_SPEED} from './controls.js'
@@ -116,6 +117,7 @@ function onMenu(save=true){
  el.menu.classList.toggle('pudu',course.data.slug==='pudu')
  el.rivalLabel.textContent=city?'AI RIVAL + 2':'AI RIVAL'
  el.menu.classList.toggle('dayRun',lightingMode==='day')
+ if(city||course.data.sections?.some(p=>p.area==='town'))malaysiaArt()
  if(!my)japanArt()
  else if(city){if(night)loadSkyline()}
  else if(lightingMode==='night')loadValley()
@@ -292,6 +294,7 @@ async function start(){
   r.nightRun=nightMode()
   const images=!r.route.data.sections?japanArt():r.route.data.city?
    (r.nightRun?[loadSkyline()]:[]):lightingMode==='night'?[loadValley()]:[]
+  if(r.route.data.city||r.route.data.sections?.some(p=>p.area==='town'))images.push(malaysiaArt())
   await Promise.all(images.map(image=>image.decode?.().catch(()=>{})))
   el.world.hidden=false
   el.menu.hidden=true

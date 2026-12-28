@@ -1,8 +1,9 @@
+import {shopMap,facade} from './shoplots.js'
 import {puduArt} from './pudu-art.js'
 import {puduStreet,puduShop,streetLight,crossingPaint} from './pudu-city.js'
 import {bridges,nearCrossing,nearRamp} from './city-bridges.js'
 import * as T from './lib/three.module.min.js'
-import {Batch,v,rng,shade,color} from './geometry.js'
+import {texture,Batch,v,rng,shade,color} from './geometry.js'
 import {pavement} from './materials.js'
 import {lightMap,treeline} from './night-art.js'
 import {nightLight} from './night-light.js'
@@ -27,8 +28,10 @@ export function kualaLumpur(route,gpu,mode='original'){
  const root=new T.Group(),sky=skyline(gpu,day),chunks=new Map()
  root.add(sky)
  const maps=[null,pavement(true),cityAtlas(day,puduRoute?puduArt:null),lightMap(),fronds(),treeline(day?Array(4).fill(['#193c37','#275843','#467640','#76a343','#d2de6c']):undefined)]
+ const shops=shopMap(texture,puduRoute?'PUDU':'MIHARJA')
+ if(shops)maps.push(shops)
  const panels=maps.map((map,i)=>new T.MeshBasicMaterial({
-  map,side:T.DoubleSide,vertexColors:true,...(i>=4?{alphaTest:.38,alphaToCoverage:gpu}:{}),
+  map,side:T.DoubleSide,vertexColors:true,...(i===4||i===5?{alphaTest:.38,alphaToCoverage:gpu}:{}),
   ...(i===3?{transparent:true,depthWrite:false,opacity:.92,blending:T.AdditiveBlending}:{}),
  }))
  const headlights=gpu&&!day?nightLight(panels[1],panels[0],panels[2],4):null
@@ -55,6 +58,11 @@ export function kualaLumpur(route,gpu,mode='original'){
   function panel(tile,s,x,y,w,h,turn=0,tint='#ffffff'){
    const a=route.at(s,x),cos=Math.cos(a.h+turn)*w/2,sin=Math.sin(a.h+turn)*w/2
    const pt=(u,t)=>v(a.x+cos*u,a.y+y+h*t*.5,a.z+sin*u)
+   if(shops&&tile>=4&&tile<=7){
+    const strip=(id,lo,hi)=>facade(batches[6],tile-4,id,[pt(-1,lo),pt(1,lo),pt(1,hi),pt(-1,hi)])
+    strip(2,-1,.34);strip(1,.34,1)
+    return
+   }
    const batch=tile===-1?glows:tile===-2?palms:tile<0?trees:tiles
    const u=tile>=0?tile%4*.25:tile===-3?.5:tile===-4?.75:0
    const top=tile>=0?1-Math.floor(tile/4)*.125:1
@@ -322,8 +330,17 @@ export function kualaLumpur(route,gpu,mode='original'){
    const neon=['#f4415c','#30caca','#ffb95a','#6aa7ff'][tile-4]
    for(let i=0;i<4;i++){
     const q=s-6+3*i,n=q+3
-    frontage(q,n,x,0,4.2,tile,i)
-    frontage(q,n,x,4.2,9,upper,i,day?plaster:'#b5afbb')
+    if(shops){
+     const a=side>0?n:q,b=side>0?q:n
+     const strip=(id,lo,hi,tint)=>facade(batches[6],tile-4,id,
+      [point(a,x,lo),point(b,x,lo),point(b,x,hi),point(a,x,hi)],side>0?3-i:i,4,tint)
+     strip(2,0,2.76)
+     strip(1,2.76,4.2)
+     strip(0,4.2,9,day?'#ffffff':'#a2abd2')
+    }else{
+     frontage(q,n,x,0,4.2,tile,i)
+     frontage(q,n,x,4.2,9,upper,i,day?plaster:'#b5afbb')
+    }
     band(q,n,x-side*1.72,x,.205,.205,'#998b7b')
     band(q,n,x-side*1.72,x-side*1.72,.08,.205,'#564d4c')
     band(q,n,x-side*1.41,x-side*.26,2.69,2.69,'#c7ba9b')
@@ -353,7 +370,7 @@ export function kualaLumpur(route,gpu,mode='original'){
     box(q,x,4.48,.31,9.02,.32,'#687b92')
     box(q,x+side*3.5,4.21,7,.22,.23,'#303d55')
    }
-   for(const j of [-4.6,3.1]){
+   if(!shops)for(const j of [-4.6,3.1]){
     box(s+j,x-side*.31,4.95,.52,.48,.81,'#a4abb8')
     box(s+j,x-side*.6,4.95,.08,.37,.58,'#3f5066')
    }

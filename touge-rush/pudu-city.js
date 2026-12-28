@@ -79,7 +79,7 @@ function market(env){
  const {box,post,glow,panel}=env
  for(let s=30;s<=78;s+=12){
   box(s,-14.45,3.8,11.6,8,12.1,'#893144')
-  panel(5,s,-8.63,2,11.96,4,-Math.PI/2)
+  panel([1,0,2,0,1][(s-30)/12]+4,s,-8.63,2,11.96,4,-Math.PI/2)
   box(s,-9.6,4.05,4.58,.44,12.03,'#ef5831')
   box(s,-7.33,3.84,.14,.26,12,amber)
   post(s-5.8,-7.68,0,4,.13,ivory)

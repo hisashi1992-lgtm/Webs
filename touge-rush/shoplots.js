@@ -62,3 +62,46 @@ export function upperFloor(c,dark){
  }
  for(let j=0;j<25;j++)r(10+j*20,10,13,10,'#5a5146')
 }
+
+let art
+export function malaysiaArt(){
+ if(!art){
+  art=new Image()
+  art.decoding='async'
+  art.src=new URL('malaysia-shops.webp',import.meta.url).href
+ }
+ return art
+}
+
+// Each 1024px lot has independent window, lettering and interior strips.
+export function shopMap(texture,place){
+ const pic=malaysiaArt()
+ if(!pic.naturalWidth)return null
+ const map=texture(2048,2048,c=>{
+  const w=pic.naturalWidth/2,h=pic.naturalHeight/2
+  for(let i=0;i<4;i++){
+   const col=i%2,row=i>>1
+   c.save();c.translate(col*1024,row*1024)
+   const image=(top,bottom,y,height)=>c.drawImage(pic,col*w+4,(row+top)*h,w-8,(bottom-top)*h,0,y,1024,height)
+   image(.01,.49,0,420)
+   image(.51,.99,600,424)
+   c.save();c.translate(0,420);c.scale(2,1)
+   signboard(c,i,place,180);c.restore()
+   for(const [y,height] of [[0,420],[600,424]]){
+    const shadow=c.createLinearGradient(0,y,0,y+height)
+    shadow.addColorStop(0,'#100e20a6');shadow.addColorStop(.31,'#221a3200')
+    shadow.addColorStop(1,'#1a142538');c.fillStyle=shadow;c.fillRect(0,y,1024,height)
+   }
+   c.restore()
+  }
+ })
+ map.anisotropy=8
+ return map
+}
+
+// The KL mesh splits each lot into four panels to follow the bend.
+export function facade(batch,kind,strip,points,part=0,count=1,tint='#fff'){
+ const u=(kind%2)*.5+.002,v=1-(kind>>1)*.5
+ const [a,b]=[[4,416],[424,596],[604,1020]][strip]
+ batch.q(...points,tint,u+part*.496/count,v-b/2048,u+(part+1)*.496/count,v-a/2048)
+}

@@ -1,7 +1,8 @@
+import {shopMap,facade} from './shoplots.js'
 // Mountain roads for the three short races and the continuous summit descent.
 // All scenery uses route coordinates — no duplicated world or hard-coded compass bearings.
 import * as T from './lib/three.module.min.js'
-import {Batch,shade,v,color} from './geometry.js'
+import {texture,Batch,shade,v,color} from './geometry.js'
 import {themes,mountainTheme,panorama,pavement} from './materials.js'
 import {treeline,lightMap} from './night-art.js'
 import {roadbed} from './roadbed.js'
@@ -45,6 +46,8 @@ export function highlands(idx,route,ink=false,gpu=true,mode=ink?'night':'origina
  const trees=treeline(t.leaves),halo=lightMap()
  panels.push(new T.MeshBasicMaterial({...basic,map:trees,alphaTest:.43,alphaToCoverage:gpu}))
  panels.push(new T.MeshBasicMaterial({...basic,map:halo,transparent:true,opacity:.96,depthWrite:false,blending:T.AdditiveBlending,fog:false}))
+ const shops=route.data.sections.some(p=>p.area==='town')&&shopMap(texture,'GOHTONG')||null
+ if(shops)panels.push(new T.MeshBasicMaterial({...basic,map:shops}))
  const headlights=lit&&gpu?nightLight(panels[1],panels[0],panels[2]):null
  const stage={...t,highland:true,bankHeight:u=>3.75+1.66*Math.sin(u/26)}
  const dummy=new T.Object3D(),cache=new Map()
@@ -186,25 +189,31 @@ export function highlands(idx,route,ink=false,gpu=true,mode=ink?'night':'origina
     const p=offset(a,(x-11.57)*f,y,z)
     solid.box(p.x,p.y,p.z,w,h,d,col,a.h)
    }
+   const pane=(id,x,y,w,h,old,tint='#fff')=>{
+    if(!shops)return board(old,s,f*x,y,w,h,f*pi/2,tint)
+    const pt=(u,v)=>offset(a,(x-11.57)*f,y+h*v,w*u*f)
+    facade(batches[5],kind,id,[pt(-.5,-.5),pt(.5,-.5),pt(.5,.5),pt(-.5,.5)],0,1,tint)
+   }
    block(11.57,height/2-1,0,8,height+2,9.98,night?'#786975':wall)
    block(11.3,height,0,8.72,.32,10,cream)
    block(7.03,height-.24,0,.29,.22,10,trim)
    for(let j=0;j<floors;j++){
     const y=5.65+3.1*j
-    board(28,s,f*7.52,y,9.37,2.95,f*pi/2,wall)
+    pane(0,7.52,y,9.37,2.95,28,night?'#a2abd2':'#fff')
     block(7.29,y-1.44,0,.73,.16,9.95,cream)
+    if(shops)continue
     const z=(j?1:-1)*3.15
     block(7.16,y-.91,z,.68,.66,1.05,'#d2cfc2')
     block(6.8,y-.91,z,.06,.46,.65,'#52575a')
     for(let k=-1;k<=1;k++)block(6.75,y-.91+k*.12,z,.04,.034,.65,cream)
    }
-   board(kind<2?14:15,s,f*7.51,1.38,9.51,2.82,f*pi/2)
+   pane(2,7.51,1.38,9.51,2.82,kind<2?14:15)
    block(7.24,3.49,0,.76,1.42,9.92,trim)
-   board(8+kind,s,f*6.83,3.49,9.76,1.37,f*pi/2)
+   pane(1,6.83,3.49,9.76,1.37,8+kind)
    block(6.85,-.35,0,1.92,.98,10,'#91877b')
    block(6.75,2.74,0,2.05,.16,10,cream)
    block(5.73,2.59,0,.12,.28,10,trim)
-   if(kind===3){
+   if(kind===3&&!shops){
     block(7.37,1.39,0,.18,2.55,8.98,'#34424b')
     for(const z of [-3,-1,1,3])block(7.24,1.4,z,.1,2.52,.1,cream)
     block(7.23,1.12,0,.1,.14,8.98,gold)
@@ -220,7 +229,8 @@ export function highlands(idx,route,ink=false,gpu=true,mode=ink?'night':'origina
     tile(8+kind,pt(-3.94,2.83),pt(3.94,2.83),pt(3.94,4.16),pt(-3.94,4.16))
     for(let j=0;j<floors;j++){
      const y=4.25+j*3.1
-     tile(28,pt(-3.7,y),pt(3.7,y),pt(3.7,y+2.77),pt(-3.7,y+2.77),wall)
+     if(shops)facade(batches[5],kind,0,[pt(-3.7,y),pt(3.7,y),pt(3.7,y+2.77),pt(-3.7,y+2.77)],0,1,night?'#a2abd2':'#fff')
+     else tile(28,pt(-3.7,y),pt(3.7,y),pt(3.7,y+2.77),pt(-3.7,y+2.77),wall)
     }
    }
   }
@@ -461,6 +471,7 @@ export function highlands(idx,route,ink=false,gpu=true,mode=ink?'night':'origina
   dropWarmup()
   for(const chunk of cache.values())chunk.release()
   cache.clear()
+  shops?.dispose()
   for(const obj of [...models,...paints,...panels,trees,halo,atlas,asphalt])obj.dispose()
  }}
 }
