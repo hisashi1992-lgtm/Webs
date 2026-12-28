@@ -154,7 +154,8 @@ export function kualaLumpur(route,gpu,mode='original'){
     if(local){
      band(s,n,x,side*10,.15,.15,shade('#696382',.35+light*.4),shade('#696382',.35+next*.4))
      band(s,n,x,side*5.9,.161,.161,'#62637a')
-     band(s,n,side*7.78,side*7.82,.164,.164,'#23243c')
+     band(s,n,side*7.54,side*7.93,.164,.164,'#23243c')
+     for(let j=0;j<12;j++)band(s+j*.25,s+j*.25+.12,side*7.54,side*7.93,.17,.17,'#625f60')
      band(s,s+.045,x,side*10,.165,.165,'#2c2d4d')
      band(s,n,x,x,0,.16,s%6===0?'#ede8d6':'#192338')
      band(s,n,side*9,side*32,0,0,'#202c42')
@@ -315,18 +316,33 @@ export function kualaLumpur(route,gpu,mode='original'){
    }
   }
   function shop(s,side){
-   const tile=4+Math.abs(s/12+(side>0?1:3)+Math.floor(s/60))%4,x=side*9.8
-   const upper=tile===4?29:tile%2
+   const lot=Math.round(s/12)
+   const tile=4+[0,2,1,3,2,0,3,1,0,3,2,1][(lot+(side>0?13:18))%12],x=side*9.8
+   const upper=29,plaster=['#f2e5cf','#c9dedb','#f6c8ad','#d2d6df'][tile-4]
    const neon=['#f4415c','#30caca','#ffb95a','#6aa7ff'][tile-4]
    for(let i=0;i<4;i++){
     const q=s-6+3*i,n=q+3
     frontage(q,n,x,0,4.2,tile,i)
-    frontage(q,n,x,4.2,9,upper,i,'#a4b6d5')
+    frontage(q,n,x,4.2,9,upper,i,day?plaster:'#b5afbb')
+    band(q,n,x-side*1.72,x,.205,.205,'#998b7b')
+    band(q,n,x-side*1.72,x-side*1.72,.08,.205,'#564d4c')
+    band(q,n,x-side*1.41,x-side*.26,2.69,2.69,'#c7ba9b')
     band(q,n,x,x+side*7,9,9,'#42506b')
     band(q,n,x+side*7,x+side*7,0,9,'#35405b')
     band(q,n,x-side*.04,x-side*.04,4.12,4.32,'#192443')
     band(q,n,x,x-side*1.6,2.74,2.74,'#283045')
     band(q,n,x-side*1.6,x-side*1.6,2.59,2.76,neon)
+    if(tile===7||tile===4){
+     for(let j=0;j<6;j++){
+      const z=q+j*.5
+      band(z,z+.5,x-side*1.6,x-side*2,2.72,2.36,j%2?'#eadaba':tile===7?'#b55a23':'#96362c')
+     }
+    }
+    if(i===0&&lot%3===1){
+     const door=x-side*.12
+     band(q,n,door,door,1.15,2.71,'#777c7a')
+     for(let j=0;j<10;j++)band(q,n,door-side*.02,door-side*.02,1.15+j*.15,1.19+j*.15,'#494b49')
+    }
     band(q,n,x-side*.07,x-side*.07,8.85,9.13,'#bda685')
    }
    for(const dir of [-1,1]){
@@ -342,7 +358,8 @@ export function kualaLumpur(route,gpu,mode='original'){
     box(s+j,x-side*.6,4.95,.08,.37,.58,'#3f5066')
    }
    for(const j of [-4.95,0,4.95]){
-    post(s+j,x-side*1.26,0,2.76,.09,'#ac96a0')
+    box(s+j,x-side*1.26,1.42,.33,2.66,.33,plaster)
+    box(s+j,x-side*1.26,.53,.37,.72,.37,'#625960')
     glow(s+j,x-side*1.54,2.65,1.6)
    }
    if(s%24===0){

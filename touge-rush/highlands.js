@@ -177,28 +177,51 @@ export function highlands(idx,route,ink=false,gpu=true,mode=ink?'night':'origina
    board(26,s-6.23,f*21.94,2.3,6.9,2.69,-f*.27)
   }
   function shop(s,f,n){
-   const a=route.at(s,11.57*f),height=6.82+1.36*(n%3)
-   solid.box(a.x,a.y+height*.5-1,a.z,8,height+2,9.47,night?'#57516b':'#cdab96',a.h)
-   box(s,f*11.38,height+.07,8.58,.34,9.78,lit?'#f8b46f':'#ffecb2')
-   board(28,s,f*7.53,height-1.46,9.41,2.51,f*pi/2)
-   board(14+n%2,s,f*7.511,1.39,9.43,2.95,f*pi/2)
-   board(8+n%4,s,f*7.298,3.41,9.2,1.42,f*pi/2)
-   // Keep both end walls in the building frame, including on steep bends.
-   for(const end of sides){
-    const face=(i,w,lo,hi,z=4.752)=>{
-     const pt=(x,y)=>offset(a,x*end,y,end*z)
-     tile(i,pt(-w,lo),pt(w,lo),pt(w,hi),pt(-w,hi))
-    }
-    face(14+n%2,3.83,-.35,2.73)
-    face(8+n%4,3.94,2.74,4.09,4.78)
-    face(28,3.77,4.3,height-.18)
+   const kind=[0,2,1,3,0,1,2,0,3,1][(n+(f>0?4:0))%10],floors=kind===3||kind===1?2:1,height=4.15+3.1*floors
+   const a=route.at(s,11.57*f),cream=night?'#aaa2a1':'#eee3c9'
+   const wall=['#e4c698','#b1cfc6','#d8a393','#c6ced3'][kind]
+   const trim=['#923828','#b93324','#176759','#345472'][kind]
+   // Keep the arcade, AC brackets and roof on the same level as this lot.
+   function block(x,y,z,w,h,d,col){
+    const p=offset(a,(x-11.57)*f,y,z)
+    solid.box(p.x,p.y,p.z,w,h,d,col,a.h)
    }
-   box(s,f*7.336,2.71,1.91,.195,9.54,dark)
-   inst(0,s,f*6.348,2.59,.052,.15,9.51,['#ff6c51','#3de5b5','#fae477','#f893ff'][n%4])
-   for(const j of [-4,-1.3,1.3,4]){
-    inst(0,s+j,f*6.72,2.27,.36,.44,.35,'#f13c29')
-    inst(0,s+j,f*6.72,2.27,.38,.192,.37,'#ffac41')
-    inst(0,s+j,f*7.44,1.42,.27,2.75,.25,dark)
+   block(11.57,height/2-1,0,8,height+2,9.98,night?'#786975':wall)
+   block(11.3,height,0,8.72,.32,10,cream)
+   block(7.03,height-.24,0,.29,.22,10,trim)
+   for(let j=0;j<floors;j++){
+    const y=5.65+3.1*j
+    board(28,s,f*7.52,y,9.37,2.95,f*pi/2,wall)
+    block(7.29,y-1.44,0,.73,.16,9.95,cream)
+    const z=(j?1:-1)*3.15
+    block(7.16,y-.91,z,.68,.66,1.05,'#d2cfc2')
+    block(6.8,y-.91,z,.06,.46,.65,'#52575a')
+    for(let k=-1;k<=1;k++)block(6.75,y-.91+k*.12,z,.04,.034,.65,cream)
+   }
+   board(kind<2?14:15,s,f*7.51,1.38,9.51,2.82,f*pi/2)
+   block(7.24,3.49,0,.76,1.42,9.92,trim)
+   board(8+kind,s,f*6.83,3.49,9.76,1.37,f*pi/2)
+   block(6.85,-.35,0,1.92,.98,10,'#91877b')
+   block(6.75,2.74,0,2.05,.16,10,cream)
+   block(5.73,2.59,0,.12,.28,10,trim)
+   if(kind===3){
+    block(7.37,1.39,0,.18,2.55,8.98,'#34424b')
+    for(const z of [-3,-1,1,3])block(7.24,1.4,z,.1,2.52,.1,cream)
+    block(7.23,1.12,0,.1,.14,8.98,gold)
+   }
+   if(kind===1)for(let j=0;j<16;j++)block(5.65,2.48,j*.62-4.65,.14,.31,.62,j%2?cream:trim)
+   for(const z of [-4.76,0,4.76]){
+    block(6.06,1.38,z,.34,2.64,.36,cream)
+    block(6.06,.46,z,.38,.73,.4,trim)
+   }
+   for(const z of [-2.36,2.36])block(6.6,2.62,z,.14,.08,2.2,'#fff6cf')
+   for(const end of sides){
+    const pt=(x,y)=>offset(a,x*end,y,end*5.01)
+    tile(8+kind,pt(-3.94,2.83),pt(3.94,2.83),pt(3.94,4.16),pt(-3.94,4.16))
+    for(let j=0;j<floors;j++){
+     const y=4.25+j*3.1
+     tile(28,pt(-3.7,y),pt(3.7,y),pt(3.7,y+2.77),pt(-3.7,y+2.77),wall)
+    }
    }
   }
   function templeGate(s){

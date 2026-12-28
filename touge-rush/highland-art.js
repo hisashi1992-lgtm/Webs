@@ -1,3 +1,4 @@
+import {signboard,interior,upperFloor} from './shoplots.js'
 import {rng,texture} from './geometry.js'
 
 export const highlandThemes=[
@@ -98,25 +99,14 @@ export function highlandAtlas(t){
   tile(6,'#ffca21');frame('#171a21')
   txt('AWAS',256,78,91,'#161721');txt('SELEKOH TAJAM',256,181,55,'#161721')
   tile(7,'#1b5184');frame();txt('GUNA GEAR',256,80,71);txt('RENDAH',256,174,72,'#ffde52')
-  const shops=[['KOPITIAM','雲頂茶室','#b32925','#ffdda0'],['RESTORAN','美食中心','#076653','#fff8da'],['KEDAI RUNCIT','便利商店','#ffe076','#182e54'],['HOTEL','高原旅店','#30214f','#ff96bc']]
-  shops.forEach(([en,cn,bg,ink],i)=>{
-   tile(i+8,bg);frame(ink);txt(en,256,69,75,ink);txt(cn,256,173,81,ink)
-  })
+  for(let i=0;i<4;i++){
+   tile(i+8,'#312526');signboard(c,i,'GOHTONG')
+  }
   tile(12,'#141922');txt('FINISH',256,127,119,'#edff62')
   tile(13,'#141922')
   for(let y=0;y<5;y++)for(let x=0;x<10;x++)if((x+y)%2===0)rect(x*51.2,y*51.2,52,52,'#ffffef')
   for(let n=0;n<2;n++){
-   tile(14+n,'#282638')
-   for(let i=0;i<6;i++){
-    const x=i*86
-    rect(x+5,5,75,240,rnd()<.53?'#f6c183':'#fbefc4')
-    rect(x+5,5,75,25,'#fff4aa')
-    for(let y=50;y<210;y+=40){
-     rect(x+6,y,73,6,'#8c6856')
-     for(let j=10;j<78;j+=14)rect(x+j,y-rnd()*14-9,10,15,['#d26445','#2c9676','#f7bf61','#9a555c'][(rnd()*4)|0])
-    }
-    rect(x+5,211,75,31,n?'#c44938':'#177366')
-   }
+   tile(14+n,'#282638');interior(c,!n,dark)
   }
   // The colourful high-rise facade is painted once, not built window by window.
   for(let i=0;i<3;i++){
@@ -158,12 +148,7 @@ export function highlandAtlas(t){
   tile(26,'#ae2122');frame('#ffe3a5')
   txt('清 水 岩',256,86,98,'#ffe5a5');txt('CHIN SWEE',256,190,55,'#ffe5a5')
   tile(27,'#17283e');frame('#ff7641');txt('GOHTONG',256,80,92,'#fff1d5');txt('J A Y A',256,187,71,'#ff9c5a')
-  tile(28,'#1a2335')
-  for(let x=0;x<4;x++)for(let y=0;y<2;y++){
-   const X=x*128,Y=y*128
-   rect(X+8,Y+5,113,115,rnd()<.7?'#ffd269':'#ff9468')
-   rect(X+11,Y+7,108,18,'#fffaac');rect(X+62,Y+5,5,115,'#383046')
-  }
+  tile(28,'#ddd');upperFloor(c,dark)
   tile(29,'#efe2c4');frame('#93231c');txt('KELUAR',256,128,98,'#ac281d')
   if(t.ink){
    tile(20,'#071936');frame('#76b2fb',7)

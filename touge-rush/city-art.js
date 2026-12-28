@@ -1,3 +1,4 @@
+import {signboard,interior,upperFloor} from './shoplots.js'
 import * as T from './lib/three.module.min.js'
 import {texture,rng} from './geometry.js'
 import {daySky} from './city-day.js'
@@ -62,7 +63,7 @@ export function cityAtlas(day=false,customize){
    }
    rect(x+w*.5,y,2,h,'#17203c')
   }
-  for(let i of [0,1,2,3,29])tile(i,(day?['#dcc9b8','#bbccd3','#719ab4','#3f6485']:['#72637c','#456281','#2b4765','#131b35'])[i]||'#a37962',()=>{
+  for(let i of [0,1,2,3])tile(i,(day?['#dcc9b8','#bbccd3','#719ab4','#3f6485']:['#72637c','#456281','#2b4765','#131b35'])[i]||'#a37962',()=>{
    const high=i===2||i===3,n=high?8:4,m=high?13:6
    for(let j=0;j<n;j++){
     const h=256/n,w=512/m,y=h*j
@@ -88,26 +89,12 @@ export function cityAtlas(day=false,customize){
     if(high&&i===3)rect(0,y+1,512,2,'#4feafa')
    }
   })
-  const shops=[
-   ['KEDAI KOPI',customize?'PUDU':'MIHARJA','#a82237','#ffedb8'],['RESTORAN','NASI KANDAR','#007477','#fff9b2'],
-   ['BAKERI','ROTI PANAS','#ffb24c','#461022'],['MINI MARKET','PASAR MINI','#194a9b','#fffffa']
-  ]
-  shops.forEach(([small,name,col,ink],i)=>tile(4+i,'#24253a',()=>{
-   rect(0,5,512,84,col);rect(0,8,512,3,ink)
-   text(small,256,33,21,ink);text(name,256,80,51,ink)
-   rect(0,92,512,5,'#fffddb')
-   for(let j=0;j<8;j++){
-    const x=64*j
-    rect(x+3,102,58,141,i%2?'#c7e9ec':'#ffe5ac')
-    for(let k=0;k<4;k++){
-     rect(x+4,135+k*32,55,5,'#4d4862')
-     for(let l=0;l<4;l++)rect(x+l*13+7,116+k*32,10,19,rand()<.45?'#bd453cc4':'#1237529c')
-    }
-    rect(x+3,185,58,60,'#03245299')
-    rect(x,96,64,13,j%2?'#feead4':col)
-   }
-   rect(0,242,512,14,'#171e36')
-  }))
+  for(let i=0;i<4;i++)tile(4+i,'#24253a',()=>{
+   signboard(c,i,customize?'PUDU':'MIHARJA',92)
+   c.save();c.translate(0,92);c.scale(1,164/256)
+   interior(c,i<2,!day);c.restore()
+  })
+  tile(29,'#dfd4c1',()=>upperFloor(c,!day))
   function arrow(x,y,d,ink){
    c.save();c.translate(x,y);c.rotate(d*Math.PI/4);c.lineWidth=13
    c.strokeStyle=ink;c.beginPath();c.moveTo(0,44);c.lineTo(0,-40)
